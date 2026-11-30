@@ -6,7 +6,7 @@
 ![Version](https://img.shields.io/badge/Version-v0.13-A78BFA?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)
 
-**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, **123 customizable modules**, **32 draggable & scalable HUD widgets**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Discord Rich Presence**, a full **3D Cosmetics Studio**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, an **In-Game Account Manager**, and deep **FPS / Render Optimizations** — while remaining fully compatible with standard Fabric mods.
+**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, **127 customizable modules**, **32 draggable & scalable HUD widgets**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Discord Rich Presence**, a full **3D Cosmetics Studio**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, an **In-Game Account Manager**, and deep **FPS / Render Optimizations** — while remaining fully compatible with standard Fabric mods.
 
 ---
 
@@ -20,13 +20,13 @@
    - [Client Statistics Dashboard](#4-client-statistics-dashboard)
    - [Account Manager, Custom Main Menu & Mod Browser](#5-account-manager-custom-main-menu--mod-browser)
 3. [General Client Settings (`Settings` Tab)](#-general-client-settings-settings-tab)
-4. [Complete Modules & Settings Reference (123 Modules)](#-complete-modules--settings-reference-123-modules)
+4. [Complete Modules & Settings Reference (127 Modules)](#-complete-modules--settings-reference-127-modules)
    - [🗡 Combat (7 Modules)](#-combat-7-modules)
    - [🎨 UI & Visuals (35 Modules)](#-ui--visuals-35-modules)
    - [👁 Render (15 Modules)](#-render-15-modules)
-   - [🛡 Player (21 Modules)](#-player-21-modules)
+   - [🛡 Player (22 Modules)](#-player-22-modules)
    - [🚀 Movement (3 Modules)](#-movement-3-modules)
-   - [🌍 World (16 Modules)](#-world-16-modules)
+   - [🌍 World (19 Modules)](#-world-19-modules)
    - [🖥 Server (11 Modules)](#-server-11-modules)
    - [⚔ Cheats (15 Modules)](#-cheats-15-modules)
 5. [Default Keybinds](#-default-keybinds)
@@ -37,7 +37,7 @@
 
 ## ✨ Key Highlights
 
-- **123 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, performance boosters, workstation & redstone helpers, quality-of-life tools, server integrations, and world customization.
+- **127 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, performance boosters, workstation & redstone helpers, quality-of-life tools, server integrations, and world customization.
 - **Modern Glassmorphic UI**: Custom title screen, rounded buttons, smooth container pop-in animations, background blur, unified slide-in corner toast notifications, and customizable accent (`10` colors) & surface (`10` dark palettes) themes.
 - **28 Draggable & Scalable HUD Widgets**: Free-form HUD Editor with magnetic edge/center snap guides, scroll-wheel per-widget scaling (`0.50x` – `2.00x`), and per-widget background/text colors.
 - **90+ Built-In Cosmetics**: Complete collection of **82+ official capes**, custom Star Client & animated capes, 3D wings, headwear, and particle trails with interactive 3D avatar preview and per-account loadouts.
@@ -139,7 +139,7 @@ Global settings that control Star Client's theme, menus, and safeguards:
 
 ---
 
-## 📦 Complete Modules & Settings Reference (123 Modules)
+## 📦 Complete Modules & Settings Reference (127 Modules)
 
 > **Note:** Every HUD widget module (`[HUD]`) also includes **Transparent Background**, **Background Color**, and **Text Color** appearance settings in addition to the module-specific settings listed below.
 
@@ -801,6 +801,13 @@ Glassmorphic bulk crafting material calculator (press `O` in-game or while hover
 - `Open Calculator` (`Boolean`, action) — Open the Crafting Material Calculator immediately from ClickGUI.
 - `Default Raw Breakdown` (`Boolean`, default `false`) — Automatically expand crafted intermediates (like Planks/Chests/Sticks) into raw materials when opening.
 
+#### 64. **Death History** *(Default Key: `]`)*
+Persistent per-world timeline (`death_history.json`) recording every death — timestamp, killer/cause, coordinates, dimension, lost XP levels, and a full visual snapshot of carried armor, offhand, and inventory items (using a rolling alive snapshot so server death-clears never lose loot info), complete with 1-click **Pin Waypoint** and **Copy Coords**.
+- `Open Death History` (`Boolean`, action) — Open the Death History & Loot Log modal immediately.
+- `Record Dropped Loot` (`Boolean`, default `true`) — Snapshot carried armor, offhand, and inventory stacks on every death.
+- `Max Saved Deaths` (`Number`: `10` – `200`, step `10`, default `50`)
+- `Clear History` (`Boolean`, action) — Delete all saved death history entries.
+
 ---
 
 ### 🚀 Movement (3 Modules)
@@ -817,7 +824,7 @@ Tap your sneak key once to stay crouched hands-free.
 
 ---
 
-### 🌍 World (16 Modules)
+### 🌍 World (19 Modules)
 
 #### 64. **Time Changer** *(Default Key: `T`)*
 Overrides the client-side sky time and lighting without affecting the server.
@@ -960,6 +967,24 @@ Automatically remembers the contents of opened **Chests**, **Double Chests**, **
 - `Max Range` (`Number`: `16` – `256` blocks, step `16`, default `128`)
 - `Use Client Color` (`Boolean`, default `true`) / `Color` (`ColorMode`, default `Sky Blue`) / `Line Thickness` (`Number`: `1.0` – `4.0px`, default `2.0`)
 - `Clear Storage Cache` (`Boolean`, action) — Clear indexed containers for the current world/dimension.
+
+#### 80. **Sign Templates** *(Default Key: `[`)*
+Adds a sleek `[📋 Copy]`, `[📥 Paste]`, `[★ Save]`, `[📑 Templates ▾]`, and `[Clear]` toolbar inside Minecraft's Sign Editor (positioned cleanly below the Color Formatting Bar) plus a quick-copy hotkey (`[`) when looking at any placed Sign (front or back) to clone labels across storage rooms (`sign_templates.json`).
+- `Show Sign Editor Bar` (`Boolean`, default `true`) — Display the Copy/Paste/Templates toolbar in the Sign Editor.
+- `Sync OS Clipboard` (`Boolean`, default `true`) — Also copy sign lines to your Windows clipboard.
+
+#### 81. **Lag Inspector** *(Default Key: `;`)*
+Pinpoints FPS drops in bases and lobbies by scanning loaded chunks, breaking down all **Entities** and **Block Entities** by type with heat bars, ranking the **Hottest Chunks** by weighted lag score, and offering 1-click **3D Hotspot Highlighting** and Waypoint pinning.
+- `Open Lag Inspector` (`Boolean`, action) — Scan and open the Lag & Entity Hotspot Inspector immediately.
+- `Clear 3D Highlight` (`Boolean`, action) — Clear active 3D hotspot highlights.
+- `Scan Range` (`Number`: `32` – `256` blocks, step `16`, default `96`)
+- `Top Highlighted Chunks` (`Number`: `1` – `15`, step `1`, default `5`)
+- `Line Thickness` (`Number`: `1.0` – `4.0px`, step `0.2`, default `1.8`)
+
+#### 82. **Loom Designer**
+Interactive glassmorphic Banner Designer & Pattern Guide beside Minecraft's Loom UI with 10 built-in banner presets, authentic 3D banner previews, 1-click **Save Banner** from the Loom into persistent custom presets (`banner_presets.json`), live prefix step-by-step progress tracking, Dye & Pattern Item inventory checks, and **1-click Auto-Select Pattern** directly inside the Loom.
+- `Check Inventory Dyes` (`Boolean`, default `true`) — Display live inventory availability checks for required banners, dyes, and special pattern items.
+- `Auto-Select Pattern` (`Boolean`, default `true`) — Click any step in the guide to automatically select that exact pattern inside the Loom.
 
 ---
 
@@ -1199,6 +1224,9 @@ All module keybinds can be customized or cleared directly inside the **ClickGUI*
 | `R` | **Radial Quick-Swap** | Hold |
 | `M` | **World Map** (Fullscreen Interactive Map) | Action |
 | `X` | **Storage Finder** (Base Container Item Search) | Action |
+| `]` | **Death History** (Death Timeline & Loot Log) | Action |
+| `[` | **Sign Templates** (Quick-Copy Looked-At Sign) | Action |
+| `;` | **Lag Inspector** (Base Lag & Hotspot Inspector) | Action |
 | `L` | **Slot Lock** (Lock Hovered/Held Slot) | Action |
 | `O` | **Crafting Calculator** | Action |
 | `Z` | **Tactical Ping** (`Sneak + Z` to Clear) | Action |

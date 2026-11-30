@@ -11,11 +11,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.inventory.AbstractMountInventoryMenu;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.GrindstoneMenu;
+import net.minecraft.world.inventory.LoomMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.starclient.ClientSettings;
@@ -30,6 +32,8 @@ import net.starclient.gui.GearComparisonRenderer;
 import net.starclient.gui.GuiRenderUtils;
 import net.starclient.gui.InventorySearchHolder;
 import net.starclient.gui.InventorySearchManager;
+import net.starclient.gui.LoomDesignerPanel;
+import net.starclient.gui.MountInspectorRenderer;
 import net.starclient.module.SlotLockState;
 import net.starclient.module.StorageFinderManager;
 import net.starclient.module.TooltipFeaturesState;
@@ -229,6 +233,15 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
         } else if (this.menu instanceof BeaconMenu beaconMenu) {
             graphics.nextStratum();
             BeaconHelperRenderer.renderBeaconPanel(graphics, beaconMenu, this.width, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
+        } else if (this.menu instanceof LoomMenu loomMenu) {
+            graphics.nextStratum();
+            LoomDesignerPanel.render(graphics, loomMenu, this.width, this.leftPos, this.topPos, this.imageWidth, this.imageHeight, mouseX, mouseY);
+        } else if (this.menu instanceof AbstractMountInventoryMenu mountMenu) {
+            graphics.nextStratum();
+            MountInspectorRenderer.renderInventoryPanel(
+                    graphics,
+                    ((AbstractMountInventoryMenuAccessor) mountMenu).starclient$getMount(),
+                    this.width, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
         }
     }
 
@@ -252,6 +265,11 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
                                             CallbackInfoReturnable<Boolean> cir) {
         if (this.menu instanceof BrewingStandMenu
                 && BrewingGuidePanel.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            cir.setReturnValue(true);
+            return;
+        }
+        if (this.menu instanceof LoomMenu
+                && LoomDesignerPanel.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
             cir.setReturnValue(true);
             return;
         }
@@ -296,6 +314,10 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void starclient$onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         if (this.menu instanceof BrewingStandMenu && BrewingGuidePanel.handleMouseClick(event)) {
+            cir.setReturnValue(true);
+            return;
+        }
+        if (this.menu instanceof LoomMenu && LoomDesignerPanel.handleMouseClick(event)) {
             cir.setReturnValue(true);
             return;
         }
@@ -399,6 +421,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
         ContainerPreviewRenderer.clearPending();
         GearComparisonRenderer.clearPending();
         BrewingGuidePanel.reset();
+        LoomDesignerPanel.reset();
         this.starclient$openTimeMs = 0L;
     }
 }

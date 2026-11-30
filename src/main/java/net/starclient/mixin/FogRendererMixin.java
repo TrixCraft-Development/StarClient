@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.world.level.material.FogType;
 import net.starclient.module.FogCustomizerState;
+import net.starclient.module.PerformanceState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,6 +27,8 @@ public abstract class FogRendererMixin {
     private void starclient$customizeFog(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker,
                                          float darkenWorldAmount, ClientLevel level,
                                          CallbackInfoReturnable<FogData> cir) {
-        FogCustomizerState.modifyFog(camera, cir.getReturnValue());
+        FogData data = cir.getReturnValue();
+        FogCustomizerState.modifyFog(camera, data);
+        PerformanceState.captureFogData(data);
     }
 }

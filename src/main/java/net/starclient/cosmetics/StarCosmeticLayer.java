@@ -60,10 +60,14 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         CosmeticManager cosmetics = CosmeticManager.getInstance();
         if (cosmetics == null) return;
 
+        boolean isGuiPreview = (state.id == 0);
+
         // 1. Render Cape: Hidden when wearing an Elytra (matching vanilla Minecraft where the cape turns into the Elytra).
         // Wavey Cape Physics is active ONLY for Premium supporters when "Atmospheric Wind Sway" is ON.
         // For User rank OR when Wind Sway is toggled OFF, it behaves 100% identical to vanilla Minecraft.
-        CapeCosmetic cape = cosmetics.getEquippedCapeCosmetic();
+        CapeCosmetic cape = isGuiPreview
+                ? cosmetics.getPreviewOrEquippedCapeCosmetic()
+                : cosmetics.getEquippedCapeCosmetic();
         if (cape != null && !isWearingElytra(state.chestEquipment)) {
             boolean useWavey = cosmetics.hasWavePhysicsPermission() && cosmetics.isCapeWindSway();
             if (useWavey) {
@@ -74,13 +78,17 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         }
 
         // 2. Render 3D Wings
-        String wingsId = cosmetics.getEquippedWings();
+        String wingsId = isGuiPreview
+                ? cosmetics.getPreviewOrEquippedWings()
+                : cosmetics.getEquippedWings();
         if (wingsId != null && !wingsId.isEmpty() && !"none".equals(wingsId)) {
             renderWings(poseStack, submitNodeCollector, packedLight, state, wingsId);
         }
 
         // 3. Render 3D Headwear
-        String headwearId = cosmetics.getEquippedHeadwear();
+        String headwearId = isGuiPreview
+                ? cosmetics.getPreviewOrEquippedHeadwear()
+                : cosmetics.getEquippedHeadwear();
         if (headwearId != null && !headwearId.isEmpty() && !"none".equals(headwearId)) {
             renderHeadwear(poseStack, submitNodeCollector, packedLight, headwearId);
         }

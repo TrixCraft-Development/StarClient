@@ -259,7 +259,7 @@ public final class StatsViewRenderer {
             ModalStat stat = modalStats.get(i);
             GuiRenderUtils.drawText(extractor, font, stat.icon, cx + 8, cy + 14, 0xFFFFFFFF);
             GuiRenderUtils.drawText(extractor, font, stat.label, cx + 24, cy + 5, 0xFF94A3B8);
-            GuiRenderUtils.drawText(extractor, font, stat.value, cx + 24, cy + 17, stat.color, true);
+            drawFittedText(extractor, font, stat.value, cx + 24, cy + 17, miniW - 30, stat.color, true);
             GuiRenderUtils.drawText(extractor, font, stat.detail, cx + 24, cy + 30, 0xFF64748B);
         }
 
@@ -357,7 +357,7 @@ public final class StatsViewRenderer {
                     GuiRenderUtils.drawText(extractor, font, card.label, cx + 28, cy + 6, 0xFF94A3B8);
 
                     // Value
-                    GuiRenderUtils.drawText(extractor, font, card.value, cx + 28, cy + 18, card.valueColor, true);
+                    drawFittedText(extractor, font, card.value, cx + 28, cy + 18, cardW - 34, card.valueColor, true);
 
                     // Detail / Subtitle
                     GuiRenderUtils.drawText(extractor, font, card.detail, cx + 28, cy + 30, 0xFF64748B);
@@ -618,22 +618,58 @@ public final class StatsViewRenderer {
         }
     }
 
-    private static String formatPlaytime(long totalSeconds) {
-        if (totalSeconds <= 0) return "0s";
-        long days = totalSeconds / 86400L;
-        long hours = (totalSeconds % 86400L) / 3600L;
-        long minutes = (totalSeconds % 3600L) / 60L;
-        long seconds = totalSeconds % 60L;
-
-        if (days > 0) {
-            return String.format(Locale.ROOT, "%dd %dh %dm %ds", days, hours, minutes, seconds);
-        } else if (hours > 0) {
-            return String.format(Locale.ROOT, "%dh %dm %ds", hours, minutes, seconds);
-        } else if (minutes > 0) {
-            return String.format(Locale.ROOT, "%dm %ds", minutes, seconds);
-        } else {
-            return seconds + "s";
+    private static void drawFittedText(GuiGraphicsExtractor extractor, Font font, String text,
+                                       int x, int y, int maxWidth, int color, boolean shadow) {
+        if (text == null || text.isEmpty()) {
+            return;
         }
+        int textWidth = font.width(text);
+        if (maxWidth <= 0 || textWidth <= maxWidth) {
+            GuiRenderUtils.drawText(extractor, font, text, x, y, color, shadow);
+            return;
+        }
+        float scale = Math.max(0.60F, (float) maxWidth / (float) textWidth);
+        float yOffset = (font.lineHeight * (1.0F - scale)) * 0.5F;
+        extractor.pose().pushMatrix();
+        extractor.pose().translate((float) x, (float) y + yOffset);
+        extractor.pose().scale(scale, scale);
+        extractor.text(font, text, 0, 0, color, shadow);
+        extractor.pose().popMatrix();
+    }
+
+    private static String formatPlaytime(long totalSeconds) {
+        long clamped = Math.max(0L, totalSeconds);
+        String base;
+        if (clamped == 0L) {
+            base = "0s";
+        } else {
+            long days = clamped / 86400L;
+            long hours = (clamped % 86400L) / 3600L;
+            long minutes = (clamped % 3600L) / 60L;
+            long seconds = clamped % 60L;
+
+            if (days > 0) {
+                base = String.format(Locale.ROOT, "%dd %dh %dm %ds", days, hours, minutes, seconds);
+            } else if (hours > 0) {
+                base = String.format(Locale.ROOT, "%dh %dm %ds", hours, minutes, seconds);
+            } else if (minutes > 0) {
+                base = String.format(Locale.ROOT, "%dm %ds", minutes, seconds);
+            } else {
+                base = seconds + "s";
+            }
+        }
+        return base + " (" + formatTotalHours(clamped) + ")";
+    }
+
+    private static String formatTotalHours(long totalSeconds) {
+        long tenths = (totalSeconds * 10L + 1800L) / 3600L;
+        if (tenths % 10L == 0L) {
+            long wholeHours = tenths / 10L;
+            return wholeHours == 1L
+                    ? "1 hour"
+                    : String.format(Locale.ROOT, "%,d hours", wholeHours);
+        }
+        return String.format(Locale.ROOT, "%,.1f hours", tenths / 10.0);
     }
 
     private static String formatDistance(double blocks) {

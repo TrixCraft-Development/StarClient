@@ -21,6 +21,8 @@ import net.starclient.module.OreEspState;
 import net.starclient.setting.Setting;
 import org.joml.Matrix3x2fStack;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.List;
@@ -28,6 +30,34 @@ import java.util.Locale;
 import java.util.Objects;
 
 public class HudOverlay {
+    private static final DateTimeFormatter CLOCK_FMT_12_SEC = DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.US);
+    private static final DateTimeFormatter CLOCK_FMT_12 = DateTimeFormatter.ofPattern("hh:mm a", Locale.US);
+    private static final DateTimeFormatter CLOCK_FMT_24_SEC = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US);
+    private static final DateTimeFormatter CLOCK_FMT_24 = DateTimeFormatter.ofPattern("HH:mm", Locale.US);
+
+    // Cached formatted HUD strings to avoid per-frame String.format / concat GC churn
+    private static int cachedFps = Integer.MIN_VALUE;
+    private static String cachedFpsText = "FPS: 0";
+    private static int cachedPing = Integer.MIN_VALUE;
+    private static String cachedPingText = "Ping: 0ms";
+    private static int cachedCoordX = Integer.MIN_VALUE;
+    private static int cachedCoordY = Integer.MIN_VALUE;
+    private static int cachedCoordZ = Integer.MIN_VALUE;
+    private static String cachedCoordsText = "XYZ: 0, 0, 0";
+    private static int cachedLeftCps = -1;
+    private static int cachedRightCps = -1;
+    private static boolean cachedCpsShowRight = true;
+    private static String cachedCpsText = "CPS: 0 | 0";
+    private static int cachedReachHundredths = Integer.MIN_VALUE;
+    private static String cachedReachText = "Reach: 0.00m";
+    private static int cachedSpeedHundredths = Integer.MIN_VALUE;
+    private static String cachedSpeedUnit = "";
+    private static String cachedSpeedText = "Speed: 0.00 m/s";
+    private static int cachedCombo = Integer.MIN_VALUE;
+    private static String cachedComboText = "No Combo";
+    private static long cachedClockEpochSec = Long.MIN_VALUE;
+    private static int cachedClockFlags = -1;
+    private static String cachedClockText = "00:00:00";
 
     private static void hudText(GuiGraphicsExtractor extractor, Minecraft client, String text, int x, int y, int color) {
         extractor.text(client.font, text, x, y, color, StarClient.getInstance().getClientSettings().isHudTextShadow());
@@ -55,7 +85,11 @@ public class HudOverlay {
         Module fpsMod = StarClient.getInstance().getModuleManager().getModuleByName("FPS Display");
         if (fpsMod != null && fpsMod.isEnabled()) {
             int fps = client.getFps();
-            String stats = "FPS: " + fps;
+            if (fps != cachedFps) {
+                cachedFps = fps;
+                cachedFpsText = "FPS: " + fps;
+            }
+            String stats = cachedFpsText;
 
             int fX = layout.effectiveX(HudLayout.FPS, screenWidth, 0);
             int fY = layout.effectiveY(HudLayout.FPS, screenHeight);
@@ -72,10 +106,15 @@ public class HudOverlay {
         Module pingMod = StarClient.getInstance().getModuleManager().getModuleByName("Ping Display");
         if (pingMod != null && pingMod.isEnabled()) {
             int ping = 0;
-            if (client.player.connection.getPlayerInfo(client.player.getUUID()) != null) {
-                ping = Objects.requireNonNull(client.player.connection.getPlayerInfo(client.player.getUUID())).getLatency();
+            var playerInfo = client.player.connection.getPlayerInfo(client.player.getUUID());
+            if (playerInfo != null) {
+                ping = playerInfo.getLatency();
             }
-            String stats = "Ping: " + ping + "ms";
+            if (ping != cachedPing) {
+                cachedPing = ping;
+                cachedPingText = "Ping: " + ping + "ms";
+            }
+            String stats = cachedPingText;
 
             int pX = layout.effectiveX(HudLayout.PING, screenWidth, 0);
             int pY = layout.effectiveY(HudLayout.PING, screenHeight);
@@ -94,7 +133,13 @@ public class HudOverlay {
             int x = (int) client.player.getX();
             int y = (int) client.player.getY();
             int z = (int) client.player.getZ();
-            String stats = String.format("XYZ: %d, %d, %d", x, y, z);
+            if (x != cachedCoordX || y != cachedCoordY || z != cachedCoordZ) {
+                cachedCoordX = x;
+                cachedCoordY = y;
+                cachedCoordZ = z;
+                cachedCoordsText = "XYZ: " + x + ", " + y + ", " + z;
+            }
+            String stats = cachedCoordsText;
 
             int cX = layout.effectiveX(HudLayout.COORDINATES, screenWidth, 0);
             int cY = layout.effectiveY(HudLayout.COORDINATES, screenHeight);
@@ -112,9 +157,17 @@ public class HudOverlay {
         if (cpsMod != null && cpsMod.isEnabled()) {
             Setting<?> showRightSetting = cpsMod.getSetting("Show Right Click");
             boolean showRight = showRightSetting == null || (boolean) showRightSetting.getValue();
-            String stats = showRight
-                    ? "CPS: " + leftClickTimes.size() + " | " + rightClickTimes.size()
-                    : "CPS: " + leftClickTimes.size();
+            int lCps = leftClickTimes.size();
+            int rCps = rightClickTimes.size();
+            if (lCps != cachedLeftCps || rCps != cachedRightCps || showRight != cachedCpsShowRight) {
+                cachedLeftCps = lCps;
+                cachedRightCps = rCps;
+                cachedCpsShowRight = showRight;
+                cachedCpsText = showRight
+                        ? "CPS: " + lCps + " | " + rCps
+                        : "CPS: " + lCps;
+            }
+            String stats = cachedCpsText;
 
             int cpsX = layout.effectiveX(HudLayout.CPS, screenWidth, 0);
             int cpsY = layout.effectiveY(HudLayout.CPS, screenHeight);
@@ -133,7 +186,12 @@ public class HudOverlay {
             Setting<?> resetSetting = reachMod.getSetting("Reset Time");
             double resetSec = resetSetting == null ? 5.0 : (double) resetSetting.getValue();
             double dist = CombatStatsTracker.getLastReachDistance(resetSec);
-            String stats = String.format(Locale.US, "Reach: %.2fm", dist);
+            int reachHundredths = (int) Math.round(dist * 100.0);
+            if (reachHundredths != cachedReachHundredths) {
+                cachedReachHundredths = reachHundredths;
+                cachedReachText = String.format(Locale.US, "Reach: %.2fm", reachHundredths / 100.0);
+            }
+            String stats = cachedReachText;
 
             int rX = layout.effectiveX(HudLayout.REACH, screenWidth, 0);
             int rY = layout.effectiveY(HudLayout.REACH, screenHeight);
@@ -155,7 +213,13 @@ public class HudOverlay {
             double dz = client.player.getZ() - client.player.zo;
             double bps = Math.hypot(dx, dz) * 20.0;
             double value = "km/h".equals(unit) ? bps * 3.6 : bps;
-            String stats = String.format(Locale.US, "Speed: %.2f %s", value, unit);
+            int speedHundredths = (int) Math.round(value * 100.0);
+            if (speedHundredths != cachedSpeedHundredths || !unit.equals(cachedSpeedUnit)) {
+                cachedSpeedHundredths = speedHundredths;
+                cachedSpeedUnit = unit;
+                cachedSpeedText = String.format(Locale.US, "Speed: %.2f %s", speedHundredths / 100.0, unit);
+            }
+            String stats = cachedSpeedText;
 
             int sX = layout.effectiveX(HudLayout.SPEED, screenWidth, 0);
             int sY = layout.effectiveY(HudLayout.SPEED, screenHeight);
@@ -174,7 +238,11 @@ public class HudOverlay {
             Setting<?> resetSetting = comboMod.getSetting("Reset Time");
             double resetSec = resetSetting == null ? 4.0 : (double) resetSetting.getValue();
             int combo = CombatStatsTracker.getComboCount(resetSec);
-            String stats = combo <= 0 ? "No Combo" : (combo + (combo == 1 ? " Hit" : " Combo"));
+            if (combo != cachedCombo) {
+                cachedCombo = combo;
+                cachedComboText = combo <= 0 ? "No Combo" : (combo + (combo == 1 ? " Hit" : " Combo"));
+            }
+            String stats = cachedComboText;
 
             int cbX = layout.effectiveX(HudLayout.COMBO, screenWidth, 0);
             int cbY = layout.effectiveY(HudLayout.COMBO, screenHeight);
@@ -201,22 +269,28 @@ public class HudOverlay {
             Setting<?> textSetting = clockMod.getSetting("Show Text");
             boolean showText = textSetting != null && (boolean) textSetting.getValue();
 
-            java.time.LocalTime nowTime = java.time.LocalTime.now();
-            String pattern = is12h
-                    ? (showSeconds ? "hh:mm:ss a" : "hh:mm a")
-                    : (showSeconds ? "HH:mm:ss" : "HH:mm");
-            String timeStr = nowTime.format(java.time.format.DateTimeFormatter.ofPattern(pattern, Locale.US));
-            String prefix = "";
-            if (!onlyTime) {
-                if (showIcon && showText) {
-                    prefix = "🕒 Time: ";
-                } else if (showIcon) {
-                    prefix = "🕒 ";
-                } else if (showText) {
-                    prefix = "Time: ";
+            long epochSec = System.currentTimeMillis() / 1000L;
+            int flags = (is12h ? 1 : 0) | (showSeconds ? 2 : 0) | (onlyTime ? 4 : 0) | (showIcon ? 8 : 0) | (showText ? 16 : 0);
+            if (epochSec != cachedClockEpochSec || flags != cachedClockFlags) {
+                cachedClockEpochSec = epochSec;
+                cachedClockFlags = flags;
+                DateTimeFormatter formatter = is12h
+                        ? (showSeconds ? CLOCK_FMT_12_SEC : CLOCK_FMT_12)
+                        : (showSeconds ? CLOCK_FMT_24_SEC : CLOCK_FMT_24);
+                String timeStr = LocalTime.now().format(formatter);
+                String prefix = "";
+                if (!onlyTime) {
+                    if (showIcon && showText) {
+                        prefix = "🕒 Time: ";
+                    } else if (showIcon) {
+                        prefix = "🕒 ";
+                    } else if (showText) {
+                        prefix = "Time: ";
+                    }
                 }
+                cachedClockText = prefix + timeStr;
             }
-            String stats = prefix + timeStr;
+            String stats = cachedClockText;
 
             int clX = layout.effectiveX(HudLayout.CLOCK, screenWidth, 0);
             int clY = layout.effectiveY(HudLayout.CLOCK, screenHeight);
@@ -627,12 +701,35 @@ public class HudOverlay {
             RedstoneInspectorRenderer.render(extractor, client, redstoneInspectorMod);
         }
 
+        // 13d3b. Mount & Pet Stat Inspector (Crosshair / Riding HUD & Best Herd Badges)
+        if (net.starclient.module.MountInspectorState.isEnabled()
+                && !(client.gui.screen() instanceof ClickGuiScreen)
+                && !(client.gui.screen() instanceof HudEditorScreen)) {
+            MountInspectorRenderer.renderHud(extractor, client);
+        }
+
+        // 13d3c. Mob Cap & Despawn Sphere Visualizer (Live Mob Caps & 24m/32m/128m 3D Spheres)
+        Module mobCapMod = StarClient.getInstance().getModuleManager().getModuleByName("Mob Cap & Spheres");
+        if (mobCapMod != null && mobCapMod.isEnabled()
+                && !(client.gui.screen() instanceof ClickGuiScreen)
+                && !(client.gui.screen() instanceof HudEditorScreen)) {
+            MobCapRenderer.render(extractor, client, mobCapMod);
+        }
+
         // 13d4. Storage Finder (3D Base Container Item Highlight & Search Banner)
         Module storageFinderMod = StarClient.getInstance().getModuleManager().getModuleByName("Storage Finder");
         if (storageFinderMod != null && storageFinderMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
             StorageFinderRenderer.render(extractor, client, storageFinderMod);
+        }
+
+        // 13d5. Lag Inspector (3D Entity & Block-Entity Hotspot Highlight Overlay)
+        Module lagInspectorMod = StarClient.getInstance().getModuleManager().getModuleByName("Lag Inspector");
+        if (lagInspectorMod != null && lagInspectorMod.isEnabled()
+                && !(client.gui.screen() instanceof ClickGuiScreen)
+                && !(client.gui.screen() instanceof HudEditorScreen)) {
+            LagInspectorRenderer.render(extractor, client, lagInspectorMod);
         }
 
         // 13e. Bed Defense Inspector (Bedwars defense layers above beds)

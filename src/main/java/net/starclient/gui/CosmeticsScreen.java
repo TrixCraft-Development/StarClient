@@ -26,8 +26,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.starclient.StarClient;
 import net.starclient.cosmetics.CapeCosmetic;
+import net.starclient.cosmetics.CosmeticEconomyManager;
 import net.starclient.cosmetics.CosmeticItem;
 import net.starclient.cosmetics.CosmeticManager;
+import net.starclient.cosmetics.CosmeticRarity;
 import net.starclient.cosmetics.CosmeticType;
 import net.starclient.cosmetics.PresetCosmetics;
 import net.starclient.module.NickToolState;
@@ -39,30 +41,52 @@ import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Dedicated Star Client Cosmetics Studio.
+ * Dedicated Star Client Cosmetics Studio & Star Coins Shop.
  * Matches exact dimensions of ClickGUI (580x410).
- * Features fresh 3D character (no armor, arrows, or held items),
- * vanilla in-game nametag, genuine Minecraft particle previews,
- * well-spaced scrollbars, and no intrusive equip popups.
+ * Features per-account Star Coins wallet, Daily Login & Streak rewards,
+ * rarity-tiered unlockable cosmetics, live 3D try-on previews for locked items,
+ * purchase confirmation & web-store modals, and Wavey Cape physics controls.
  */
 public class CosmeticsScreen extends Screen {
+    private enum ShopFilter {
+        ALL("All"),
+        OWNED("Owned"),
+        SHOP("Shop");
+
+        final String label;
+
+        ShopFilter(String label) {
+            this.label = label;
+        }
+    }
+
     private static final int TARGET_WIDTH = 580;
     private static final int TARGET_HEIGHT = 410;
     private static final int HEADER_HEIGHT = 42;
-    private static final int CARD_HEIGHT = 44;
+    private static final int WALLET_BAR_HEIGHT = 22;
+    private static final int FILTER_ROW_HEIGHT = 18;
+    private static final int LIBRARY_HEADER_HEIGHT = WALLET_BAR_HEIGHT + FILTER_ROW_HEIGHT + 6;
+    private static final int CARD_HEIGHT = 46;
     private static final int CARD_GAP = 5;
     private static final int COLUMN_GAP = 10;
     private static final float DEFAULT_SCALE = 54.0f;
 
     private final Screen parent;
 
-    // Active Category Tab
+    // Active Category Tab & Shop Filter
     private CosmeticType activeType = CosmeticType.CAPE;
+    private ShopFilter shopFilter = ShopFilter.ALL;
+
+    // Live 3D try-on preview for locked items & Shop Modals
+    private CosmeticItem previewedLockedItem = null;
+    private CosmeticItem pendingPurchaseItem = null;
+    private boolean showStoreModal = false;
 
     // Search Box
     private EditBox searchBox;
@@ -285,9 +309,21 @@ public class CosmeticsScreen extends Screen {
         int stgY = topY;
         int stgH = botY - topY;
 
-        drawPreviewStage(extractor, cosmetics, stgX, stgY, stgW, stgH, mouseX, mouseY);
+        int modalMouseX = (pendingPurchaseItem != null || showStoreModal) ? -1000 : mouseX;
+        int modalMouseY = (pendingPurchaseItem != null || showStoreModal) ? -1000 : mouseY;
+        drawPreviewStage(extractor, cosmetics, stgX, stgY, stgW, stgH, modalMouseX, modalMouseY);
 
-        // 7. Toast Notification overlay (only for lock notices)
+        // 7. Purchase Confirmation / Star Coins Store Modal (top stratum)
+        if (pendingPurchaseItem != null && cosmetics != null) {
+            extractor.nextStratum();
+            drawPurchaseModal(extractor, cosmetics, pendingPurchaseItem, pX, pY, pW, pH, mouseX, mouseY);
+        } else if (showStoreModal && cosmetics != null) {
+            extractor.nextStratum();
+            drawStoreModal(extractor, cosmetics, pX, pY, pW, pH, mouseX, mouseY);
+        }
+
+        // 8. Toast Notification overlay
+        extractor.nextStratum();
         drawToast(extractor, pX, pW, pY);
     }
 
@@ -384,37 +420,137 @@ public class CosmeticsScreen extends Screen {
 
     // --- COSMETIC LIBRARY COLUMN ---
 
+    private void drawWalletBar(GuiGraphicsExtractor extractor, CosmeticManager cosmetics,
+                               int x, int width, int y, int mouseX, int mouseY) {
+        CosmeticEconomyManager economy = CosmeticEconomyManager.getInstance();
+        String accountKey = CosmeticManager.getActiveAccountKey();
+        long balance = economy.getBalance(accountKey);
+        boolean canClaim = economy.canClaimDaily(accountKey);
+        int curStreak = economy.getCurrentDisplayStreak(accountKey);
+        long nextReward = economy.getNextDailyRewardAmount(accountKey);
+
+        // Background strip
+        GuiRenderUtils.fillRoundedRect(extractor, x, y, width, WALLET_BAR_HEIGHT, 5, menuBgDark());
+        GuiRenderUtils.drawRoundedOutline(extractor, x, y, width, WALLET_BAR_HEIGHT, 5, menuBorder());
+
+        // Left: Star Coins balance pill + [+] Buy Coins button
+        String coinText = String.format(Locale.ROOT, "🪙 %,d", balance);
+        int coinPillW = this.font.width(coinText) + 12;
+        int coinPillX = x + 4;
+        int pillY = y + 3;
+        int pillH = 16;
+        GuiRenderUtils.fillRoundedRect(extractor, coinPillX, pillY, coinPillW, pillH, 4, 0x28FBBF24);
+        GuiRenderUtils.drawRoundedOutline(extractor, coinPillX, pillY, coinPillW, pillH, 4, 0x99FBBF24);
+        GuiRenderUtils.drawText(extractor, this.font, coinText, coinPillX + 6, pillY + 4, 0xFFFDE68A, true);
+
+        // [+] Get Star Coins / Web Store button
+        int plusX = coinPillX + coinPillW + 3;
+        int plusW = 16;
+        boolean plusHover = isHovered(mouseX, mouseY, plusX, pillY, plusW, pillH);
+        GuiRenderUtils.fillRoundedRect(extractor, plusX, pillY, plusW, pillH, 4, plusHover ? 0x55FBBF24 : menuSurface());
+        GuiRenderUtils.drawRoundedOutline(extractor, plusX, pillY, plusW, pillH, 4, plusHover ? 0xFFFBBF24 : menuBorder());
+        GuiRenderUtils.drawCenteredText(extractor, this.font, "+", plusX + plusW / 2, pillY + 4, plusHover ? 0xFFFFFFFF : 0xFFFBBF24);
+
+        // Rank Perk badge (right side of wallet strip)
+        int rightEdge = x + width - 4;
+        if (cosmetics.hasStaffFreeUnlock()) {
+            String staffTxt = "★ STAFF";
+            int sw = this.font.width(staffTxt) + 8;
+            int sx = rightEdge - sw;
+            GuiRenderUtils.fillRoundedRect(extractor, sx, pillY, sw, pillH, 4, 0x2634D399);
+            GuiRenderUtils.drawRoundedOutline(extractor, sx, pillY, sw, pillH, 4, 0xAA34D399);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, staffTxt, sx + sw / 2, pillY + 4, 0xFF34D399);
+            rightEdge = sx - 4;
+        } else if (cosmetics.hasPremiumDiscount()) {
+            String discTxt = "-25%";
+            int dw = this.font.width(discTxt) + 8;
+            int dx = rightEdge - dw;
+            GuiRenderUtils.fillRoundedRect(extractor, dx, pillY, dw, pillH, 4, 0x33A855F7);
+            GuiRenderUtils.drawRoundedOutline(extractor, dx, pillY, dw, pillH, 4, 0xFFA855F7);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, discTxt, dx + dw / 2, pillY + 4, 0xFFE9D5FF);
+            rightEdge = dx - 4;
+        }
+
+        // Daily Login / Streak Reward Button
+        String dailyLabel = canClaim
+                ? String.format(Locale.ROOT, "🎁 +%,d", nextReward)
+                : String.format(Locale.ROOT, "🔥 %dd", Math.max(1, curStreak));
+        int dailyW = this.font.width(dailyLabel) + 12;
+        int dailyX = Math.max(plusX + plusW + 4, rightEdge - dailyW);
+        if (dailyX + dailyW <= rightEdge + 1) {
+            boolean dailyHover = isHovered(mouseX, mouseY, dailyX, pillY, dailyW, pillH);
+            if (canClaim) {
+                int bg = dailyHover ? 0x70F59E0B : 0x38F59E0B;
+                GuiRenderUtils.fillRoundedRect(extractor, dailyX, pillY, dailyW, pillH, 4, bg);
+                GuiRenderUtils.drawRoundedOutline(extractor, dailyX, pillY, dailyW, pillH, 4, 0xFFFBBF24);
+                GuiRenderUtils.drawCenteredText(extractor, this.font, dailyLabel, dailyX + dailyW / 2, pillY + 4, 0xFFFFFFFF);
+            } else {
+                int bg = dailyHover ? menuSurfaceHover() : menuSurface();
+                GuiRenderUtils.fillRoundedRect(extractor, dailyX, pillY, dailyW, pillH, 4, bg);
+                GuiRenderUtils.drawRoundedOutline(extractor, dailyX, pillY, dailyW, pillH, 4, dailyHover ? menuAccent() : menuBorder());
+                GuiRenderUtils.drawCenteredText(extractor, this.font, dailyLabel, dailyX + dailyW / 2, pillY + 4, 0xFFFCD34D);
+            }
+        }
+    }
+
     private void drawCosmeticLibrary(GuiGraphicsExtractor extractor, CosmeticManager cosmetics,
                                      int x, int width, int topY, int bottomY, int mouseX, int mouseY) {
-        List<CosmeticItem> items = getFilteredItems(cosmetics);
-        String subhead = activeType.getDisplayName() + " (" + items.size() + ")";
-        extractor.text(this.font, subhead, x + 2, topY + 1, 0xFF94A3B8);
+        int cardMouseX = (pendingPurchaseItem != null || showStoreModal) ? -1000 : mouseX;
+        int cardMouseY = (pendingPurchaseItem != null || showStoreModal) ? -1000 : mouseY;
+
+        // 1. Star Coins Wallet & Daily Reward Strip
+        drawWalletBar(extractor, cosmetics, x, width, topY, cardMouseX, cardMouseY);
+
+        // 2. Filter Row: [All] [Owned (N)] [Shop] + Right-side Trail Mode / Unequip button
+        int filterY = topY + WALLET_BAR_HEIGHT + 4;
+        int filterH = FILTER_ROW_HEIGHT;
+        int ownedCount = CosmeticEconomyManager.getInstance()
+                .getOwnedCountForType(CosmeticManager.getActiveAccountKey(), activeType, cosmetics);
+        int totalCatCount = cosmetics.getPresetsByType(activeType).size();
+        int shopCount = Math.max(0, totalCatCount - ownedCount);
+
+        int fx = x;
+        for (ShopFilter f : ShopFilter.values()) {
+            String fText = switch (f) {
+                case ALL -> "All (" + totalCatCount + ")";
+                case OWNED -> "Owned (" + ownedCount + ")";
+                case SHOP -> "Shop (" + shopCount + ")";
+            };
+            int fw = this.font.width(fText) + 10;
+            boolean sel = (f == shopFilter);
+            boolean hov = isHovered(cardMouseX, cardMouseY, fx, filterY, fw, filterH);
+            int fBg = sel ? menuAccentAlpha(0x38) : (hov ? menuSurfaceHover() : menuSurface());
+            int fBorder = sel ? menuAccent() : (hov ? menuAccentAlpha(0x80) : menuBorder());
+            GuiRenderUtils.fillRoundedRect(extractor, fx, filterY, fw, filterH, 3, fBg);
+            GuiRenderUtils.drawRoundedOutline(extractor, fx, filterY, fw, filterH, 3, fBorder);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, fText, fx + fw / 2, filterY + 5, sel ? 0xFFFFFFFF : 0xFF94A3B8);
+            fx += fw + 4;
+        }
 
         if (activeType == CosmeticType.TRAIL) {
             int modeW = 86;
-            int modeH = 16;
+            int modeH = filterH;
             int modeX = x + width - modeW;
-            int modeY = topY - 1;
             String curMode = cosmetics.getTrailMode();
-            boolean modeHover = isHovered(mouseX, mouseY, modeX, modeY, modeW, modeH);
-            GuiRenderUtils.fillRoundedRect(extractor, modeX, modeY, modeW, modeH, 3, modeHover ? menuAccentDark() : menuAccentAlpha(0x35));
-            GuiRenderUtils.drawRoundedOutline(extractor, modeX, modeY, modeW, modeH, 3, menuAccent());
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "⚡ " + curMode, modeX + modeW / 2, modeY + 3, 0xFFFFFFFF);
+            boolean modeHover = isHovered(cardMouseX, cardMouseY, modeX, filterY, modeW, modeH);
+            GuiRenderUtils.fillRoundedRect(extractor, modeX, filterY, modeW, modeH, 3, modeHover ? menuAccentDark() : menuAccentAlpha(0x35));
+            GuiRenderUtils.drawRoundedOutline(extractor, modeX, filterY, modeW, modeH, 3, menuAccent());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "⚡ " + curMode, modeX + modeW / 2, filterY + 5, 0xFFFFFFFF);
         } else {
             boolean hasEquippedInCat = hasEquippedItemInType(cosmetics, activeType);
             if (hasEquippedInCat) {
-                int unequipW = 68;
-                int unequipH = 16;
+                int unequipW = 64;
+                int unequipH = filterH;
                 int unequipX = x + width - unequipW;
-                int unequipY = topY - 1;
-                boolean unequipHover = isHovered(mouseX, mouseY, unequipX, unequipY, unequipW, unequipH);
-                GuiRenderUtils.fillRoundedRect(extractor, unequipX, unequipY, unequipW, unequipH, 3, unequipHover ? 0x50EF4444 : menuSurface());
-                GuiRenderUtils.drawRoundedOutline(extractor, unequipX, unequipY, unequipW, unequipH, 3, unequipHover ? 0xFFEF4444 : menuBorder());
-                GuiRenderUtils.drawCenteredText(extractor, this.font, "✕ Unequip", unequipX + unequipW / 2, unequipY + 3, unequipHover ? 0xFFFFFFFF : 0xFF94A3B8);
+                boolean unequipHover = isHovered(cardMouseX, cardMouseY, unequipX, filterY, unequipW, unequipH);
+                GuiRenderUtils.fillRoundedRect(extractor, unequipX, filterY, unequipW, unequipH, 3, unequipHover ? 0x50EF4444 : menuSurface());
+                GuiRenderUtils.drawRoundedOutline(extractor, unequipX, filterY, unequipW, unequipH, 3, unequipHover ? 0xFFEF4444 : menuBorder());
+                GuiRenderUtils.drawCenteredText(extractor, this.font, "✕ Unequip", unequipX + unequipW / 2, filterY + 5, unequipHover ? 0xFFFFFFFF : 0xFF94A3B8);
             }
         }
 
-        int listTop = topY + 18;
+        List<CosmeticItem> items = getFilteredItems(cosmetics);
+        int listTop = topY + LIBRARY_HEADER_HEIGHT;
         int listH = bottomY - listTop;
         int cardW = width - 12; // Leaves room for scrollbar with zero overlap
 
@@ -429,13 +565,16 @@ public class CosmeticsScreen extends Screen {
         int renderY = listTop - (int) Math.round(scroll);
         for (CosmeticItem item : items) {
             if (renderY + CARD_HEIGHT >= listTop && renderY <= bottomY) {
-                drawCosmeticCard(extractor, cosmetics, item, x, renderY, cardW, mouseX, mouseY);
+                drawCosmeticCard(extractor, cosmetics, item, x, renderY, cardW, cardMouseX, cardMouseY);
             }
             renderY += CARD_HEIGHT + CARD_GAP;
         }
 
         if (items.isEmpty()) {
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "No cosmetics found", x + cardW / 2, listTop + listH / 2 - 5, 0xFF64748B);
+            String emptyMsg = shopFilter == ShopFilter.OWNED
+                    ? "No owned items in this category yet"
+                    : (shopFilter == ShopFilter.SHOP ? "You own everything here!" : "No cosmetics found");
+            GuiRenderUtils.drawCenteredText(extractor, this.font, emptyMsg, x + cardW / 2, listTop + listH / 2 - 5, 0xFF64748B);
         }
 
         extractor.disableScissor();
@@ -463,27 +602,39 @@ public class CosmeticsScreen extends Screen {
 
     private void drawCosmeticCard(GuiGraphicsExtractor extractor, CosmeticManager cosmetics,
                                   CosmeticItem item, int x, int y, int width, int mouseX, int mouseY) {
+        boolean owned = cosmetics.isOwned(item);
         boolean equipped = isItemEquipped(cosmetics, item);
-        boolean canEquip = cosmetics.canEquip(item);
+        boolean hasRank = cosmetics.hasRankRequirement(item);
+        boolean previewing = previewedLockedItem != null && item.id().equals(previewedLockedItem.id());
         boolean hovered = isHovered(mouseX, mouseY, x, y, width, CARD_HEIGHT);
 
-        int bg = equipped ? menuAccentAlpha(0x28) : (hovered ? menuSurfaceHover() : menuSurface());
-        int border = equipped ? menuAccent() : (hovered ? menuAccentAlpha(0x80) : menuBorder());
+        CosmeticRarity rarity = item.rarity() != null ? item.rarity() : CosmeticRarity.COMMON;
+        int rarityCol = rarity.getColor();
+
+        int bg = equipped ? menuAccentAlpha(0x28)
+                : (previewing ? 0x26F59E0B
+                : (hovered ? menuSurfaceHover() : menuSurface()));
+        int border = equipped ? menuAccent()
+                : (previewing ? 0xFFF59E0B
+                : (hovered ? menuAccentAlpha(0x80) : menuBorder()));
         GuiRenderUtils.fillRoundedRect(extractor, x, y, width, CARD_HEIGHT, 5, bg);
         GuiRenderUtils.drawRoundedOutline(extractor, x, y, width, CARD_HEIGHT, 5, border);
+
+        // Left Rarity Accent Stripe
+        GuiRenderUtils.fillRoundedRect(extractor, x + 1, y + 4, 3, CARD_HEIGHT - 8, 1, rarityCol);
 
         // Visual Display Preview Box on Left of Card
         int previewBoxW = 34;
         int previewBoxH = 36;
-        int previewBoxX = x + 5;
+        int previewBoxX = x + 7;
         int previewBoxY = y + (CARD_HEIGHT - previewBoxH) / 2;
 
         GuiRenderUtils.fillRoundedRect(extractor, previewBoxX, previewBoxY, previewBoxW, previewBoxH, 4, menuBgDark());
-        GuiRenderUtils.drawRoundedOutline(extractor, previewBoxX, previewBoxY, previewBoxW, previewBoxH, 4, equipped ? menuAccent() : menuBorder());
+        GuiRenderUtils.drawRoundedOutline(extractor, previewBoxX, previewBoxY, previewBoxW, previewBoxH, 4,
+                equipped ? menuAccent() : (previewing ? 0xFFF59E0B : ((rarityCol & 0x00FFFFFF) | 0x66000000)));
 
         // Render Miniature Preview by type
         if (item.type() == CosmeticType.CAPE) {
-            // Cape Preview: outer face of cape texture
             Identifier capeTex = PresetCosmetics.getOrRegisterCape(item.id());
             int capeW = 18;
             int capeH = 28;
@@ -492,7 +643,6 @@ public class CosmeticsScreen extends Screen {
             extractor.blit(capeTex, capeX, capeY, capeX + capeW, capeY + capeH,
                     1.0f / 64.0f, 11.0f / 64.0f, 1.0f / 32.0f, 17.0f / 32.0f);
         } else if (item.type() == CosmeticType.WINGS) {
-            // Wings Preview: mirrored spread wings from texture
             Identifier wingTex = PresetCosmetics.getOrRegisterWing(item.id());
             int wHalf = 13;
             int wH = 24;
@@ -501,14 +651,12 @@ public class CosmeticsScreen extends Screen {
             extractor.blit(wingTex, midX - wHalf, topW, midX, topW + wH, 0.0f, 0.85f, 0.0f, 0.85f);
             extractor.blit(wingTex, midX, topW, midX + wHalf, topW + wH, 0.85f, 0.0f, 0.0f, 0.85f);
         } else if (item.type() == CosmeticType.HEADWEAR) {
-            // Headwear Preview: generated texture
             Identifier headTex = PresetCosmetics.getOrRegisterHeadwear(item.id());
             int hwSize = 22;
             int hwX = previewBoxX + (previewBoxW - hwSize) / 2;
             int hwY = previewBoxY + (previewBoxH - hwSize) / 2;
             extractor.blit(headTex, hwX, hwY, hwX + hwSize, hwY + hwSize, 0.0f, 1.0f, 0.0f, 1.0f);
         } else if (item.type() == CosmeticType.TRAIL) {
-            // Trail Preview: Genuine Minecraft particle texture
             Identifier partTex = resolveParticleTexture(item.id());
             int pSize = 18;
             int pX = previewBoxX + (previewBoxW - pSize) / 2;
@@ -516,54 +664,82 @@ public class CosmeticsScreen extends Screen {
             extractor.blit(partTex, pX, pY, pX + pSize, pY + pSize, 0.0f, 1.0f, 0.0f, 1.0f);
         }
 
-        // Title and animated tag
-        int textX = previewBoxX + previewBoxW + 8;
-        int titleY = y + 7;
-        int titleColor = equipped ? menuAccent() : 0xFFF8FAFC;
-        extractor.text(this.font, item.displayName(), textX, titleY, titleColor);
-
-        if (item.isAnimated()) {
-            int titleW = this.font.width(item.displayName());
-            int animTagX = textX + titleW + 5;
-            String tagText = "ANIMATED";
-            int tagW = this.font.width(tagText) + 8;
-            GuiRenderUtils.fillRoundedRect(extractor, animTagX, titleY - 1, tagW, 10, 2, 0x40A855F7);
-            GuiRenderUtils.drawRoundedOutline(extractor, animTagX, titleY - 1, tagW, 10, 2, 0xFFA855F7);
-            GuiRenderUtils.drawCenteredText(extractor, this.font, tagText, animTagX + tagW / 2, titleY, 0xFFE9D5FF);
-        }
-
-        // Description (truncated if needed)
-        String desc = item.description() != null ? item.description() : "Cosmetic";
-        int maxDescW = width - (textX - x) - 72;
-        String truncDesc = GuiRenderUtils.truncate(this.font, desc, maxDescW);
-        extractor.text(this.font, truncDesc, textX, y + 23, 0xFF94A3B8);
-
-        // Status Button on Right
-        int btnW = 66;
-        int btnH = 20;
+        // Right Action Button geometry
+        int btnW = 70;
+        int btnH = 22;
         int btnX = x + width - btnW - 6;
         int btnY = y + (CARD_HEIGHT - btnH) / 2;
 
-        if (!canEquip) {
-            boolean lockHover = isHovered(mouseX, mouseY, btnX, btnY, btnW, btnH);
-            int lockBg = lockHover ? 0x50F59E0B : 0x25F59E0B;
+        // Title + Rarity / Animated Pill
+        int textX = previewBoxX + previewBoxW + 8;
+        int titleY = y + 7;
+        int availTitleW = Math.max(40, btnX - textX - 6);
+
+        String tagText = item.isAnimated() ? "ANIM" : rarity.getLabel();
+        int tagW = this.font.width(tagText) + 8;
+        int maxNameW = Math.max(36, availTitleW - tagW - 6);
+        String displayName = GuiRenderUtils.truncate(this.font, item.displayName(), maxNameW);
+        int titleColor = equipped ? menuAccent() : (previewing ? 0xFFFDE68A : (owned ? 0xFFF8FAFC : 0xFFE2E8F0));
+        extractor.text(this.font, displayName, textX, titleY, titleColor);
+
+        int tagX = textX + this.font.width(displayName) + 5;
+        if (tagX + tagW <= btnX - 4) {
+            int tagColor = item.isAnimated() ? 0xFFA855F7 : rarityCol;
+            int tagBg = (tagColor & 0x00FFFFFF) | 0x28000000;
+            GuiRenderUtils.fillRoundedRect(extractor, tagX, titleY - 1, tagW, 10, 2, tagBg);
+            GuiRenderUtils.drawRoundedOutline(extractor, tagX, titleY - 1, tagW, 10, 2, (tagColor & 0x00FFFFFF) | 0x99000000);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, tagText, tagX + tagW / 2, titleY, tagColor);
+        }
+
+        // Description / Preview hint
+        String desc;
+        int descColor;
+        if (previewing) {
+            desc = "👁 Previewing on 3D model • Click price to unlock";
+            descColor = 0xFFFBBF24;
+        } else {
+            desc = item.description() != null ? item.description() : "Cosmetic";
+            descColor = 0xFF94A3B8;
+        }
+        String truncDesc = GuiRenderUtils.truncate(this.font, desc, availTitleW);
+        extractor.text(this.font, truncDesc, textX, y + 23, descColor);
+
+        // Status / Action Button on Right
+        boolean btnHover = isHovered(mouseX, mouseY, btnX, btnY, btnW, btnH);
+        if (!hasRank) {
+            int lockBg = btnHover ? 0x55F59E0B : 0x25F59E0B;
             GuiRenderUtils.fillRoundedRect(extractor, btnX, btnY, btnW, btnH, 4, lockBg);
             GuiRenderUtils.drawRoundedOutline(extractor, btnX, btnY, btnW, btnH, 4, 0xFFF59E0B);
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "★ PREMIUM", btnX + btnW / 2, btnY + 5, 0xFFFCD34D);
-        } else if (equipped) {
-            boolean eqHover = isHovered(mouseX, mouseY, btnX, btnY, btnW, btnH);
-            int eqBg = eqHover ? 0x50EF4444 : menuAccentDark();
-            int eqBorder = eqHover ? 0xFFEF4444 : menuAccent();
-            String eqText = eqHover ? "UNEQUIP" : "EQUIPPED";
-            GuiRenderUtils.fillRoundedRect(extractor, btnX, btnY, btnW, btnH, 4, eqBg);
-            GuiRenderUtils.drawRoundedOutline(extractor, btnX, btnY, btnW, btnH, 4, eqBorder);
-            GuiRenderUtils.drawCenteredText(extractor, this.font, eqText, btnX + btnW / 2, btnY + 5, 0xFFFFFFFF);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "★ PREMIUM", btnX + btnW / 2, btnY + 6, 0xFFFCD34D);
+        } else if (owned) {
+            if (equipped) {
+                int eqBg = btnHover ? 0x50EF4444 : menuAccentDark();
+                int eqBorder = btnHover ? 0xFFEF4444 : menuAccent();
+                String eqText = btnHover ? "UNEQUIP" : "EQUIPPED";
+                GuiRenderUtils.fillRoundedRect(extractor, btnX, btnY, btnW, btnH, 4, eqBg);
+                GuiRenderUtils.drawRoundedOutline(extractor, btnX, btnY, btnW, btnH, 4, eqBorder);
+                GuiRenderUtils.drawCenteredText(extractor, this.font, eqText, btnX + btnW / 2, btnY + 6, 0xFFFFFFFF);
+            } else {
+                int eqBg = btnHover ? menuAccentAlpha(0x40) : menuBgDark();
+                GuiRenderUtils.fillRoundedRect(extractor, btnX, btnY, btnW, btnH, 4, eqBg);
+                GuiRenderUtils.drawRoundedOutline(extractor, btnX, btnY, btnW, btnH, 4, btnHover ? menuAccent() : menuBorder());
+                GuiRenderUtils.drawCenteredText(extractor, this.font, "EQUIP", btnX + btnW / 2, btnY + 6, btnHover ? 0xFFFFFFFF : 0xFFCBD5E1);
+            }
         } else {
-            boolean btnHover = isHovered(mouseX, mouseY, btnX, btnY, btnW, btnH);
-            int btnBg = btnHover ? menuAccentAlpha(0x40) : menuBgDark();
-            GuiRenderUtils.fillRoundedRect(extractor, btnX, btnY, btnW, btnH, 4, btnBg);
-            GuiRenderUtils.drawRoundedOutline(extractor, btnX, btnY, btnW, btnH, 4, btnHover ? menuAccent() : menuBorder());
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "EQUIP", btnX + btnW / 2, btnY + 5, btnHover ? 0xFFFFFFFF : 0xFFCBD5E1);
+            int price = cosmetics.getEffectivePrice(item);
+            long balance = CosmeticEconomyManager.getInstance().getActiveBalance();
+            boolean canAfford = balance >= price;
+            String priceText = String.format(Locale.ROOT, "🪙 %,d", price);
+            int pBg = canAfford
+                    ? (btnHover ? 0x60F59E0B : 0x2BFBBF24)
+                    : (btnHover ? 0x35EF4444 : menuBgDark());
+            int pBorder = canAfford
+                    ? 0xFFFBBF24
+                    : (btnHover ? 0xFFEF4444 : 0x5564748B);
+            int pTextCol = canAfford ? 0xFFFDE68A : (btnHover ? 0xFFFCA5A5 : 0xFF94A3B8);
+            GuiRenderUtils.fillRoundedRect(extractor, btnX, btnY, btnW, btnH, 4, pBg);
+            GuiRenderUtils.drawRoundedOutline(extractor, btnX, btnY, btnW, btnH, 4, pBorder);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, priceText, btnX + btnW / 2, btnY + 6, pTextCol);
         }
     }
 
@@ -717,14 +893,48 @@ public class CosmeticsScreen extends Screen {
         render3DPlayer(extractor, x + 4, playerViewportY, width - 8, playerViewportH,
                 previewScale, previewYaw, previewPitch, client);
 
-        // Subtitle hint at bottom
-        String hint = "Drag • Scroll to zoom";
-        GuiRenderUtils.drawCenteredText(extractor, this.font, hint, pedCenterX, y + height - 36, 0xFF64748B);
+        // Subtitle hint / Active Locked Preview CTA at bottom of 3D Stage
+        if (previewedLockedItem != null && cosmetics != null) {
+            String prevName = GuiRenderUtils.truncate(this.font, "👁 " + previewedLockedItem.displayName(), width - 16);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, prevName, pedCenterX, y + height - 39, 0xFFFBBF24);
 
-        // Equipped Summary Bar
-        int barY = y + height - 20;
-        String equippedSummary = buildEquippedSummary(cosmetics);
-        GuiRenderUtils.drawCenteredText(extractor, this.font, equippedSummary, pedCenterX, barY, menuAccent());
+            int actY = y + height - 24;
+            int actH = 18;
+            int clearW = 46;
+            int buyW = width - clearW - 18;
+            int buyX = x + 6;
+            int clearX = buyX + buyW + 6;
+
+            boolean buyHover = isHovered(mouseX, mouseY, buyX, actY, buyW, actH);
+            boolean clearHover = isHovered(mouseX, mouseY, clearX, actY, clearW, actH);
+
+            if (!cosmetics.hasRankRequirement(previewedLockedItem)) {
+                GuiRenderUtils.fillRoundedRect(extractor, buyX, actY, buyW, actH, 4, buyHover ? 0x55F59E0B : 0x28F59E0B);
+                GuiRenderUtils.drawRoundedOutline(extractor, buyX, actY, buyW, actH, 4, 0xFFF59E0B);
+                GuiRenderUtils.drawCenteredText(extractor, this.font, "★ Premium Only", buyX + buyW / 2, actY + 5, 0xFFFCD34D);
+            } else {
+                int price = cosmetics.getEffectivePrice(previewedLockedItem);
+                boolean canAfford = CosmeticEconomyManager.getInstance().getActiveBalance() >= price;
+                String buyLabel = String.format(Locale.ROOT, "Buy 🪙 %,d", price);
+                GuiRenderUtils.fillRoundedRect(extractor, buyX, actY, buyW, actH, 4,
+                        canAfford ? (buyHover ? 0x70F59E0B : 0x38FBBF24) : (buyHover ? 0x40EF4444 : menuSurface()));
+                GuiRenderUtils.drawRoundedOutline(extractor, buyX, actY, buyW, actH, 4,
+                        canAfford ? 0xFFFBBF24 : 0xFF64748B);
+                GuiRenderUtils.drawCenteredText(extractor, this.font, buyLabel, buyX + buyW / 2, actY + 5,
+                        canAfford ? 0xFFFFFFFF : 0xFFCBD5E1);
+            }
+
+            GuiRenderUtils.fillRoundedRect(extractor, clearX, actY, clearW, actH, 4, clearHover ? 0x45EF4444 : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, clearX, actY, clearW, actH, 4, clearHover ? 0xFFEF4444 : menuBorder());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "✕ Exit", clearX + clearW / 2, actY + 5, clearHover ? 0xFFFFFFFF : 0xFF94A3B8);
+        } else {
+            String hint = "Drag • Scroll to zoom";
+            GuiRenderUtils.drawCenteredText(extractor, this.font, hint, pedCenterX, y + height - 36, 0xFF64748B);
+
+            int barY = y + height - 20;
+            String equippedSummary = buildEquippedSummary(cosmetics);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, equippedSummary, pedCenterX, barY, menuAccent());
+        }
     }
 
     private PlayerSkin resolvePlayerSkin(Minecraft client) {
@@ -775,9 +985,9 @@ public class CosmeticsScreen extends Screen {
 
         PlayerSkin skin = resolvePlayerSkin(client);
 
-        // Apply equipped Cape cosmetic texture to PlayerSkin
+        // Apply previewed or equipped Cape cosmetic texture to PlayerSkin
         CosmeticManager cosmetics = CosmeticManager.getInstance();
-        CapeCosmetic cape = cosmetics != null ? cosmetics.getEquippedCapeCosmetic() : null;
+        CapeCosmetic cape = cosmetics != null ? cosmetics.getPreviewOrEquippedCapeCosmetic() : null;
         if (cape != null && skin != null) {
             skin = new PlayerSkin(
                     skin.body(),
@@ -903,6 +1113,241 @@ public class CosmeticsScreen extends Screen {
         return !sb.isEmpty() ? sb.toString().trim() : "None equipped";
     }
 
+    // --- PURCHASE & STORE MODALS ---
+
+    private void drawPurchaseModal(GuiGraphicsExtractor extractor, CosmeticManager cosmetics, CosmeticItem item,
+                                   int pX, int pY, int pW, int pH, int mouseX, int mouseY) {
+        // Dimmed backdrop over studio
+        GuiRenderUtils.fillRoundedRect(extractor, pX, pY, pW, pH, 8, 0xCC060A12);
+
+        int mW = 290;
+        int mH = 192;
+        int mX = pX + (pW - mW) / 2;
+        int mY = pY + (pH - mH) / 2;
+
+        CosmeticRarity rarity = item.rarity() != null ? item.rarity() : CosmeticRarity.COMMON;
+        int rarityCol = rarity.getColor();
+        int price = cosmetics.getEffectivePrice(item);
+        int basePrice = item.basePrice();
+        boolean discounted = cosmetics.hasPremiumDiscount() && price < basePrice;
+        CosmeticEconomyManager economy = CosmeticEconomyManager.getInstance();
+        long balance = economy.getActiveBalance();
+        boolean canAfford = balance >= price;
+        boolean canClaimDaily = economy.canClaimDailyActive();
+
+        GuiRenderUtils.drawDropShadow(extractor, mX, mY, mW, mH, 8, 4, 120);
+        GuiRenderUtils.fillRoundedRect(extractor, mX, mY, mW, mH, 8, menuBg());
+        GuiRenderUtils.drawRoundedOutline(extractor, mX, mY, mW, mH, 8, rarityCol);
+
+        // Header strip
+        GuiRenderUtils.fillRoundedRect(extractor, mX + 1, mY + 1, mW - 2, 28, 7, menuSurface());
+        extractor.fill(mX, mY + 28, mX + mW, mY + 29, menuBorder());
+        GuiRenderUtils.drawText(extractor, this.font, "🪙 UNLOCK COSMETIC", mX + 12, mY + 10, 0xFFFDE68A, true);
+
+        // Modal close '✕'
+        int closeX = mX + mW - 22;
+        int closeY = mY + 6;
+        boolean closeHover = isHovered(mouseX, mouseY, closeX, closeY, 16, 16);
+        GuiRenderUtils.drawCenteredText(extractor, this.font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFEF4444 : 0xFF94A3B8);
+
+        // Item summary card inside modal
+        int boxX = mX + 14;
+        int boxY = mY + 38;
+        int boxW = mW - 28;
+        int boxH = 50;
+        GuiRenderUtils.fillRoundedRect(extractor, boxX, boxY, boxW, boxH, 5, menuBgDark());
+        GuiRenderUtils.drawRoundedOutline(extractor, boxX, boxY, boxW, boxH, 5, (rarityCol & 0x00FFFFFF) | 0x88000000);
+
+        // Miniature preview
+        int thumbX = boxX + 8;
+        int thumbY = boxY + 7;
+        GuiRenderUtils.fillRoundedRect(extractor, thumbX, thumbY, 34, 36, 4, menuSurface());
+        if (item.type() == CosmeticType.CAPE) {
+            Identifier tex = PresetCosmetics.getOrRegisterCape(item.id());
+            extractor.blit(tex, thumbX + 8, thumbY + 4, thumbX + 26, thumbY + 32,
+                    1.0f / 64.0f, 11.0f / 64.0f, 1.0f / 32.0f, 17.0f / 32.0f);
+        } else if (item.type() == CosmeticType.WINGS) {
+            Identifier tex = PresetCosmetics.getOrRegisterWing(item.id());
+            extractor.blit(tex, thumbX + 4, thumbY + 6, thumbX + 17, thumbY + 30, 0.0f, 0.85f, 0.0f, 0.85f);
+            extractor.blit(tex, thumbX + 17, thumbY + 6, thumbX + 30, thumbY + 30, 0.85f, 0.0f, 0.0f, 0.85f);
+        } else if (item.type() == CosmeticType.HEADWEAR) {
+            Identifier tex = PresetCosmetics.getOrRegisterHeadwear(item.id());
+            extractor.blit(tex, thumbX + 6, thumbY + 7, thumbX + 28, thumbY + 29, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.TRAIL) {
+            Identifier tex = resolveParticleTexture(item.id());
+            extractor.blit(tex, thumbX + 8, thumbY + 9, thumbX + 26, thumbY + 27, 0.0f, 1.0f, 0.0f, 1.0f);
+        }
+
+        int infoX = thumbX + 42;
+        GuiRenderUtils.drawText(extractor, this.font, GuiRenderUtils.truncate(this.font, item.displayName(), boxW - 56),
+                infoX, boxY + 9, 0xFFF8FAFC, true);
+        String meta = rarity.getLabel() + " • " + item.type().getDisplayName();
+        GuiRenderUtils.drawText(extractor, this.font, meta, infoX, boxY + 22, rarityCol, false);
+        String accountName = Minecraft.getInstance().getUser().getName();
+        GuiRenderUtils.drawText(extractor, this.font, "Account: " + accountName, infoX, boxY + 34, 0xFF94A3B8, false);
+
+        // Balance & Price Breakdown
+        int statY = boxY + boxH + 10;
+        String priceLabel = discounted
+                ? String.format(Locale.ROOT, "🪙 %,d  (Premium -25%% from %,d)", price, basePrice)
+                : String.format(Locale.ROOT, "🪙 %,d Star Coins", price);
+        GuiRenderUtils.drawText(extractor, this.font, "Price:", mX + 16, statY, 0xFF94A3B8, false);
+        GuiRenderUtils.drawText(extractor, this.font, priceLabel, mX + mW - 16 - this.font.width(priceLabel), statY, 0xFFFDE68A, true);
+
+        statY += 14;
+        String balLabel = String.format(Locale.ROOT, "🪙 %,d", balance);
+        GuiRenderUtils.drawText(extractor, this.font, "Your Balance:", mX + 16, statY, 0xFF94A3B8, false);
+        GuiRenderUtils.drawText(extractor, this.font, balLabel, mX + mW - 16 - this.font.width(balLabel), statY, 0xFFF8FAFC, true);
+
+        statY += 14;
+        if (canAfford) {
+            String afterLabel = String.format(Locale.ROOT, "🪙 %,d", balance - price);
+            GuiRenderUtils.drawText(extractor, this.font, "After Purchase:", mX + 16, statY, 0xFF94A3B8, false);
+            GuiRenderUtils.drawText(extractor, this.font, afterLabel, mX + mW - 16 - this.font.width(afterLabel), statY, 0xFF34D399, true);
+        } else {
+            String needLabel = String.format(Locale.ROOT, "Need %,d more 🪙", price - balance);
+            GuiRenderUtils.drawText(extractor, this.font, "Status:", mX + 16, statY, 0xFF94A3B8, false);
+            GuiRenderUtils.drawText(extractor, this.font, needLabel, mX + mW - 16 - this.font.width(needLabel), statY, 0xFFF87171, true);
+        }
+
+        // Bottom Buttons
+        int btnY = mY + mH - 32;
+        int btnH = 22;
+        int cancelW = 86;
+        int primaryW = mW - cancelW - 36;
+        int primaryX = mX + 14;
+        int cancelX = primaryX + primaryW + 8;
+
+        boolean primaryHover = isHovered(mouseX, mouseY, primaryX, btnY, primaryW, btnH);
+        boolean cancelHover = isHovered(mouseX, mouseY, cancelX, btnY, cancelW, btnH);
+
+        if (canAfford) {
+            GuiRenderUtils.fillRoundedRect(extractor, primaryX, btnY, primaryW, btnH, 5, primaryHover ? 0xFF10B981 : 0xCC059669);
+            GuiRenderUtils.drawRoundedOutline(extractor, primaryX, btnY, primaryW, btnH, 5, 0xFF34D399);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, String.format(Locale.ROOT, "✓ Unlock (🪙 %,d)", price),
+                    primaryX + primaryW / 2, btnY + 6, 0xFFFFFFFF);
+        } else if (canClaimDaily) {
+            long dailyAmt = economy.getNextDailyRewardAmount(CosmeticManager.getActiveAccountKey());
+            GuiRenderUtils.fillRoundedRect(extractor, primaryX, btnY, primaryW, btnH, 5, primaryHover ? 0x70F59E0B : 0x38F59E0B);
+            GuiRenderUtils.drawRoundedOutline(extractor, primaryX, btnY, primaryW, btnH, 5, 0xFFFBBF24);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, String.format(Locale.ROOT, "🎁 Claim Daily +%,d 🪙", dailyAmt),
+                    primaryX + primaryW / 2, btnY + 6, 0xFFFDE68A);
+        } else {
+            GuiRenderUtils.fillRoundedRect(extractor, primaryX, btnY, primaryW, btnH, 5, primaryHover ? menuAccentAlpha(0x45) : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, primaryX, btnY, primaryW, btnH, 5, menuAccent());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "🪙 How to Get Star Coins",
+                    primaryX + primaryW / 2, btnY + 6, 0xFFFFFFFF);
+        }
+
+        GuiRenderUtils.fillRoundedRect(extractor, cancelX, btnY, cancelW, btnH, 5, cancelHover ? menuSurfaceHover() : menuSurface());
+        GuiRenderUtils.drawRoundedOutline(extractor, cancelX, btnY, cancelW, btnH, 5, cancelHover ? 0xFFEF4444 : menuBorder());
+        GuiRenderUtils.drawCenteredText(extractor, this.font, "Cancel", cancelX + cancelW / 2, btnY + 6, cancelHover ? 0xFFFFFFFF : 0xFF94A3B8);
+    }
+
+    private void drawStoreModal(GuiGraphicsExtractor extractor, CosmeticManager cosmetics,
+                                int pX, int pY, int pW, int pH, int mouseX, int mouseY) {
+        GuiRenderUtils.fillRoundedRect(extractor, pX, pY, pW, pH, 8, 0xCC060A12);
+
+        int mW = 324;
+        int mH = 224;
+        int mX = pX + (pW - mW) / 2;
+        int mY = pY + (pH - mH) / 2;
+
+        CosmeticEconomyManager economy = CosmeticEconomyManager.getInstance();
+        String accountKey = CosmeticManager.getActiveAccountKey();
+        long balance = economy.getBalance(accountKey);
+        boolean canClaim = economy.canClaimDaily(accountKey);
+        int curStreak = economy.getCurrentDisplayStreak(accountKey);
+        int nextStreak = economy.getNextDailyStreak(accountKey);
+        long nextReward = economy.getNextDailyRewardAmount(accountKey);
+
+        GuiRenderUtils.drawDropShadow(extractor, mX, mY, mW, mH, 8, 4, 120);
+        GuiRenderUtils.fillRoundedRect(extractor, mX, mY, mW, mH, 8, menuBg());
+        GuiRenderUtils.drawRoundedOutline(extractor, mX, mY, mW, mH, 8, 0xFFFBBF24);
+
+        // Header
+        GuiRenderUtils.fillRoundedRect(extractor, mX + 1, mY + 1, mW - 2, 28, 7, menuSurface());
+        extractor.fill(mX, mY + 28, mX + mW, mY + 29, menuBorder());
+        GuiRenderUtils.drawText(extractor, this.font, "🪙 STAR COINS & DAILY STREAK", mX + 12, mY + 10, 0xFFFDE68A, true);
+
+        int closeX = mX + mW - 22;
+        int closeY = mY + 6;
+        boolean closeHover = isHovered(mouseX, mouseY, closeX, closeY, 16, 16);
+        GuiRenderUtils.drawCenteredText(extractor, this.font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFEF4444 : 0xFF94A3B8);
+
+        // Account & Balance Summary
+        int curY = mY + 38;
+        String userLine = Minecraft.getInstance().getUser().getName();
+        String balLine = String.format(Locale.ROOT, "🪙 %,d Star Coins", balance);
+        GuiRenderUtils.drawText(extractor, this.font, "Account: " + userLine, mX + 14, curY, 0xFFCBD5E1, false);
+        GuiRenderUtils.drawText(extractor, this.font, balLine, mX + mW - 14 - this.font.width(balLine), curY, 0xFFFDE68A, true);
+        curY += 16;
+
+        // 7-Day Streak Visual Strip
+        int stripX = mX + 14;
+        int stripW = mW - 28;
+        int cellGap = 4;
+        int cellW = (stripW - cellGap * 6) / 7;
+        int cellH = 42;
+        int activeDayIndex = canClaim ? Math.min(7, nextStreak) : Math.min(7, Math.max(1, curStreak));
+
+        for (int day = 1; day <= 7; day++) {
+            int cx = stripX + (day - 1) * (cellW + cellGap);
+            boolean reached = !canClaim ? (day <= Math.min(7, curStreak)) : (day < Math.min(7, nextStreak));
+            boolean isToday = (day == activeDayIndex);
+            int cBg = reached ? 0x2634D399 : (isToday && canClaim ? 0x38F59E0B : menuBgDark());
+            int cBorder = reached ? 0xFF34D399 : (isToday ? 0xFFFBBF24 : menuBorder());
+            GuiRenderUtils.fillRoundedRect(extractor, cx, curY, cellW, cellH, 4, cBg);
+            GuiRenderUtils.drawRoundedOutline(extractor, cx, curY, cellW, cellH, 4, cBorder);
+
+            String dLbl = day == 7 ? "D7+" : ("D" + day);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, dLbl, cx + cellW / 2, curY + 5, reached ? 0xFF34D399 : 0xFF94A3B8);
+            String amtLbl = "+" + CosmeticEconomyManager.rewardForStreakDay(day);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, amtLbl, cx + cellW / 2, curY + 18, isToday ? 0xFFFDE68A : 0xFFF8FAFC);
+            String stateLbl = reached ? "✓" : (isToday && canClaim ? "🎁" : "🪙");
+            GuiRenderUtils.drawCenteredText(extractor, this.font, stateLbl, cx + cellW / 2, curY + 29, reached ? 0xFF34D399 : 0xFF64748B);
+        }
+        curY += cellH + 10;
+
+        // Web Store Upcoming Info Box
+        int webBoxH = 56;
+        GuiRenderUtils.fillRoundedRect(extractor, stripX, curY, stripW, webBoxH, 5, menuBgDark());
+        GuiRenderUtils.drawRoundedOutline(extractor, stripX, curY, stripW, webBoxH, 5, menuAccentAlpha(0x70));
+        GuiRenderUtils.drawText(extractor, this.font, "🌐 Star Client Web Store (Coming Soon)", stripX + 10, curY + 7, menuAccent(), true);
+        GuiRenderUtils.drawText(extractor, this.font, "Purchase Star Coin bundles on the website and unlock", stripX + 10, curY + 20, 0xFF94A3B8, false);
+        GuiRenderUtils.drawText(extractor, this.font, "cosmetics permanently for this Minecraft Account UUID.", stripX + 10, curY + 31, 0xFF94A3B8, false);
+        String uuidShort = "Account ID: " + accountKey;
+        GuiRenderUtils.drawText(extractor, this.font, GuiRenderUtils.truncate(this.font, uuidShort, stripW - 20),
+                stripX + 10, curY + 43, 0xFF64748B, false);
+
+        // Bottom Action Buttons
+        int btnY = mY + mH - 32;
+        int btnH = 22;
+        int copyW = 104;
+        int claimW = stripW - copyW - 8;
+        int claimX = stripX;
+        int copyX = claimX + claimW + 8;
+
+        boolean claimHover = isHovered(mouseX, mouseY, claimX, btnY, claimW, btnH);
+        boolean copyHover = isHovered(mouseX, mouseY, copyX, btnY, copyW, btnH);
+
+        if (canClaim) {
+            GuiRenderUtils.fillRoundedRect(extractor, claimX, btnY, claimW, btnH, 5, claimHover ? 0x70F59E0B : 0x3DF59E0B);
+            GuiRenderUtils.drawRoundedOutline(extractor, claimX, btnY, claimW, btnH, 5, 0xFFFBBF24);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, String.format(Locale.ROOT, "🎁 Claim +%,d 🪙 (Day %d)", nextReward, nextStreak),
+                    claimX + claimW / 2, btnY + 6, 0xFFFFFFFF);
+        } else {
+            GuiRenderUtils.fillRoundedRect(extractor, claimX, btnY, claimW, btnH, 5, menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, claimX, btnY, claimW, btnH, 5, 0x5534D399);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, String.format(Locale.ROOT, "✓ Claimed Today (🔥 %dd Streak)", Math.max(1, curStreak)),
+                    claimX + claimW / 2, btnY + 6, 0xFF34D399);
+        }
+
+        GuiRenderUtils.fillRoundedRect(extractor, copyX, btnY, copyW, btnH, 5, copyHover ? menuSurfaceHover() : menuSurface());
+        GuiRenderUtils.drawRoundedOutline(extractor, copyX, btnY, copyW, btnH, 5, copyHover ? menuAccent() : menuBorder());
+        GuiRenderUtils.drawCenteredText(extractor, this.font, "📋 Copy Account ID", copyX + copyW / 2, btnY + 6, copyHover ? 0xFFFFFFFF : 0xFFCBD5E1);
+    }
+
     // --- TOAST NOTIFICATIONS ---
 
     private void drawToast(GuiGraphicsExtractor extractor, int pX, int pW, int pY) {
@@ -937,6 +1382,16 @@ public class CosmeticsScreen extends Screen {
             int pX = panelX();
             int pY = panelY();
             int pW = panelWidth();
+            int pH = panelHeight();
+            CosmeticManager cosmetics = CosmeticManager.getInstance();
+
+            // 0. Active Modal intercepts all clicks
+            if (pendingPurchaseItem != null && cosmetics != null) {
+                return handlePurchaseModalClick(cosmetics, pX, pY, pW, pH, mx, my);
+            }
+            if (showStoreModal && cosmetics != null) {
+                return handleStoreModalClick(pX, pY, pW, pH, mx, my);
+            }
 
             // 1. Back button
             int backBtnW = 50;
@@ -1017,13 +1472,37 @@ public class CosmeticsScreen extends Screen {
                 return true;
             }
 
+            // Active locked preview Buy / Exit buttons at bottom of 3D Stage
+            if (previewedLockedItem != null && cosmetics != null) {
+                int actY = stgY + stgH - 24;
+                int actH = 18;
+                int clearW = 46;
+                int buyW = stgW - clearW - 18;
+                int buyX = stgX + 6;
+                int clearX = buyX + buyW + 6;
+
+                if (isHovered(mx, my, buyX, actY, buyW, actH)) {
+                    if (!cosmetics.hasRankRequirement(previewedLockedItem)) {
+                        showToast("★ Premium Rank required to unlock animated capes!", 0xFFF59E0B);
+                    } else {
+                        this.pendingPurchaseItem = previewedLockedItem;
+                        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    }
+                    return true;
+                }
+                if (isHovered(mx, my, clearX, actY, clearW, actH)) {
+                    clearLockedPreview(cosmetics);
+                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+                    return true;
+                }
+            }
+
             if (isHovered(mx, my, stgX, stgY, stgW, stgH)) {
                 this.isDraggingPlayer = true;
                 return true;
             }
 
-            // 3. Center Column clicks (Library or Physics)
-            CosmeticManager cosmetics = CosmeticManager.getInstance();
+            // 3. Left Column clicks (Library or Physics)
             if (cosmetics != null) {
                 int libX = pX + 12;
                 int libW = libraryWidth();
@@ -1041,14 +1520,204 @@ public class CosmeticsScreen extends Screen {
         return super.mouseClicked(event, action);
     }
 
+    private boolean handlePurchaseModalClick(CosmeticManager cosmetics, int pX, int pY, int pW, int pH, double mx, double my) {
+        int mW = 290;
+        int mH = 192;
+        int mX = pX + (pW - mW) / 2;
+        int mY = pY + (pH - mH) / 2;
+
+        // Click outside modal closes it
+        if (!isHovered(mx, my, mX, mY, mW, mH)) {
+            this.pendingPurchaseItem = null;
+            return true;
+        }
+
+        // Top-right close '✕'
+        if (isHovered(mx, my, mX + mW - 24, mY + 4, 20, 20)) {
+            this.pendingPurchaseItem = null;
+            return true;
+        }
+
+        int btnY = mY + mH - 32;
+        int btnH = 22;
+        int cancelW = 86;
+        int primaryW = mW - cancelW - 36;
+        int primaryX = mX + 14;
+        int cancelX = primaryX + primaryW + 8;
+
+        if (isHovered(mx, my, cancelX, btnY, cancelW, btnH)) {
+            this.pendingPurchaseItem = null;
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+            return true;
+        }
+
+        if (isHovered(mx, my, primaryX, btnY, primaryW, btnH)) {
+            CosmeticItem target = this.pendingPurchaseItem;
+            int price = cosmetics.getEffectivePrice(target);
+            CosmeticEconomyManager economy = CosmeticEconomyManager.getInstance();
+            long balance = economy.getActiveBalance();
+
+            if (balance >= price) {
+                CosmeticEconomyManager.PurchaseResult res = cosmetics.purchase(target);
+                if (res.success()) {
+                    clearLockedPreview(cosmetics);
+                    equipCosmetic(cosmetics, target);
+                    this.pendingPurchaseItem = null;
+                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.25F));
+                    showToast("✓ Unlocked & equipped " + target.displayName() + "!", 0xFF34D399);
+                } else {
+                    showToast(res.message(), 0xFFEF4444);
+                }
+            } else if (economy.canClaimDailyActive()) {
+                claimDailyWithFeedback();
+            } else {
+                this.pendingPurchaseItem = null;
+                this.showStoreModal = true;
+            }
+            return true;
+        }
+
+        return true;
+    }
+
+    private boolean handleStoreModalClick(int pX, int pY, int pW, int pH, double mx, double my) {
+        int mW = 324;
+        int mH = 224;
+        int mX = pX + (pW - mW) / 2;
+        int mY = pY + (pH - mH) / 2;
+
+        if (!isHovered(mx, my, mX, mY, mW, mH) || isHovered(mx, my, mX + mW - 24, mY + 4, 20, 20)) {
+            this.showStoreModal = false;
+            return true;
+        }
+
+        int stripX = mX + 14;
+        int stripW = mW - 28;
+        int btnY = mY + mH - 32;
+        int btnH = 22;
+        int copyW = 104;
+        int claimW = stripW - copyW - 8;
+        int claimX = stripX;
+        int copyX = claimX + claimW + 8;
+
+        if (isHovered(mx, my, claimX, btnY, claimW, btnH)) {
+            if (CosmeticEconomyManager.getInstance().canClaimDailyActive()) {
+                claimDailyWithFeedback();
+            } else {
+                showToast("Come back tomorrow to extend your streak!", 0xFF38BDF8);
+            }
+            return true;
+        }
+
+        if (isHovered(mx, my, copyX, btnY, copyW, btnH)) {
+            String key = CosmeticManager.getActiveAccountKey();
+            Minecraft.getInstance().keyboardHandler.setClipboard(key);
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+            showToast("📋 Copied Account UUID to clipboard!", 0xFF34D399);
+            return true;
+        }
+
+        return true;
+    }
+
+    private void claimDailyWithFeedback() {
+        CosmeticEconomyManager.DailyClaimResult res = CosmeticEconomyManager.getInstance().claimDailyRewardActive();
+        if (res.claimed()) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.1F));
+            showToast(String.format(Locale.ROOT, "🎁 +%,d Star Coins! (Day %d Streak 🔥)", res.coinsAwarded(), res.newStreak()), 0xFFFBBF24);
+        } else {
+            showToast("Already claimed today's Star Coins!", 0xFF94A3B8);
+        }
+    }
+
+    private boolean handleWalletBarClick(CosmeticManager cosmetics, int x, int width, int y, double mx, double my) {
+        if (!isHovered(mx, my, x, y, width, WALLET_BAR_HEIGHT)) {
+            return false;
+        }
+        CosmeticEconomyManager economy = CosmeticEconomyManager.getInstance();
+        String accountKey = CosmeticManager.getActiveAccountKey();
+        long balance = economy.getBalance(accountKey);
+        boolean canClaim = economy.canClaimDaily(accountKey);
+        int curStreak = economy.getCurrentDisplayStreak(accountKey);
+        long nextReward = economy.getNextDailyRewardAmount(accountKey);
+
+        String coinText = String.format(Locale.ROOT, "🪙 %,d", balance);
+        int coinPillW = this.font.width(coinText) + 12;
+        int coinPillX = x + 4;
+        int pillY = y + 3;
+        int pillH = 16;
+        int plusX = coinPillX + coinPillW + 3;
+        int plusW = 16;
+
+        // Click balance pill or [+] opens Star Coins / Daily Streak modal
+        if (isHovered(mx, my, coinPillX, pillY, coinPillW + 3 + plusW, pillH)) {
+            this.showStoreModal = true;
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            return true;
+        }
+
+        // Daily Reward / Streak button
+        int rightEdge = x + width - 4;
+        if (cosmetics.hasStaffFreeUnlock()) {
+            rightEdge -= (this.font.width("★ STAFF") + 12);
+        } else if (cosmetics.hasPremiumDiscount()) {
+            rightEdge -= (this.font.width("-25%") + 12);
+        }
+        String dailyLabel = canClaim
+                ? String.format(Locale.ROOT, "🎁 +%,d", nextReward)
+                : String.format(Locale.ROOT, "🔥 %dd", Math.max(1, curStreak));
+        int dailyW = this.font.width(dailyLabel) + 12;
+        int dailyX = Math.max(plusX + plusW + 4, rightEdge - dailyW);
+        if (isHovered(mx, my, dailyX, pillY, dailyW, pillH)) {
+            if (canClaim) {
+                claimDailyWithFeedback();
+            } else {
+                this.showStoreModal = true;
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            }
+            return true;
+        }
+
+        return true;
+    }
+
     private boolean handleLibraryClick(CosmeticManager cosmetics, int x, int width, int topY, int bottomY,
                                        double mx, double my) {
+        // 1. Wallet Bar clicks
+        if (handleWalletBarClick(cosmetics, x, width, topY, mx, my)) {
+            return true;
+        }
+
+        // 2. Filter Row clicks
+        int filterY = topY + WALLET_BAR_HEIGHT + 4;
+        int filterH = FILTER_ROW_HEIGHT;
+        int ownedCount = CosmeticEconomyManager.getInstance()
+                .getOwnedCountForType(CosmeticManager.getActiveAccountKey(), activeType, cosmetics);
+        int totalCatCount = cosmetics.getPresetsByType(activeType).size();
+        int shopCount = Math.max(0, totalCatCount - ownedCount);
+
+        int fx = x;
+        for (ShopFilter f : ShopFilter.values()) {
+            String fText = switch (f) {
+                case ALL -> "All (" + totalCatCount + ")";
+                case OWNED -> "Owned (" + ownedCount + ")";
+                case SHOP -> "Shop (" + shopCount + ")";
+            };
+            int fw = this.font.width(fText) + 10;
+            if (isHovered(mx, my, fx, filterY, fw, filterH)) {
+                this.shopFilter = f;
+                this.scroll = 0;
+                this.targetScroll = 0;
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                return true;
+            }
+            fx += fw + 4;
+        }
+
         if (activeType == CosmeticType.TRAIL) {
             int modeW = 86;
-            int modeH = 16;
             int modeX = x + width - modeW;
-            int modeY = topY - 1;
-            if (isHovered(mx, my, modeX, modeY, modeW, modeH)) {
+            if (isHovered(mx, my, modeX, filterY, modeW, filterH)) {
                 String cur = cosmetics.getTrailMode();
                 if ("Always".equals(cur)) cosmetics.setTrailMode("Only Sprinting");
                 else if ("Only Sprinting".equals(cur)) cosmetics.setTrailMode("Only Airborne");
@@ -1058,11 +1727,9 @@ public class CosmeticsScreen extends Screen {
             }
         } else {
             if (hasEquippedItemInType(cosmetics, activeType)) {
-                int unequipW = 68;
-                int unequipH = 16;
+                int unequipW = 64;
                 int unequipX = x + width - unequipW;
-                int unequipY = topY - 1;
-                if (isHovered(mx, my, unequipX, unequipY, unequipW, unequipH)) {
+                if (isHovered(mx, my, unequipX, filterY, unequipW, filterH)) {
                     unequipActiveCategory(cosmetics);
                     StarClient.getInstance().getConfigManager().saveConfig();
                     return true;
@@ -1070,7 +1737,8 @@ public class CosmeticsScreen extends Screen {
             }
         }
 
-        int listTop = topY + 18;
+        // 3. Cosmetic Cards
+        int listTop = topY + LIBRARY_HEADER_HEIGHT;
         if (my < listTop || my > bottomY) return false;
 
         List<CosmeticItem> items = getFilteredItems(cosmetics);
@@ -1079,19 +1747,86 @@ public class CosmeticsScreen extends Screen {
 
         for (CosmeticItem item : items) {
             if (isHovered(mx, my, x, renderY, cardW, CARD_HEIGHT)) {
-                if (!cosmetics.canEquip(item)) {
-                    showToast("★ Premium Rank Required to unlock!", 0xFFF59E0B);
+                int btnW = 70;
+                int btnH = 22;
+                int btnX = x + cardW - btnW - 6;
+                int btnY = renderY + (CARD_HEIGHT - btnH) / 2;
+                boolean clickedButton = isHovered(mx, my, btnX, btnY, btnW, btnH);
+
+                if (cosmetics.canEquip(item)) {
+                    clearLockedPreview(cosmetics);
+                    toggleEquip(cosmetics, item);
+                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     return true;
                 }
 
-                toggleEquip(cosmetics, item);
-                StarClient.getInstance().getConfigManager().saveConfig();
+                if (!cosmetics.hasRankRequirement(item)) {
+                    if (clickedButton) {
+                        showToast("★ Premium Rank required to unlock animated capes!", 0xFFF59E0B);
+                    } else {
+                        toggleLockedPreview(cosmetics, item);
+                    }
+                    return true;
+                }
+
+                // Locked & purchasable item: button opens Purchase Modal, card body previews live on 3D player!
+                if (clickedButton) {
+                    toggleLockedPreview(cosmetics, item);
+                    if (previewedLockedItem == null) {
+                        setLockedPreview(cosmetics, item);
+                    }
+                    this.pendingPurchaseItem = item;
+                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
+                } else {
+                    toggleLockedPreview(cosmetics, item);
+                }
                 return true;
             }
             renderY += CARD_HEIGHT + CARD_GAP;
         }
 
         return false;
+    }
+
+    private void toggleLockedPreview(CosmeticManager cosmetics, CosmeticItem item) {
+        if (previewedLockedItem != null && item.id().equals(previewedLockedItem.id())) {
+            clearLockedPreview(cosmetics);
+        } else {
+            setLockedPreview(cosmetics, item);
+        }
+        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    private void setLockedPreview(CosmeticManager cosmetics, CosmeticItem item) {
+        cosmetics.clearPreviewOverrides();
+        this.previewedLockedItem = item;
+        cosmetics.setPreviewOverride(item.type(), item.id());
+        if (item.type() == CosmeticType.CAPE || item.type() == CosmeticType.WINGS) {
+            // Gently face back if currently facing dead-front so cape/wings preview is immediately visible
+            if (Math.abs(previewYaw % 360.0f) < 25.0f) {
+                previewYaw = 155.0f;
+            }
+        }
+    }
+
+    private void clearLockedPreview(CosmeticManager cosmetics) {
+        this.previewedLockedItem = null;
+        if (cosmetics != null) {
+            cosmetics.clearPreviewOverrides();
+        }
+    }
+
+    private void equipCosmetic(CosmeticManager cosmetics, CosmeticItem item) {
+        switch (item.type()) {
+            case CAPE -> cosmetics.setEquippedCape(item.id());
+            case WINGS -> cosmetics.setEquippedWings(item.id());
+            case HEADWEAR -> cosmetics.setEquippedHeadwear(item.id());
+            case TRAIL -> cosmetics.setEquippedTrail(item.id());
+            default -> {}
+        }
+        if (StarClient.getInstance() != null && StarClient.getInstance().getConfigManager() != null) {
+            StarClient.getInstance().getConfigManager().saveConfig();
+        }
     }
 
     private void unequipActiveCategory(CosmeticManager cosmetics) {
@@ -1225,6 +1960,9 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (pendingPurchaseItem != null || showStoreModal) {
+            return true;
+        }
         int stgX = panelX() + panelWidth() - stageWidth() - 12;
         int stgW = stageWidth();
         int stgY = contentTop();
@@ -1249,6 +1987,14 @@ public class CosmeticsScreen extends Screen {
     public boolean keyPressed(@NonNull KeyEvent event) {
         int key = event.key();
         if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (this.pendingPurchaseItem != null) {
+                this.pendingPurchaseItem = null;
+                return true;
+            }
+            if (this.showStoreModal) {
+                this.showStoreModal = false;
+                return true;
+            }
             close();
             return true;
         }
@@ -1257,6 +2003,9 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public boolean charTyped(@NonNull CharacterEvent event) {
+        if (pendingPurchaseItem != null || showStoreModal) {
+            return false;
+        }
         if (this.searchBox != null && this.searchBox.isFocused()) {
             return this.searchBox.charTyped(event);
         }
@@ -1265,6 +2014,8 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public void onClose() {
+        clearLockedPreview(CosmeticManager.getInstance());
+        CosmeticEconomyManager.getInstance().save();
         if (StarClient.getInstance() != null && StarClient.getInstance().getConfigManager() != null) {
             StarClient.getInstance().getConfigManager().saveConfig();
         }
@@ -1272,6 +2023,8 @@ public class CosmeticsScreen extends Screen {
     }
 
     private void close() {
+        clearLockedPreview(CosmeticManager.getInstance());
+        CosmeticEconomyManager.getInstance().save();
         if (StarClient.getInstance() != null && StarClient.getInstance().getConfigManager() != null) {
             StarClient.getInstance().getConfigManager().saveConfig();
         }
@@ -1287,10 +2040,25 @@ public class CosmeticsScreen extends Screen {
     private List<CosmeticItem> getFilteredItems(CosmeticManager cosmetics) {
         List<CosmeticItem> list = new ArrayList<>();
         for (CosmeticItem item : cosmetics.getPresetsByType(activeType)) {
-            if (matchesSearch(item.displayName()) || matchesSearch(item.description())) {
-                list.add(item);
+            if (!matchesSearch(item.displayName()) && !matchesSearch(item.description())) {
+                continue;
             }
+            boolean owned = cosmetics.isOwned(item);
+            if (shopFilter == ShopFilter.OWNED && !owned) continue;
+            if (shopFilter == ShopFilter.SHOP && owned) continue;
+            list.add(item);
         }
+
+        // Order: Equipped -> Owned (Starter/Unlocked) -> Shop (by rarity/price, then alphabetical)
+        list.sort(Comparator
+                .<CosmeticItem>comparingInt(item -> {
+                    if (isItemEquipped(cosmetics, item)) return 0;
+                    if (cosmetics.isOwned(item)) return 1;
+                    return 2;
+                })
+                .thenComparingInt(item -> item.rarity() != null ? item.rarity().ordinal() : 0)
+                .thenComparingInt(CosmeticItem::basePrice)
+                .thenComparing(CosmeticItem::displayName, String.CASE_INSENSITIVE_ORDER));
         return list;
     }
 

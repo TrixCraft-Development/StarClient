@@ -32,7 +32,7 @@ public class ClientStatsManager {
     private int longestLoginStreak;
     private long menuPlaytimeSeconds;
     private final Set<String> uniqueDays = new HashSet<>();
-    private long lastPlaytimeUpdateTimestamp = System.currentTimeMillis();
+    private volatile long lastPlaytimeUpdateTimestamp = System.currentTimeMillis();
 
     // Gameplay Stats
     private final GameplayStats singleplayer = new GameplayStats();
@@ -159,36 +159,42 @@ public class ClientStatsManager {
         if (obj.has("worldsCreated")) stats.worldsCreated = obj.get("worldsCreated").getAsLong();
     }
 
-    public synchronized void updatePlaytime(Minecraft mc) {
+    public void updatePlaytime(Minecraft mc) {
         long now = System.currentTimeMillis();
-        long elapsed = now - this.lastPlaytimeUpdateTimestamp;
-        if (elapsed < 0) {
-            this.lastPlaytimeUpdateTimestamp = now;
+        long fastElapsed = now - this.lastPlaytimeUpdateTimestamp;
+        if (fastElapsed >= 0L && fastElapsed < 1000L) {
             return;
         }
+        synchronized (this) {
+            long elapsed = now - this.lastPlaytimeUpdateTimestamp;
+            if (elapsed < 0) {
+                this.lastPlaytimeUpdateTimestamp = now;
+                return;
+            }
 
-        // Avoid adding huge jumps if computer was in sleep/hibernation
-        if (elapsed > 300_000L) {
-            this.lastPlaytimeUpdateTimestamp = now;
-            return;
-        }
+            // Avoid adding huge jumps if computer was in sleep/hibernation
+            if (elapsed > 300_000L) {
+                this.lastPlaytimeUpdateTimestamp = now;
+                return;
+            }
 
-        if (elapsed >= 1000L) {
-            long seconds = elapsed / 1000L;
-            this.lastPlaytimeUpdateTimestamp += seconds * 1000L;
+            if (elapsed >= 1000L) {
+                long seconds = elapsed / 1000L;
+                this.lastPlaytimeUpdateTimestamp += seconds * 1000L;
 
-            boolean inWorld = mc != null && mc.player != null && mc.level != null;
-            boolean paused = inWorld && mc.isLocalServer() && mc.isPaused();
+                boolean inWorld = mc != null && mc.player != null && mc.level != null;
+                boolean paused = inWorld && mc.isLocalServer() && mc.isPaused();
 
-            if (inWorld && !paused) {
-                if (mc.isLocalServer()) {
-                    this.singleplayer.playtimeSeconds += seconds;
+                if (inWorld && !paused) {
+                    if (mc.isLocalServer()) {
+                        this.singleplayer.playtimeSeconds += seconds;
+                    } else {
+                        this.multiplayer.playtimeSeconds += seconds;
+                    }
                 } else {
-                    this.multiplayer.playtimeSeconds += seconds;
+                    // In menu, pause screen, ClickGUI, or world selection
+                    this.menuPlaytimeSeconds += seconds;
                 }
-            } else {
-                // In menu, pause screen, ClickGUI, or world selection
-                this.menuPlaytimeSeconds += seconds;
             }
         }
     }

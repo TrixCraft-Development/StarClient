@@ -1,0 +1,438 @@
+package net.starclient.gui;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.starclient.ClientSettings;
+import net.starclient.StarClient;
+import net.starclient.module.LagInspectorManager;
+import net.starclient.module.WaypointsState;
+import org.jspecify.annotations.NonNull;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Glassmorphic Base Lag & Entity Hotspot Inspector dashboard ("Lag Inspector" WORLD module, Hotkey: ;):
+ * Breaks down loaded Entities, Block Entities, and Hottest Chunks with proportional bar charts
+ * and 1-click 3D hotspot highlighting & Waypoint pinning.
+ */
+public class LagInspectorScreen extends Screen {
+
+    private static final int ROW_H = 26;
+
+    private final Screen parent;
+    private int activeTab = 0; // 0 = Hot Chunks, 1 = Entities, 2 = Block Entities
+    private double scroll = 0.0;
+
+    // Geometry
+    private int panelX, panelY, panelW, panelH;
+    private int listTop, listBottom;
+    private int rescanX, topChunksBtnX, clearBtnX, closeBtnX, hdrBtnY;
+    private int tabY, tabW;
+    private final int[] tabX = new int[3];
+
+    private String statusMsg = "";
+    private long statusUntilMs = 0L;
+
+    public LagInspectorScreen(Screen parent) {
+        super(Component.literal("Lag & Hotspot Inspector"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        LagInspectorManager.scanNow(Minecraft.getInstance());
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            this.onClose();
+            return;
+        }
+
+        graphics.fill(0, 0, this.width, this.height, 0x88060A14);
+
+        ClientSettings cs = StarClient.getInstance().getClientSettings();
+        int accent = cs != null ? cs.getMenuAccentColor() : 0xFF38BDF8;
+        int bg = cs != null ? (0xF2000000 | (cs.getMenuBackgroundColor() & 0x00FFFFFF)) : 0xF20F172A;
+        int bgDark = cs != null ? cs.getMenuBackgroundDarkColor() : 0xFF0A101E;
+        int surface = cs != null ? cs.getMenuSurfaceColor() : 0xFF162032;
+        int surfaceHov = cs != null ? cs.getMenuSurfaceHoverColor() : 0xFF1E293B;
+        int border = cs != null ? cs.getMenuBorderColor() : 0xFF334155;
+
+        this.panelW = Math.min(540, this.width - 28);
+        this.panelH = Math.min(346, this.height - 28);
+        this.panelX = (this.width - this.panelW) / 2;
+        this.panelY = (this.height - this.panelH) / 2;
+
+        LagInspectorManager.ScanSnapshot snap = LagInspectorManager.getLatest();
+
+        GuiRenderUtils.drawDropShadow(graphics, panelX, panelY, panelW, panelH, 8, 8, 150);
+        GuiRenderUtils.fillRoundedRect(graphics, panelX, panelY, panelW, panelH, 8, bg);
+        GuiRenderUtils.drawRoundedOutline(graphics, panelX, panelY, panelW, panelH, 8, border);
+
+        // Header Bar
+        int headerH = 28;
+        GuiRenderUtils.fillRoundedRect(graphics, panelX, panelY, panelW, headerH, 8, surface);
+        graphics.fill(panelX, panelY + headerH - 1, panelX + panelW, panelY + headerH, border);
+        GuiRenderUtils.drawText(graphics, this.font, "🔥 Lag & Entity Hotspot Inspector", panelX + 10, panelY + 10, accent, true);
+
+        this.hdrBtnY = panelY + 6;
+        this.closeBtnX = panelX + panelW - 22;
+        this.clearBtnX = closeBtnX - 58;
+        this.topChunksBtnX = clearBtnX - 84;
+        this.rescanX = topChunksBtnX - 56;
+
+        drawHdrBtn(graphics, rescanX, hdrBtnY, 52, "↻ Scan", false, mouseX, mouseY, bgDark, surfaceHov, border, accent);
+        boolean topActive = LagInspectorManager.getHighlightMode() == LagInspectorManager.HighlightMode.TOP_CHUNKS;
+        drawHdrBtn(graphics, topChunksBtnX, hdrBtnY, 80, "👁 Top Chunks", topActive, mouseX, mouseY, bgDark, surfaceHov, border, accent);
+        boolean hasHl = LagInspectorManager.getHighlightMode() != LagInspectorManager.HighlightMode.NONE;
+        drawHdrBtn(graphics, clearBtnX, hdrBtnY, 54, "Clear 3D", false, mouseX, mouseY,
+                hasHl ? 0x33EF4444 : bgDark, hasHl ? 0x66EF4444 : surfaceHov, hasHl ? 0xAAEF4444 : border,
+                hasHl ? 0xFFFCA5A5 : 0xFF64748B);
+        drawHdrBtn(graphics, closeBtnX, hdrBtnY, 16, "✕", false, mouseX, mouseY, bgDark, 0x66EF4444, border, 0xFFFCA5A5);
+
+        // KPI Summary Row
+        int kpiY = panelY + headerH + 8;
+        int kpiH = 30;
+        int kpiGap = 6;
+        int kpiW = (panelW - 20 - kpiGap * 3) / 4;
+        int fps = mc.getFps();
+        int fpsCol = fps >= 60 ? 0xFF34D399 : (fps >= 30 ? 0xFFFBBF24 : 0xFFF87171);
+        drawKpiCard(graphics, panelX + 10, kpiY, kpiW, kpiH, "Current FPS", String.valueOf(fps), fpsCol, bgDark, border);
+        drawKpiCard(graphics, panelX + 10 + (kpiW + kpiGap), kpiY, kpiW, kpiH, "Entities",
+                String.valueOf(snap.totalEntities()), snap.totalEntities() > 150 ? 0xFFF87171 : 0xFF38BDF8, bgDark, border);
+        drawKpiCard(graphics, panelX + 10 + (kpiW + kpiGap) * 2, kpiY, kpiW, kpiH, "Block Entities",
+                String.valueOf(snap.totalBlockEntities()), snap.totalBlockEntities() > 250 ? 0xFFFBBF24 : 0xFFA78BFA, bgDark, border);
+        drawKpiCard(graphics, panelX + 10 + (kpiW + kpiGap) * 3, kpiY, kpiW, kpiH, "Scanned Chunks",
+                String.valueOf(snap.scannedChunks()), 0xFFE2E8F0, bgDark, border);
+
+        // Tabs Row
+        this.tabY = kpiY + kpiH + 8;
+        int tabH = 20;
+        this.tabW = (panelW - 20 - 12) / 3;
+        String[] tabLabels = {
+                "🔥 Hot Chunks (" + snap.hotChunks().size() + ")",
+                "🐄 Entities (" + snap.entityStats().size() + ")",
+                "📦 Block Entities (" + snap.blockEntityStats().size() + ")"
+        };
+        for (int i = 0; i < 3; i++) {
+            this.tabX[i] = panelX + 10 + i * (this.tabW + 6);
+            boolean active = (i == this.activeTab);
+            boolean hov = hovered(mouseX, mouseY, tabX[i], tabY, tabW, tabH);
+            GuiRenderUtils.fillRoundedRect(graphics, tabX[i], tabY, tabW, tabH, 5,
+                    active ? GuiRenderUtils.withAlpha(accent, 55) : (hov ? surfaceHov : bgDark));
+            GuiRenderUtils.drawRoundedOutline(graphics, tabX[i], tabY, tabW, tabH, 5, active ? accent : border);
+            GuiRenderUtils.drawCenteredText(graphics, this.font, tabLabels[i], tabX[i] + tabW / 2, tabY + 6,
+                    active ? 0xFFFFFFFF : 0xFFCBD5E1);
+        }
+
+        // Scrollable Results Area
+        this.listTop = tabY + tabH + 8;
+        this.listBottom = panelY + panelH - 18;
+        int listH = Math.max(60, listBottom - listTop);
+        GuiRenderUtils.fillRoundedRect(graphics, panelX + 10, listTop, panelW - 20, listH, 6, bgDark);
+        GuiRenderUtils.drawRoundedOutline(graphics, panelX + 10, listTop, panelW - 20, listH, 6, border);
+
+        if (this.activeTab == 0) {
+            renderHotChunksList(graphics, mc, snap.hotChunks(), mouseX, mouseY, listH, accent, surface, surfaceHov);
+        } else if (this.activeTab == 1) {
+            renderTypeStatsList(graphics, snap.entityStats(), true, mouseX, mouseY, listH, accent, surface, surfaceHov);
+        } else {
+            renderTypeStatsList(graphics, snap.blockEntityStats(), false, mouseX, mouseY, listH, accent, surface, surfaceHov);
+        }
+
+        // Footer
+        boolean hasStatus = !statusMsg.isEmpty() && System.currentTimeMillis() < statusUntilMs;
+        String footer = hasStatus ? statusMsg
+                : "Click any chunk or type to highlight it in 3D  •  📍 Pin hotspot chunk as Waypoint  •  ESC: Close";
+        GuiRenderUtils.drawCenteredText(graphics, this.font,
+                GuiRenderUtils.truncate(this.font, footer, panelW - 20),
+                panelX + panelW / 2, panelY + panelH - 12, hasStatus ? 0xFF34D399 : 0xFF64748B);
+    }
+
+    private void renderHotChunksList(GuiGraphicsExtractor graphics, Minecraft mc,
+                                     List<LagInspectorManager.ChunkHotspot> chunks,
+                                     int mouseX, int mouseY, int listH,
+                                     int accent, int surface, int surfaceHov) {
+        int innerH = listH - 8;
+        int totalH = Math.max(0, chunks.size() * (ROW_H + 3) - 3);
+        int maxScroll = Math.max(0, totalH - innerH);
+        this.scroll = Math.clamp(this.scroll, 0.0, maxScroll);
+
+        int maxScore = chunks.isEmpty() ? 1 : Math.max(1, chunks.get(0).score());
+
+        graphics.enableScissor(panelX + 13, listTop + 3, panelX + panelW - 13, listBottom - 3);
+        if (chunks.isEmpty()) {
+            GuiRenderUtils.drawCenteredText(graphics, this.font, "No dense entity or block-entity hotspots found nearby!",
+                    panelX + panelW / 2, listTop + listH / 2 - 4, 0xFF34D399);
+        } else {
+            int ry = (int) Math.round(listTop + 5 - this.scroll);
+            int rx = panelX + 15;
+            int rw = panelW - 30 - (maxScroll > 0 ? 6 : 0);
+
+            for (int i = 0; i < chunks.size(); i++) {
+                LagInspectorManager.ChunkHotspot c = chunks.get(i);
+                if (ry + ROW_H >= listTop && ry <= listBottom) {
+                    boolean active = LagInspectorManager.getHighlightMode() == LagInspectorManager.HighlightMode.SINGLE_CHUNK
+                            && LagInspectorManager.getFocusCx() == c.cx() && LagInspectorManager.getFocusCz() == c.cz();
+                    boolean hov = mouseY >= listTop + 3 && mouseY <= listBottom - 3
+                            && hovered(mouseX, mouseY, rx, ry, rw, ROW_H);
+
+                    GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, ROW_H, 4,
+                            active ? GuiRenderUtils.withAlpha(accent, 42) : (hov ? surfaceHov : surface));
+
+                    // Heat bar background proportional to lag score
+                    float ratio = Math.clamp((float) c.score() / maxScore, 0.04f, 1.0f);
+                    int heatCol = ratio > 0.7f ? 0xFFEF4444 : (ratio > 0.35f ? 0xFFF59E0B : 0xFF38BDF8);
+                    GuiRenderUtils.fillRoundedRect(graphics, rx + 2, ry + ROW_H - 3, Math.round((rw - 4) * ratio), 2, 1, heatCol);
+
+                    if (active || hov) {
+                        GuiRenderUtils.drawRoundedOutline(graphics, rx, ry, rw, ROW_H, 4, active ? accent : heatCol);
+                    }
+
+                    int pinX = rx + rw - 19;
+                    int pinY = ry + 5;
+                    boolean pinHov = hovered(mouseX, mouseY, pinX, pinY, 15, 15);
+                    GuiRenderUtils.fillRoundedRect(graphics, pinX, pinY, 15, 15, 3, pinHov ? GuiRenderUtils.withAlpha(accent, 75) : 0x440B1120);
+                    GuiRenderUtils.drawCenteredText(graphics, this.font, "📍", pinX + 7, pinY + 3, pinHov ? 0xFFFFFFFF : 0xFF94A3B8);
+
+                    int dist = (int) Math.round(Math.hypot(c.centerX() - mc.player.getX(), c.centerZ() - mc.player.getZ()));
+                    String left = String.format(Locale.US, "#%d  Chunk [%d, %d]  (X:%d Z:%d • %dm)",
+                            i + 1, c.cx(), c.cz(), c.centerX(), c.centerZ(), dist);
+                    String right = c.entityCount() + " Ent • " + c.blockEntityCount() + " BE  (" + c.topCause() + ")";
+
+                    graphics.text(this.font, GuiRenderUtils.truncate(this.font, left, rw - 32), rx + 6, ry + 4, 0xFFF8FAFC, false);
+                    graphics.text(this.font, GuiRenderUtils.truncate(this.font, right, rw - 32), rx + 6, ry + 14, heatCol, false);
+                }
+                ry += ROW_H + 3;
+            }
+        }
+        graphics.disableScissor();
+        drawScrollbar(graphics, maxScroll, innerH, totalH, accent);
+    }
+
+    private void renderTypeStatsList(GuiGraphicsExtractor graphics, List<LagInspectorManager.TypeStat> stats,
+                                     boolean isEntity, int mouseX, int mouseY, int listH,
+                                     int accent, int surface, int surfaceHov) {
+        int innerH = listH - 8;
+        int totalH = Math.max(0, stats.size() * (ROW_H + 3) - 3);
+        int maxScroll = Math.max(0, totalH - innerH);
+        this.scroll = Math.clamp(this.scroll, 0.0, maxScroll);
+
+        int maxCount = stats.isEmpty() ? 1 : Math.max(1, stats.get(0).count());
+
+        graphics.enableScissor(panelX + 13, listTop + 3, panelX + panelW - 13, listBottom - 3);
+        if (stats.isEmpty()) {
+            GuiRenderUtils.drawCenteredText(graphics, this.font, "None detected within scan range",
+                    panelX + panelW / 2, listTop + listH / 2 - 4, 0xFF64748B);
+        } else {
+            int ry = (int) Math.round(listTop + 5 - this.scroll);
+            int rx = panelX + 15;
+            int rw = panelW - 30 - (maxScroll > 0 ? 6 : 0);
+
+            LagInspectorManager.HighlightMode targetMode = isEntity
+                    ? LagInspectorManager.HighlightMode.ENTITY_TYPE
+                    : LagInspectorManager.HighlightMode.BLOCK_ENTITY_TYPE;
+
+            for (LagInspectorManager.TypeStat st : stats) {
+                if (ry + ROW_H >= listTop && ry <= listBottom) {
+                    boolean active = LagInspectorManager.getHighlightMode() == targetMode
+                            && st.typeName().equals(LagInspectorManager.getFocusTypeName());
+                    boolean hov = mouseY >= listTop + 3 && mouseY <= listBottom - 3
+                            && hovered(mouseX, mouseY, rx, ry, rw, ROW_H);
+
+                    GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, ROW_H, 4,
+                            active ? GuiRenderUtils.withAlpha(accent, 42) : (hov ? surfaceHov : surface));
+
+                    float ratio = Math.clamp((float) st.count() / maxCount, 0.04f, 1.0f);
+                    int barCol = ratio > 0.65f ? 0xFFF59E0B : accent;
+                    GuiRenderUtils.fillRoundedRect(graphics, rx + 2, ry + ROW_H - 3, Math.round((rw - 4) * ratio), 2, 1, barCol);
+
+                    if (active || hov) {
+                        GuiRenderUtils.drawRoundedOutline(graphics, rx, ry, rw, ROW_H, 4, active ? accent : barCol);
+                    }
+
+                    String countBadge = "×" + st.count();
+                    int cw = this.font.width(countBadge);
+                    graphics.text(this.font, GuiRenderUtils.truncate(this.font, st.typeName(), rw - cw - 20), rx + 7, ry + 4, 0xFFF8FAFC, true);
+                    graphics.text(this.font, countBadge, rx + rw - cw - 7, ry + 4, barCol, true);
+
+                    String hotInfo = String.format(Locale.US, "Heaviest Chunk: [%d, %d] (%d here)  •  Click to highlight in 3D",
+                            st.hottestCx(), st.hottestCz(), st.hottestCount());
+                    graphics.text(this.font, GuiRenderUtils.truncate(this.font, hotInfo, rw - 14), rx + 7, ry + 14, 0xFF94A3B8, false);
+                }
+                ry += ROW_H + 3;
+            }
+        }
+        graphics.disableScissor();
+        drawScrollbar(graphics, maxScroll, innerH, totalH, accent);
+    }
+
+    private void drawScrollbar(GuiGraphicsExtractor graphics, int maxScroll, int innerH, int totalH, int accent) {
+        if (maxScroll <= 0) return;
+        int sbX = panelX + panelW - 15;
+        int thumbH = Math.max(16, (int) ((double) innerH * innerH / Math.max(1, totalH)));
+        int thumbY = listTop + 4 + (int) ((innerH - thumbH) * (this.scroll / maxScroll));
+        GuiRenderUtils.fillRoundedRect(graphics, sbX, listTop + 4, 2, innerH, 1, 0x22FFFFFF);
+        GuiRenderUtils.fillRoundedRect(graphics, sbX, thumbY, 2, thumbH, 1, accent);
+    }
+
+    private void drawKpiCard(GuiGraphicsExtractor graphics, int x, int y, int w, int h,
+                             String label, String value, int valCol, int bg, int border) {
+        GuiRenderUtils.fillRoundedRect(graphics, x, y, w, h, 5, bg);
+        GuiRenderUtils.drawRoundedOutline(graphics, x, y, w, h, 5, border);
+        GuiRenderUtils.drawCenteredText(graphics, this.font, label, x + w / 2, y + 5, 0xFF94A3B8);
+        GuiRenderUtils.drawCenteredText(graphics, this.font, value, x + w / 2, y + 17, valCol);
+    }
+
+    private void drawHdrBtn(GuiGraphicsExtractor graphics, int x, int y, int w, String txt, boolean active,
+                            int mouseX, int mouseY, int bg, int hovBg, int border, int txtCol) {
+        boolean hov = hovered(mouseX, mouseY, x, y, w, 16);
+        int fill = active ? GuiRenderUtils.withAlpha(txtCol, 60) : (hov ? hovBg : bg);
+        GuiRenderUtils.fillRoundedRect(graphics, x, y, w, 16, 4, fill);
+        GuiRenderUtils.drawRoundedOutline(graphics, x, y, w, 16, 4, (active || hov) ? txtCol : border);
+        GuiRenderUtils.drawCenteredText(graphics, this.font, txt, x + w / 2, y + 4, (active || hov) ? 0xFFFFFFFF : txtCol);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x();
+        double my = event.y();
+        Minecraft mc = Minecraft.getInstance();
+
+        if (hovered(mx, my, closeBtnX, hdrBtnY, 16, 16)) {
+            playClick();
+            this.onClose();
+            return true;
+        }
+        if (hovered(mx, my, rescanX, hdrBtnY, 52, 16)) {
+            playClick();
+            LagInspectorManager.scanNow(mc);
+            setStatus("↻ Rescanned nearby chunks, entities, and block entities");
+            return true;
+        }
+        if (hovered(mx, my, topChunksBtnX, hdrBtnY, 80, 16)) {
+            playClick();
+            LagInspectorManager.setHighlightTopChunks();
+            this.onClose();
+            return true;
+        }
+        if (hovered(mx, my, clearBtnX, hdrBtnY, 54, 16)) {
+            playClick();
+            LagInspectorManager.clearHighlight();
+            setStatus("Cleared 3D hotspot highlights");
+            return true;
+        }
+
+        for (int i = 0; i < 3; i++) {
+            if (hovered(mx, my, tabX[i], tabY, tabW, 20)) {
+                playClick();
+                this.activeTab = i;
+                this.scroll = 0.0;
+                return true;
+            }
+        }
+
+        if (hovered(mx, my, panelX + 10, listTop, panelW - 20, listBottom - listTop)) {
+            LagInspectorManager.ScanSnapshot snap = LagInspectorManager.getLatest();
+            int ry = (int) Math.round(listTop + 5 - this.scroll);
+            int rx = panelX + 15;
+            int rw = panelW - 30;
+
+            if (this.activeTab == 0) {
+                for (LagInspectorManager.ChunkHotspot c : snap.hotChunks()) {
+                    if (hovered(mx, my, rx, ry, rw, ROW_H)) {
+                        playClick();
+                        int pinX = rx + rw - 19;
+                        int pinY = ry + 5;
+                        if (hovered(mx, my, pinX, pinY, 15, 15)) {
+                            String wk = WaypointsState.getCurrentWorldKey(mc);
+                            String dim = WaypointsState.getCurrentDimension(mc);
+                            WaypointsState.addWaypoint("Lag Hotspot [" + c.cx() + "," + c.cz() + "]",
+                                    c.centerX(), (int) Math.round(c.focusY()), c.centerZ(), dim, wk, 0xFFF59E0B);
+                            setStatus("📍 Saved Waypoint at Chunk [" + c.cx() + ", " + c.cz() + "]");
+                            return true;
+                        }
+                        LagInspectorManager.setHighlightSingleChunk(c.cx(), c.cz());
+                        this.onClose();
+                        return true;
+                    }
+                    ry += ROW_H + 3;
+                }
+            } else if (this.activeTab == 1) {
+                for (LagInspectorManager.TypeStat st : snap.entityStats()) {
+                    if (hovered(mx, my, rx, ry, rw, ROW_H)) {
+                        playClick();
+                        LagInspectorManager.setHighlightEntityType(st.typeName());
+                        this.onClose();
+                        return true;
+                    }
+                    ry += ROW_H + 3;
+                }
+            } else {
+                for (LagInspectorManager.TypeStat st : snap.blockEntityStats()) {
+                    if (hovered(mx, my, rx, ry, rw, ROW_H)) {
+                        playClick();
+                        LagInspectorManager.setHighlightBlockEntityType(st.typeName());
+                        this.onClose();
+                        return true;
+                    }
+                    ry += ROW_H + 3;
+                }
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (hovered(mouseX, mouseY, panelX + 10, listTop, panelW - 20, listBottom - listTop)) {
+            this.scroll -= verticalAmount * 22.0;
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().gui.setScreen(this.parent);
+    }
+
+    private void setStatus(String msg) {
+        this.statusMsg = msg;
+        this.statusUntilMs = System.currentTimeMillis() + 3000L;
+    }
+
+    private static void playClick() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    private static boolean hovered(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+}

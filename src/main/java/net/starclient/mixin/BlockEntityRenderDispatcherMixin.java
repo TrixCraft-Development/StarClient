@@ -29,4 +29,17 @@ public class BlockEntityRenderDispatcherMixin {
             cir.setReturnValue(null);
         }
     }
+
+    @Inject(method = "tryExtractRenderState", at = @At("RETURN"))
+    private <E extends BlockEntity, S extends BlockEntityRenderState> void starclient$applyBlockEntityLod(
+            E blockEntity,
+            float partialTicks,
+            ModelFeatureRenderer.CrumblingOverlay breakProgress,
+            boolean isGloballyRendered,
+            CallbackInfoReturnable<S> cir) {
+        S state = cir.getReturnValue();
+        if (state != null) {
+            PerformanceState.applyBlockEntityAnimationLod(state, this.cameraPos);
+        }
+    }
 }

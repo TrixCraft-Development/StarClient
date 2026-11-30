@@ -43,9 +43,11 @@ import net.starclient.gui.BedwarsUpgradesRenderer;
 import net.starclient.gui.BrewingGuidePanel;
 import net.starclient.gui.ColorFormattingBarWidget;
 import net.starclient.gui.CraftingCalculatorScreen;
+import net.starclient.gui.DeathHistoryScreen;
 import net.starclient.gui.EnchantGrindstoneHelper;
 import net.starclient.gui.FurnaceHelperRenderer;
 import net.starclient.gui.GearComparisonRenderer;
+import net.starclient.gui.LagInspectorScreen;
 import net.starclient.gui.LootFeedRenderer;
 import net.starclient.gui.RedstoneInspectorRenderer;
 import net.starclient.gui.StorageFinderScreen;
@@ -90,6 +92,7 @@ import java.util.stream.Collectors;
 
 public class ModuleManager {
     private final List<Module> modules = new ArrayList<>();
+    private final Map<String, Module> modulesByExactName = new HashMap<>();
     private final Map<String, Module> modulesByName = new HashMap<>();
     private List<Module> cachedSortedActiveModules = List.of();
     private static volatile boolean activeModulesDirty = true;
@@ -2486,7 +2489,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Performance", "Boosts FPS with entity/block-entity distance culling, particle limiters, sign text culling, and dynamic unfocused FPS.", Category.RENDER) {
+        register(new Module("Performance", "Boosts FPS with behind-walls occlusion culling, smart leaf culling, LOD shadows/equipment/animations, item/XP clustering, fog & back-face culling, particle caps, and adaptive/idle FPS protection.", Category.RENDER) {
             {
                 PerformanceState.setModule(this);
                 // 1. Entity Distance Culling
@@ -2494,39 +2497,70 @@ public class ModuleManager {
                 addSetting(new NumberSetting("Max Entity Distance", "Maximum distance in blocks to render general entities", 64.0, 16.0, 128.0, 4.0));
                 addSetting(new BooleanSetting("Cull Distant Players", "Also apply Max Entity Distance culling to other players", false));
 
-                // 2. Armor Stand & Item Frame Culling
+                // 2. Behind-Walls Occlusion Culling (3D DDA Raycast)
+                addSetting(new BooleanSetting("Occlusion Culling", "Skip rendering entities and block entities completely hidden behind solid walls", true));
+                addSetting(new BooleanSetting("Occlusion Cull Players", "Also occlusion-cull other players behind solid walls (disable for instant PvP peeking)", false));
+                addSetting(new NumberSetting("Occlusion Min Distance", "Minimum distance in blocks before behind-walls occlusion culling engages", 6.0, 3.0, 16.0, 1.0));
+
+                // 3. Armor Stand, Item Frame & Back-Face Culling
                 addSetting(new BooleanSetting("Cull Armor Stands", "Cull distant armor stands in lobbies and bases", true));
                 addSetting(new NumberSetting("Armor Stand Distance", "Maximum distance in blocks to render armor stands", 32.0, 8.0, 64.0, 4.0));
                 addSetting(new BooleanSetting("Keep Named Holograms", "Always render armor stands with custom names (server holograms)", true));
                 addSetting(new BooleanSetting("Cull Item Frames", "Cull distant item frames and glow item frames", true));
                 addSetting(new NumberSetting("Item Frame Distance", "Maximum distance in blocks to render item frames", 24.0, 8.0, 64.0, 4.0));
+                addSetting(new BooleanSetting("Cull Hidden Back-Faces", "Skip rendering wall-mounted item frames, paintings, signs, and banners viewed from behind their solid wall", true));
 
-                // 3. Dropped Item & XP Orb Culling
+                // 4. Dropped Item & XP Orb Culling + Visual Clustering
                 addSetting(new BooleanSetting("Cull Dropped Items", "Cull distant dropped items and XP orbs on the ground", true));
                 addSetting(new NumberSetting("Dropped Item Distance", "Maximum distance in blocks to render dropped items and XP orbs", 32.0, 8.0, 64.0, 4.0));
+                addSetting(new BooleanSetting("Cluster Dropped Items", "Limit rendered dropped items per 2x2x2 block cell to prevent massive farm spill lag", true));
+                addSetting(new NumberSetting("Max Items Per Cell", "Maximum dropped items rendered inside a single 2x2x2 cell", 8.0, 2.0, 32.0, 1.0));
+                addSetting(new BooleanSetting("Cluster XP Orbs", "Limit rendered XP orbs per 2x2x2 block cell during mob grinder bursts", true));
+                addSetting(new NumberSetting("Max XP Orbs Per Cell", "Maximum XP orbs rendered inside a single 2x2x2 cell", 6.0, 2.0, 32.0, 1.0));
 
-                // 4. Block Entity & Sign Text Culling
+                // 5. Block Entity, Sign Text & Animation LOD
                 addSetting(new BooleanSetting("Cull Block Entities", "Skip rendering distant chests, skulls, signs, banners, and shulkers", true));
                 addSetting(new NumberSetting("Max Block Entity Distance", "Maximum distance in blocks to render block entities", 48.0, 16.0, 96.0, 4.0));
                 addSetting(new BooleanSetting("Hide Distant Sign Text", "Skip expensive text layout on signs beyond Sign Text Distance", true));
                 addSetting(new NumberSetting("Sign Text Distance", "Maximum distance in blocks to render text on signs", 16.0, 8.0, 48.0, 2.0));
+                addSetting(new BooleanSetting("Freeze Distant Block Animations", "Freeze banner sway, chest/bell animations, and hide distant enchanting books beyond Block Animation Distance", true));
+                addSetting(new NumberSetting("Block Animation Distance", "Distance in blocks beyond which block entity animations freeze", 24.0, 8.0, 64.0, 4.0));
 
-                // 5. Particle Limiter & Selective Toggles
+                // 6. Entity Shadow & Equipment Layer LOD
+                addSetting(new BooleanSetting("Cull Entity Shadows", "Skip rendering entity ground shadows beyond Shadow Max Distance", true));
+                addSetting(new NumberSetting("Shadow Max Distance", "Maximum distance in blocks for entity ground shadows (0 disables all)", 24.0, 0.0, 64.0, 4.0));
+                addSetting(new BooleanSetting("Cull Distant Mob Equipment", "Skip armor and held-item layers on distant non-player mobs (players stay unaffected)", true));
+                addSetting(new NumberSetting("Mob Equipment Distance", "Maximum distance in blocks to render mob armor and held items", 28.0, 8.0, 64.0, 4.0));
+
+                // 7. World Geometry & Fog Culling
+                addSetting(new BooleanSetting("Smart Leaf Culling", "Cull hidden inner leaf faces between adjacent leaves while keeping transparent outer faces", true));
+                addSetting(new BooleanSetting("Fog-Aware Auto-Cull", "Automatically clamp entity and block-entity render distance to active fog end distance", true));
+                addSetting(new BooleanSetting("Disable Beacon Beams", "Hide vertical beacon light beams", false));
+                addSetting(new BooleanSetting("Disable Weather Rendering", "Hide falling rain and snow weather sheets", false));
+                addSetting(new BooleanSetting("Disable Clouds", "Skip 3D/2D cloud layer rendering", false));
+
+                // 8. Particle Limiter & Hard Cap
                 addSetting(new NumberSetting("Particle Reduction", "Percentage of newly spawned particles to skip (0% - 100%)", 25.0, 0.0, 100.0, 5.0));
+                addSetting(new BooleanSetting("Hard Particle Cap", "Enforce a strict cap on total active particles to prevent TNT/firework freezes", true));
+                addSetting(new NumberSetting("Max Active Particles", "Maximum simultaneous active particles allowed when Hard Particle Cap is enabled", 1000.0, 100.0, 4000.0, 100.0));
                 addSetting(new BooleanSetting("Disable Explosion Particles", "Suppress TNT, crystal, and creeper explosion particles", false));
                 addSetting(new BooleanSetting("Disable Firework Particles", "Suppress firework rocket spark and flash particles", false));
                 addSetting(new BooleanSetting("Disable Block Break Particles", "Suppress block breaking and crumbling debris particles", false));
                 addSetting(new BooleanSetting("Disable Potion Particles", "Suppress swirling potion status effect particles", false));
                 addSetting(new BooleanSetting("Disable Weather Particles", "Suppress rain splash and dripping water particles", true));
 
-                // 6. World Detail Toggles
-                addSetting(new BooleanSetting("Disable Beacon Beams", "Hide vertical beacon light beams", false));
-                addSetting(new BooleanSetting("Disable Weather Rendering", "Hide falling rain and snow weather sheets", false));
-                addSetting(new BooleanSetting("Disable Clouds", "Skip 3D/2D cloud layer rendering", false));
-
-                // 7. Dynamic FPS (Unfocused Window Limiter)
+                // 9. Adaptive FPS Protection & Smart Idle/Menu Throttling
+                addSetting(new BooleanSetting("Adaptive FPS Protection", "Smoothly tighten culling distances and particles when FPS dips below Target FPS", true));
+                addSetting(new NumberSetting("Target FPS", "Target framerate threshold for Adaptive FPS Protection", 60.0, 30.0, 240.0, 10.0));
                 addSetting(new BooleanSetting("Limit Unfocused FPS", "Throttle FPS when the Minecraft window is unfocused / alt-tabbed", true));
                 addSetting(new NumberSetting("Unfocused Max FPS", "Maximum FPS while the game window is unfocused", 15.0, 5.0, 60.0, 5.0));
+                addSetting(new BooleanSetting("Limit Menu FPS", "Throttle FPS on the title screen and paused singleplayer menus", true));
+                addSetting(new NumberSetting("Menu Max FPS", "Maximum FPS on title and paused menus", 60.0, 15.0, 120.0, 5.0));
+                addSetting(new BooleanSetting("Limit AFK FPS", "Throttle FPS automatically after no keyboard or mouse input for AFK Delay", true));
+                addSetting(new NumberSetting("AFK Delay (s)", "Seconds of inactivity before AFK FPS throttling activates", 60.0, 15.0, 300.0, 15.0));
+                addSetting(new NumberSetting("AFK Max FPS", "Maximum FPS while AFK / idle", 20.0, 5.0, 60.0, 5.0));
+
+                PerformanceState.bindSettings();
             }
         });
 
@@ -3394,12 +3428,168 @@ public class ModuleManager {
                 StorageFinderManager.clearActiveHighlight();
             }
         });
+
+        register(new Module("Death History",
+                "Persistent per-world timeline logging every death — killer/cause, coordinates, dimension, lost XP, and a full visual snapshot of dropped armor & inventory items with 1-click Waypoint restore (Hotkey: ]).",
+                Category.PLAYER, GLFW.GLFW_KEY_RIGHT_BRACKET) {
+            {
+                DeathHistoryManager.setModule(this);
+                addSetting(new BooleanSetting("Open Death History", "Click to open the Death History & Loot Log immediately", false));
+                addSetting(new BooleanSetting("Record Dropped Loot", "Snapshot your carried armor, offhand, and inventory stacks on every death", true));
+                addSetting(new NumberSetting("Max Saved Deaths", "Maximum number of death records kept in history", 50.0, 10.0, 200.0, 10.0));
+                addSetting(new BooleanSetting("Clear History", "Click to delete all saved death history entries", false));
+            }
+
+            @Override
+            public boolean isKeyBindToggleable() {
+                return false;
+            }
+
+            @Override
+            public void onKeyPress(Minecraft client) {
+                if (this.isEnabled() && this.canUse() && client != null) {
+                    client.gui.setScreen(new DeathHistoryScreen(client.gui.screen()));
+                }
+            }
+        });
+
+        register(new Module("Sign Templates",
+                "Adds Copy, Paste, Save, Templates, and Clear controls to the Sign Editor plus a quick-copy hotkey ([) when aiming at any placed Sign (front or back).",
+                Category.WORLD, GLFW.GLFW_KEY_LEFT_BRACKET) {
+            {
+                SignTemplatesManager.setModule(this);
+                addSetting(new BooleanSetting("Show Sign Editor Bar", "Display the glassmorphic Copy/Paste/Templates toolbar inside the Sign Editor", true));
+                addSetting(new BooleanSetting("Sync OS Clipboard", "Also copy sign text to your Windows clipboard when copying a sign", true));
+            }
+
+            @Override
+            public boolean isKeyBindToggleable() {
+                return false;
+            }
+
+            @Override
+            public void onKeyPress(Minecraft client) {
+                if (this.isEnabled() && this.canUse() && client != null) {
+                    SignTemplatesManager.copyLookedAtSign(client);
+                }
+            }
+        });
+
+        register(new Module("Lag Inspector",
+                "Pinpoints FPS killers in your base or server lobby by breaking down loaded Entities, Block Entities, and Hottest Chunks with 1-click 3D hotspot highlighting (Hotkey: ;).",
+                Category.WORLD, GLFW.GLFW_KEY_SEMICOLON) {
+            {
+                LagInspectorManager.setModule(this);
+                addSetting(new BooleanSetting("Open Lag Inspector", "Click to scan and open the Lag & Entity Hotspot Inspector immediately", false));
+                addSetting(new BooleanSetting("Clear 3D Highlight", "Click to immediately clear active 3D hotspot highlights", false));
+                addSetting(new NumberSetting("Scan Range", "Radius in blocks around the player to inspect", 96.0, 32.0, 256.0, 16.0));
+                addSetting(new NumberSetting("Top Highlighted Chunks", "Number of hottest chunks highlighted when using Top Chunks 3D mode", 5.0, 1.0, 15.0, 1.0));
+                addSetting(new NumberSetting("Line Thickness", "3D hotspot wireframe line thickness in pixels", 1.8, 1.0, 4.0, 0.2));
+            }
+
+            @Override
+            public boolean isKeyBindToggleable() {
+                return false;
+            }
+
+            @Override
+            public void onKeyPress(Minecraft client) {
+                if (this.isEnabled() && this.canUse() && client != null && client.level != null && client.player != null) {
+                    LagInspectorManager.scanNow(client);
+                    client.gui.setScreen(new LagInspectorScreen(null));
+                }
+            }
+
+            @Override
+            public void onDisable() {
+                LagInspectorManager.clearHighlight();
+            }
+        });
+
+        register(new Module("Loom Designer",
+                "Interactive glassmorphic Banner Designer & Pattern Guide beside Minecraft's Loom UI with 3D banner previews, 10 built-in designs, 1-click Save Banner, live step tracking, Dye checks, and 1-click Auto-Select Pattern.",
+                Category.WORLD) {
+            {
+                LoomDesignerManager.setModule(this);
+                addSetting(new BooleanSetting("Check Inventory Dyes", "Show live inventory availability badges for required banners, dyes, and pattern items", true));
+                addSetting(new BooleanSetting("Auto-Select Pattern", "Click any recipe step to automatically select that exact pattern inside the Loom", true));
+            }
+        });
+
+        register(new Module("Mount Inspector",
+                "Shows exact Speed (b/s), Jump Height (blocks), Max Health, Chest Slots, Armor, and a 0-100% quality tier rating for Horses, Donkeys, Mules, Camels, Llamas, Happy Ghasts, Wolves, Cats, and Parrots on the HUD, mount inventory screen, and herd highlight badges.",
+                Category.WORLD) {
+            {
+                MountInspectorState.setModule(this);
+                addSetting(new BooleanSetting("Show HUD Overlay", "Display the glassmorphic stat card when aiming at a mount or pet", true));
+                addSetting(new ModeSetting("HUD Position", "Screen anchor for the Mount Inspector HUD card", "Top Center",
+                        List.of("Top Center", "Crosshair Right", "Bottom Left", "Bottom Right")));
+                addSetting(new NumberSetting("Inspect Range", "Maximum distance in blocks to inspect a mount or pet under your crosshair", 12.0, 4.0, 24.0, 1.0));
+                addSetting(new BooleanSetting("Show While Riding", "Show your current mount's stats while riding it", true));
+                addSetting(new BooleanSetting("Show Inventory Panel", "Render the detailed stat & vanilla range panel beside Horse/Llama/Camel inventories", true));
+                addSetting(new BooleanSetting("Inspect Pets", "Also inspect Wolves, Cats, and Parrots (Health, Owner, Collar, Armor, Sitting/Following)", true));
+                addSetting(new BooleanSetting("Highlight Best in Herd", "Float a gold ★ BEST badge above the highest-rated mount when 2+ mounts are nearby", true));
+                addSetting(new BooleanSetting("Show All Herd Tiers", "Also display compact tier badges above all other nearby mounts", false));
+                addSetting(new NumberSetting("Herd Highlight Range", "Radius in blocks to scan nearby mounts for the Best Herd highlight", 24.0, 8.0, 48.0, 4.0));
+                addSetting(new BooleanSetting("Use Client Color", "Match overlay border, stat bars, and highlight color to Client Menu Color", true));
+                addSetting(new ColorModeSetting("Color", "Overlay border, stat bars, and highlight color when Use Client Color is off", "Sky Blue", BlockOutlineState.OUTLINE_COLORS));
+                MountInspectorState.bindSettings();
+            }
+        });
+
+        register(new Module("Mob Cap & Spheres",
+                "Displays live nearby Hostile/Passive/Water/Ambient mob counts against Minecraft's mob caps (70/10/25/15) and draws 3D 24m no-spawn, 32m random-despawn, and 128m instant-despawn spheres around you or a pinned AFK spot (press ' to pin/unpin).",
+                Category.WORLD, GLFW.GLFW_KEY_APOSTROPHE) {
+            {
+                MobCapState.setModule(this);
+                addSetting(new BooleanSetting("Show Mob Cap HUD", "Display the live local mob cap progress card on your HUD", true));
+                addSetting(new ModeSetting("HUD Position", "Screen anchor for the Mob Cap HUD card", "Top Right",
+                        List.of("Top Right", "Top Left", "Bottom Right", "Bottom Left")));
+                addSetting(new BooleanSetting("Show All Categories", "Show Passive, Water, and Ambient mob caps alongside Hostile", true));
+                addSetting(new BooleanSetting("Exclude Named & Riding", "Exclude nametagged, passenger, and persistent mobs from local mob cap counts", true));
+
+                addSetting(new BooleanSetting("Show 3D Spheres", "Render 3D spawn and despawn spheres around the active center", true));
+                addSetting(new ModeSetting("Sphere Style", "Geometry style for the 3D spheres", "Rings",
+                        List.of("Rings", "Full Wireframe", "Equatorial Only")));
+                addSetting(new BooleanSetting("Show 24m No-Spawn", "Render the 24-block minimum spawn distance sphere", true));
+                addSetting(new BooleanSetting("Show 32m Despawn Ring", "Render the 32-block wander and random-despawn ring", true));
+                addSetting(new BooleanSetting("Show 128m Instant Despawn", "Render the 128-block instant despawn sphere", true));
+                addSetting(new BooleanSetting("Show 3D Labels", "Float distance labels along the sphere rims ahead of your camera", true));
+                addSetting(new NumberSetting("Line Thickness", "3D sphere wireframe thickness in pixels", 1.5, 1.0, 4.0, 0.5));
+
+                addSetting(new BooleanSetting("Use Client Color", "Match HUD accent, borders, and pinned marker to Client Menu Color", true));
+                addSetting(new ColorModeSetting("Color", "Overlay accent color when Use Client Color is off", "Sky Blue", BlockOutlineState.OUTLINE_COLORS));
+                addSetting(new BooleanSetting("Distinct Sphere Colors", "Color 24m Green, 32m Amber, and 128m Red (turn off to tint all spheres with your chosen Color)", true));
+
+                addSetting(new BooleanSetting("Pin Current Position", "Click to pin the sphere center at your current AFK position", false));
+                addSetting(new BooleanSetting("Clear Pinned Spot", "Click to unpin the AFK center so spheres follow you again", false));
+                MobCapState.bindSettings();
+            }
+
+            @Override
+            public boolean isKeyBindToggleable() {
+                return false;
+            }
+
+            @Override
+            public void onKeyPress(Minecraft client) {
+                if (this.isEnabled() && this.canUse()) {
+                    MobCapState.togglePinAtPlayer(client);
+                }
+            }
+
+            @Override
+            public void onDisable() {
+                MobCapState.clearPin(null, false);
+            }
+        });
     }
 
     private void register(Module module) {
         module.markDefaultEnabled(module.isEnabled());
         modules.add(module);
         if (module.getName() != null) {
+            modulesByExactName.put(module.getName(), module);
             modulesByName.put(module.getName().toLowerCase(Locale.ROOT), module);
         }
         activeModulesDirty = true;
@@ -3428,11 +3618,21 @@ public class ModuleManager {
         if (name == null) {
             return null;
         }
+        Module exact = modulesByExactName.get(name);
+        if (exact != null) {
+            return exact;
+        }
         Module cached = modulesByName.get(name.toLowerCase(Locale.ROOT));
         if (cached != null) {
             return cached;
         }
-        return modules.stream().filter(m -> m.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+        for (int i = 0, len = modules.size(); i < len; i++) {
+            Module m = modules.get(i);
+            if (m.getName().equalsIgnoreCase(name)) {
+                return m;
+            }
+        }
+        return null;
     }
 
     public void onTick(Minecraft client) {

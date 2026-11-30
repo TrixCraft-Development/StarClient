@@ -106,6 +106,7 @@ public abstract class Module {
     private int keyBind;
     private boolean keyDownLastTick;
     private final List<Setting<?>> settings = new ArrayList<>();
+    private final Map<String, Setting<?>> settingsByExactName = new HashMap<>();
     private final Map<String, Setting<?>> settingsByName = new HashMap<>();
 
     protected static final Minecraft mc = Minecraft.getInstance();
@@ -355,11 +356,16 @@ public abstract class Module {
         if (name == null) {
             return null;
         }
+        Setting<?> exact = settingsByExactName.get(name);
+        if (exact != null) {
+            return exact;
+        }
         Setting<?> cached = settingsByName.get(name.toLowerCase(Locale.ROOT));
         if (cached != null) {
             return cached;
         }
-        for (Setting<?> setting : settings) {
+        for (int i = 0, len = settings.size(); i < len; i++) {
+            Setting<?> setting = settings.get(i);
             if (setting.getName().equalsIgnoreCase(name)) {
                 return setting;
             }
@@ -370,6 +376,7 @@ public abstract class Module {
     public void addSetting(Setting<?> setting) {
         this.settings.add(setting);
         if (setting != null && setting.getName() != null) {
+            this.settingsByExactName.put(setting.getName(), setting);
             this.settingsByName.put(setting.getName().toLowerCase(Locale.ROOT), setting);
         }
     }

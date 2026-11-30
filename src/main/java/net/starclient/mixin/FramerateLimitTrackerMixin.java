@@ -2,6 +2,7 @@ package net.starclient.mixin;
 
 import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import net.starclient.module.PerformanceState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,15 +18,42 @@ public class FramerateLimitTrackerMixin {
     @Final
     private Minecraft minecraft;
 
+    @Shadow
+    private long latestInputTime;
+
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
-    private void starclient$limitUnfocusedFramerate(CallbackInfoReturnable<Integer> cir) {
-        if (PerformanceState.isLimitUnfocusedFps()
-                && this.minecraft != null
-                && !this.minecraft.isWindowActive()) {
-            int limit = PerformanceState.getUnfocusedFpsLimit();
-            if (cir.getReturnValue() > limit) {
-                cir.setReturnValue(limit);
+    private void starclient$applySmartFramerateCaps(CallbackInfoReturnable<Integer> cir) {
+        if (this.minecraft == null || !PerformanceState.isEnabled()) {
+            return;
+        }
+        int bestLimit = cir.getReturnValue();
+
+        // 1. Unfocused / Alt-Tabbed Window Cap
+        if (PerformanceState.isLimitUnfocusedFps() && !this.minecraft.isWindowActive()) {
+            bestLimit = Math.min(bestLimit, PerformanceState.getUnfocusedFpsLimit());
+        }
+
+        // 2. Title Screen & Paused Menu Cap
+        if (PerformanceState.isLimitMenuFps()) {
+            boolean inTitleOrOutOfLevelMenu = this.minecraft.level == null;
+            boolean inPausedSingleplayer = this.minecraft.level != null
+                    && this.minecraft.isLocalServer()
+                    && this.minecraft.isPaused();
+            if (inTitleOrOutOfLevelMenu || inPausedSingleplayer) {
+                bestLimit = Math.min(bestLimit, PerformanceState.getMenuFpsLimit());
             }
+        }
+
+        // 3. AFK / Idle Cap (based on Minecraft's native latestInputTime)
+        if (PerformanceState.isLimitAfkFps() && this.latestInputTime > 0L) {
+            long idleMs = Util.getMillis() - this.latestInputTime;
+            if (idleMs >= PerformanceState.getAfkDelayMs()) {
+                bestLimit = Math.min(bestLimit, PerformanceState.getAfkFpsLimit());
+            }
+        }
+
+        if (bestLimit < cir.getReturnValue()) {
+            cir.setReturnValue(Math.max(5, bestLimit));
         }
     }
 }

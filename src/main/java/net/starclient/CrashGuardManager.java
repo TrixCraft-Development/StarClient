@@ -25,6 +25,7 @@ import net.starclient.mixin.BlockableEventLoopAccessor;
 import net.starclient.mixin.MinecraftAccessor;
 import net.starclient.module.FreeCamState;
 import net.starclient.module.FreeLookState;
+import net.starclient.module.LagInspectorManager;
 import net.starclient.module.StorageFinderManager;
 import net.starclient.module.WorldMapManager;
 
@@ -259,6 +260,7 @@ public final class CrashGuardManager {
         try { BeaconHelperRenderer.clear(); } catch (Throwable ignored) {}
         try { WorldMapManager.clearRuntimeState(); } catch (Throwable ignored) {}
         try { StorageFinderManager.clearActiveHighlight(); } catch (Throwable ignored) {}
+        try { LagInspectorManager.clearHighlight(); } catch (Throwable ignored) {}
         try { LightOverlayRenderer.clear(); } catch (Throwable ignored) {}
         try { FreeCamState.setInitialized(false); } catch (Throwable ignored) {}
         try { FreeLookState.setInitialized(false); } catch (Throwable ignored) {}

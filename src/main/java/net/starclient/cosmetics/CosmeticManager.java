@@ -8,9 +8,48 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class CosmeticManager {
+    private static final Set<String> LEGENDARY_OFFICIAL_CAPES = Set.of(
+            "1mill", "2011", "2012", "2013", "2015", "2016",
+            "alpha", "mojangstudios", "newmojang", "oldmojang",
+            "blue_new_developer", "lazuli_developer", "bugtracker",
+            "unused2011_1", "unused2011_2", "unused2011_3"
+    );
+
+    private static final Set<String> EPIC_OFFICIAL_CAPES = Set.of(
+            "8bit_blood_lunar", "calvin_blue_lunar", "speedsilverpurplunar",
+            "aurora_cape", "black_optfine_cape", "jckt_optifine_cape",
+            "jiingys_custom_of", "standard_optfine_cape",
+            "black_sword", "sword_cape", "hero", "hypixel",
+            "galaxy", "galaxy_migrator", "moonlight_trail", "starry_sunset",
+            "omega", "omega_cape_recolor", "red_omega",
+            "dark_gold", "dark_purple", "mcd_sinister_cape",
+            "migratorplus_cape", "purple_migration_v2", "veteran_cape_grass",
+            "byjoes_minecon_cape", "cubed_cape_2025", "cubedcon",
+            "rainbow_creeper", "prismarine", "notnico_sunset_cape", "xnestorio1"
+    );
+
+    private static final Set<String> RARE_OFFICIAL_CAPES = Set.of(
+            "bacon", "cobalt", "cookie_cape", "coppercape", "dannybstyle",
+            "forest_dusk", "frogcape", "gr8_escape", "halloween",
+            "julianclark", "minecraftexperiencevillagerrescue", "minecraftmarketplace",
+            "mrmessiah", "newyears", "oxeye", "pastel_aesthetic", "pi",
+            "pride_cape", "progresspridecape", "pumpkin_cape", "realms",
+            "scrolls", "snailcape", "sniffercape", "translator_chinese",
+            "translator_crowdin", "translator_japan", "turk_bayragi",
+            "turtle", "twisted", "valentinecape", "xboxbirthday",
+            "xmas", "zombie_horse"
+    );
+
     private final Map<String, CosmeticItem> presetItems = new LinkedHashMap<>();
+
+    // Temporary studio preview overrides (ONLY used in CosmeticsScreen 3D preview, never in-world)
+    private volatile String previewCape;
+    private volatile String previewWings;
+    private volatile String previewHeadwear;
+    private volatile String previewTrail;
 
     public static class AccountCosmetics {
         public String equippedCape;
@@ -53,144 +92,190 @@ public class CosmeticManager {
         presetItems.clear();
 
         // 1. Capes (Official Star Client collection)
+        // Free starter cape unlocked for every account
         registerPreset(new CosmeticItem("starclient_official", "Celestial Star", CosmeticType.CAPE,
-                Rank.USER, false, "Official Star Client celestial star cape", "✦", null, null, true));
+                Rank.USER, false, "Official Star Client starter celestial star cape", "✦",
+                null, null, true, CosmeticRarity.STARTER, 0));
+
+        // Star Client Originals (Epic)
         registerPreset(new CosmeticItem("galaxy_nebula", "Galaxy Nebula", CosmeticType.CAPE,
-                Rank.USER, false, "Deep space nebula cloud with twinkling stars", "🌌", null, null, true));
+                Rank.USER, false, "Deep space nebula cloud with twinkling stars", "🌌",
+                null, null, true, CosmeticRarity.EPIC, 950));
         registerPreset(new CosmeticItem("cyber_neon", "Cyber Neon", CosmeticType.CAPE,
-                Rank.USER, false, "Futuristic neon cyan & magenta cyber grid", "⚡", null, null, true));
+                Rank.USER, false, "Futuristic neon cyan & magenta cyber grid", "⚡",
+                null, null, true, CosmeticRarity.EPIC, 900));
         registerPreset(new CosmeticItem("crimson_flame", "Crimson Flame", CosmeticType.CAPE,
-                Rank.USER, false, "Rising fiery embers and magma plumes", "🔥", null, null, true));
+                Rank.USER, false, "Rising fiery embers and magma plumes", "🔥",
+                null, null, true, CosmeticRarity.EPIC, 850));
         registerPreset(new CosmeticItem("sakura_blossom", "Sakura Blossom", CosmeticType.CAPE,
-                Rank.USER, false, "Delicate Japanese cherry blossom petals", "🌸", null, null, true));
+                Rank.USER, false, "Delicate Japanese cherry blossom petals", "🌸",
+                null, null, true, CosmeticRarity.EPIC, 850));
         registerPreset(new CosmeticItem("void_abyssal", "Void Abyssal", CosmeticType.CAPE,
-                Rank.USER, false, "Mystic Ender void rift with teal energy", "👁", null, null, true));
+                Rank.USER, false, "Mystic Ender void rift with teal energy", "👁",
+                null, null, true, CosmeticRarity.EPIC, 1000));
         registerPreset(new CosmeticItem("emerald_matrix", "Emerald Matrix", CosmeticType.CAPE,
-                Rank.USER, false, "Cascading digital green cyber code", "🟩", null, null, true));
-        // --- Official Capes Collection (82 capes) ---
-        registerPreset(new CosmeticItem("1mill", "1 Million", CosmeticType.CAPE, Rank.USER, false, "Official 1 Million cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("2011", "Minecon 2011", CosmeticType.CAPE, Rank.USER, false, "Official Minecon 2011 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("2012", "Minecon 2012", CosmeticType.CAPE, Rank.USER, false, "Official Minecon 2012 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("2013", "Minecon 2013", CosmeticType.CAPE, Rank.USER, false, "Official Minecon 2013 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("2015", "Minecon 2015", CosmeticType.CAPE, Rank.USER, false, "Official Minecon 2015 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("2016", "Minecon 2016", CosmeticType.CAPE, Rank.USER, false, "Official Minecon 2016 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("8bit_blood_lunar", "8-Bit Blood Lunar", CosmeticType.CAPE, Rank.USER, false, "Official 8-Bit Blood Lunar cape", "🌙", null, null, true));
-        registerPreset(new CosmeticItem("alpha", "Alpha", CosmeticType.CAPE, Rank.USER, false, "Official Alpha cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("aurora_cape", "Aurora Cape", CosmeticType.CAPE, Rank.USER, false, "Official Aurora Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("bacon", "Bacon Cape", CosmeticType.CAPE, Rank.USER, false, "Official Bacon Cape cape", "🍪", null, null, true));
-        registerPreset(new CosmeticItem("black_optfine_cape", "Black OptiFine", CosmeticType.CAPE, Rank.USER, false, "Official Black OptiFine cape", "⚡", null, null, true));
-        registerPreset(new CosmeticItem("black_sword", "Black Sword", CosmeticType.CAPE, Rank.USER, false, "Official Black Sword cape", "⚔", null, null, true));
-        registerPreset(new CosmeticItem("blue_new_developer", "Blue Developer", CosmeticType.CAPE, Rank.USER, false, "Official Blue Developer cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("bugtracker", "Bug Tracker", CosmeticType.CAPE, Rank.USER, false, "Official Bug Tracker cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("byjoes_minecon_cape", "ByJoes Minecon", CosmeticType.CAPE, Rank.USER, false, "Official ByJoes Minecon cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("calvin_blue_lunar", "Calvin Blue Lunar", CosmeticType.CAPE, Rank.USER, false, "Official Calvin Blue Lunar cape", "🌙", null, null, true));
-        registerPreset(new CosmeticItem("cobalt", "Cobalt Cape", CosmeticType.CAPE, Rank.USER, false, "Official Cobalt Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("cookie_cape", "Cookie Cape", CosmeticType.CAPE, Rank.USER, false, "Official Cookie Cape cape", "🍪", null, null, true));
-        registerPreset(new CosmeticItem("coppercape", "Copper Cape", CosmeticType.CAPE, Rank.USER, false, "Official Copper Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("cubed_cape_2025", "Cubed 2025", CosmeticType.CAPE, Rank.USER, false, "Official Cubed 2025 cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("cubedcon", "CubedCon", CosmeticType.CAPE, Rank.USER, false, "Official CubedCon cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("dannybstyle", "DannyBstyle", CosmeticType.CAPE, Rank.USER, false, "Official DannyBstyle cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("dark_gold", "Dark Gold", CosmeticType.CAPE, Rank.USER, false, "Official Dark Gold cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("dark_purple", "Dark Purple", CosmeticType.CAPE, Rank.USER, false, "Official Dark Purple cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("forest_dusk", "Forest Dusk", CosmeticType.CAPE, Rank.USER, false, "Official Forest Dusk cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("frogcape", "Frog Cape", CosmeticType.CAPE, Rank.USER, false, "Official Frog Cape cape", "🐢", null, null, true));
-        registerPreset(new CosmeticItem("galaxy_migrator", "Galaxy Migrator", CosmeticType.CAPE, Rank.USER, false, "Official Galaxy Migrator cape", "🌌", null, null, true));
-        registerPreset(new CosmeticItem("galaxy", "Galaxy Cape", CosmeticType.CAPE, Rank.USER, false, "Official Galaxy Cape cape", "🌌", null, null, true));
-        registerPreset(new CosmeticItem("gr8_escape", "Great Escape", CosmeticType.CAPE, Rank.USER, false, "Official Great Escape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("halloween", "Halloween", CosmeticType.CAPE, Rank.USER, false, "Official Halloween cape", "🎉", null, null, true));
-        registerPreset(new CosmeticItem("hero", "Hero Cape", CosmeticType.CAPE, Rank.USER, false, "Official Hero Cape cape", "⚔", null, null, true));
-        registerPreset(new CosmeticItem("hypixel", "Hypixel Cape", CosmeticType.CAPE, Rank.USER, false, "Official Hypixel Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("jckt_optifine_cape", "Jckt OptiFine", CosmeticType.CAPE, Rank.USER, false, "Official Jckt OptiFine cape", "⚡", null, null, true));
-        registerPreset(new CosmeticItem("jiingys_custom_of", "Jiingy Custom OF", CosmeticType.CAPE, Rank.USER, false, "Official Jiingy Custom OF cape", "⚡", null, null, true));
-        registerPreset(new CosmeticItem("julianclark", "Julian Clark", CosmeticType.CAPE, Rank.USER, false, "Official Julian Clark cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("lazuli_developer", "Lazuli Developer", CosmeticType.CAPE, Rank.USER, false, "Official Lazuli Developer cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("mcd_sinister_cape", "MCD Sinister", CosmeticType.CAPE, Rank.USER, false, "Official MCD Sinister cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("migratorplus_cape", "Migrator Plus", CosmeticType.CAPE, Rank.USER, false, "Official Migrator Plus cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("minecraftexperiencevillagerrescue", "Villager Rescue", CosmeticType.CAPE, Rank.USER, false, "Official Villager Rescue cape", "⚔", null, null, true));
-        registerPreset(new CosmeticItem("minecraftmarketplace", "Marketplace Cape", CosmeticType.CAPE, Rank.USER, false, "Official Marketplace Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("mojangstudios", "Mojang Studios", CosmeticType.CAPE, Rank.USER, false, "Official Mojang Studios cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("moonlight_trail", "Moonlight Trail", CosmeticType.CAPE, Rank.USER, false, "Official Moonlight Trail cape", "🌌", null, null, true));
-        registerPreset(new CosmeticItem("mrmessiah", "MrMessiah", CosmeticType.CAPE, Rank.USER, false, "Official MrMessiah cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("newmojang", "New Mojang", CosmeticType.CAPE, Rank.USER, false, "Official New Mojang cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("newyears", "New Years", CosmeticType.CAPE, Rank.USER, false, "Official New Years cape", "🎉", null, null, true));
-        registerPreset(new CosmeticItem("notnico_sunset_cape", "NotNico Sunset", CosmeticType.CAPE, Rank.USER, false, "Official NotNico Sunset cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("oldmojang", "Old Mojang", CosmeticType.CAPE, Rank.USER, false, "Official Old Mojang cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("omega_cape_recolor", "Omega Recolor", CosmeticType.CAPE, Rank.USER, false, "Official Omega Recolor cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("omega", "Omega Cape", CosmeticType.CAPE, Rank.USER, false, "Official Omega Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("oxeye", "Oxeye Daisy", CosmeticType.CAPE, Rank.USER, false, "Official Oxeye Daisy cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("pastel_aesthetic", "Pastel Aesthetic", CosmeticType.CAPE, Rank.USER, false, "Official Pastel Aesthetic cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("pi", "Pi Cape", CosmeticType.CAPE, Rank.USER, false, "Official Pi Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("pride_cape", "Pride Cape", CosmeticType.CAPE, Rank.USER, false, "Official Pride Cape cape", "🌈", null, null, true));
-        registerPreset(new CosmeticItem("prismarine", "Prismarine Cape", CosmeticType.CAPE, Rank.USER, false, "Official Prismarine Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("progresspridecape", "Progress Pride", CosmeticType.CAPE, Rank.USER, false, "Official Progress Pride cape", "🌈", null, null, true));
-        registerPreset(new CosmeticItem("pumpkin_cape", "Pumpkin Cape", CosmeticType.CAPE, Rank.USER, false, "Official Pumpkin Cape cape", "🍪", null, null, true));
-        registerPreset(new CosmeticItem("purple_migration_v2", "Purple Migration V2", CosmeticType.CAPE, Rank.USER, false, "Official Purple Migration V2 cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("rainbow_creeper", "Rainbow Creeper", CosmeticType.CAPE, Rank.USER, false, "Official Rainbow Creeper cape", "🌈", null, null, true));
-        registerPreset(new CosmeticItem("realms", "Realms Cape", CosmeticType.CAPE, Rank.USER, false, "Official Realms Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("red_omega", "Red Omega", CosmeticType.CAPE, Rank.USER, false, "Official Red Omega cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("scrolls", "Scrolls Cape", CosmeticType.CAPE, Rank.USER, false, "Official Scrolls Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("snailcape", "Snail Cape", CosmeticType.CAPE, Rank.USER, false, "Official Snail Cape cape", "🐢", null, null, true));
-        registerPreset(new CosmeticItem("sniffercape", "Sniffer Cape", CosmeticType.CAPE, Rank.USER, false, "Official Sniffer Cape cape", "🐢", null, null, true));
-        registerPreset(new CosmeticItem("speedsilverpurplunar", "SpeedSilver Purple", CosmeticType.CAPE, Rank.USER, false, "Official SpeedSilver Purple cape", "🌙", null, null, true));
-        registerPreset(new CosmeticItem("standard_optfine_cape", "Standard OptiFine", CosmeticType.CAPE, Rank.USER, false, "Official Standard OptiFine cape", "⚡", null, null, true));
-        registerPreset(new CosmeticItem("starry_sunset", "Starry Sunset", CosmeticType.CAPE, Rank.USER, false, "Official Starry Sunset cape", "🌌", null, null, true));
-        registerPreset(new CosmeticItem("sword_cape", "Sword Cape", CosmeticType.CAPE, Rank.USER, false, "Official Sword Cape cape", "⚔", null, null, true));
-        registerPreset(new CosmeticItem("translator_chinese", "Chinese Translator", CosmeticType.CAPE, Rank.USER, false, "Official Chinese Translator cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("translator_crowdin", "Crowdin Translator", CosmeticType.CAPE, Rank.USER, false, "Official Crowdin Translator cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("translator_japan", "Japanese Translator", CosmeticType.CAPE, Rank.USER, false, "Official Japanese Translator cape", "🛠", null, null, true));
-        registerPreset(new CosmeticItem("turk_bayragi", "Turk Bayragi", CosmeticType.CAPE, Rank.USER, false, "Official Turk Bayragi cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("turtle", "Turtle Cape", CosmeticType.CAPE, Rank.USER, false, "Official Turtle Cape cape", "🐢", null, null, true));
-        registerPreset(new CosmeticItem("twisted", "Twisted Cape", CosmeticType.CAPE, Rank.USER, false, "Official Twisted Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("unused2011_1", "Unused Minecon 2011 #1", CosmeticType.CAPE, Rank.USER, false, "Official Unused Minecon 2011 #1 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("unused2011_2", "Unused Minecon 2011 #2", CosmeticType.CAPE, Rank.USER, false, "Official Unused Minecon 2011 #2 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("unused2011_3", "Unused Minecon 2011 #3", CosmeticType.CAPE, Rank.USER, false, "Official Unused Minecon 2011 #3 cape", "🎟", null, null, true));
-        registerPreset(new CosmeticItem("valentinecape", "Valentine Cape", CosmeticType.CAPE, Rank.USER, false, "Official Valentine Cape cape", "🎉", null, null, true));
-        registerPreset(new CosmeticItem("veteran_cape_grass", "Veteran Grass", CosmeticType.CAPE, Rank.USER, false, "Official Veteran Grass cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("xboxbirthday", "Xbox Birthday", CosmeticType.CAPE, Rank.USER, false, "Official Xbox Birthday cape", "🎉", null, null, true));
-        registerPreset(new CosmeticItem("xmas", "Christmas Cape", CosmeticType.CAPE, Rank.USER, false, "Official Christmas Cape cape", "🎉", null, null, true));
-        registerPreset(new CosmeticItem("xnestorio1", "xNestorio Cape", CosmeticType.CAPE, Rank.USER, false, "Official xNestorio Cape cape", "✦", null, null, true));
-        registerPreset(new CosmeticItem("zombie_horse", "Zombie Horse", CosmeticType.CAPE, Rank.USER, false, "Official Zombie Horse cape", "🐢", null, null, true));
+                Rank.USER, false, "Cascading digital green cyber code", "🟩",
+                null, null, true, CosmeticRarity.EPIC, 800));
 
+        // --- Official Capes Collection (82 capes, tiered by prestige) ---
+        registerOfficialCape("1mill", "1 Million", "Official 1 Million cape", "🎟");
+        registerOfficialCape("2011", "Minecon 2011", "Official Minecon 2011 cape", "🎟");
+        registerOfficialCape("2012", "Minecon 2012", "Official Minecon 2012 cape", "🎟");
+        registerOfficialCape("2013", "Minecon 2013", "Official Minecon 2013 cape", "🎟");
+        registerOfficialCape("2015", "Minecon 2015", "Official Minecon 2015 cape", "🎟");
+        registerOfficialCape("2016", "Minecon 2016", "Official Minecon 2016 cape", "🎟");
+        registerOfficialCape("8bit_blood_lunar", "8-Bit Blood Lunar", "Official 8-Bit Blood Lunar cape", "🌙");
+        registerOfficialCape("alpha", "Alpha", "Official Alpha cape", "✦");
+        registerOfficialCape("aurora_cape", "Aurora Cape", "Official Aurora Cape cape", "✦");
+        registerOfficialCape("bacon", "Bacon Cape", "Official Bacon Cape cape", "🍪");
+        registerOfficialCape("black_optfine_cape", "Black OptiFine", "Official Black OptiFine cape", "⚡");
+        registerOfficialCape("black_sword", "Black Sword", "Official Black Sword cape", "⚔");
+        registerOfficialCape("blue_new_developer", "Blue Developer", "Official Blue Developer cape", "🛠");
+        registerOfficialCape("bugtracker", "Bug Tracker", "Official Bug Tracker cape", "🛠");
+        registerOfficialCape("byjoes_minecon_cape", "ByJoes Minecon", "Official ByJoes Minecon cape", "🎟");
+        registerOfficialCape("calvin_blue_lunar", "Calvin Blue Lunar", "Official Calvin Blue Lunar cape", "🌙");
+        registerOfficialCape("cobalt", "Cobalt Cape", "Official Cobalt Cape cape", "✦");
+        registerOfficialCape("cookie_cape", "Cookie Cape", "Official Cookie Cape cape", "🍪");
+        registerOfficialCape("coppercape", "Copper Cape", "Official Copper Cape cape", "✦");
+        registerOfficialCape("cubed_cape_2025", "Cubed 2025", "Official Cubed 2025 cape", "✦");
+        registerOfficialCape("cubedcon", "CubedCon", "Official CubedCon cape", "✦");
+        registerOfficialCape("dannybstyle", "DannyBstyle", "Official DannyBstyle cape", "✦");
+        registerOfficialCape("dark_gold", "Dark Gold", "Official Dark Gold cape", "✦");
+        registerOfficialCape("dark_purple", "Dark Purple", "Official Dark Purple cape", "✦");
+        registerOfficialCape("forest_dusk", "Forest Dusk", "Official Forest Dusk cape", "✦");
+        registerOfficialCape("frogcape", "Frog Cape", "Official Frog Cape cape", "🐢");
+        registerOfficialCape("galaxy_migrator", "Galaxy Migrator", "Official Galaxy Migrator cape", "🌌");
+        registerOfficialCape("galaxy", "Galaxy Cape", "Official Galaxy Cape cape", "🌌");
+        registerOfficialCape("gr8_escape", "Great Escape", "Official Great Escape cape", "✦");
+        registerOfficialCape("halloween", "Halloween", "Official Halloween cape", "🎉");
+        registerOfficialCape("hero", "Hero Cape", "Official Hero Cape cape", "⚔");
+        registerOfficialCape("hypixel", "Hypixel Cape", "Official Hypixel Cape cape", "✦");
+        registerOfficialCape("jckt_optifine_cape", "Jckt OptiFine", "Official Jckt OptiFine cape", "⚡");
+        registerOfficialCape("jiingys_custom_of", "Jiingy Custom OF", "Official Jiingy Custom OF cape", "⚡");
+        registerOfficialCape("julianclark", "Julian Clark", "Official Julian Clark cape", "✦");
+        registerOfficialCape("lazuli_developer", "Lazuli Developer", "Official Lazuli Developer cape", "🛠");
+        registerOfficialCape("mcd_sinister_cape", "MCD Sinister", "Official MCD Sinister cape", "✦");
+        registerOfficialCape("migratorplus_cape", "Migrator Plus", "Official Migrator Plus cape", "✦");
+        registerOfficialCape("minecraftexperiencevillagerrescue", "Villager Rescue", "Official Villager Rescue cape", "⚔");
+        registerOfficialCape("minecraftmarketplace", "Marketplace Cape", "Official Marketplace Cape cape", "✦");
+        registerOfficialCape("mojangstudios", "Mojang Studios", "Official Mojang Studios cape", "🛠");
+        registerOfficialCape("moonlight_trail", "Moonlight Trail", "Official Moonlight Trail cape", "🌌");
+        registerOfficialCape("mrmessiah", "MrMessiah", "Official MrMessiah cape", "✦");
+        registerOfficialCape("newmojang", "New Mojang", "Official New Mojang cape", "🛠");
+        registerOfficialCape("newyears", "New Years", "Official New Years cape", "🎉");
+        registerOfficialCape("notnico_sunset_cape", "NotNico Sunset", "Official NotNico Sunset cape", "✦");
+        registerOfficialCape("oldmojang", "Old Mojang", "Official Old Mojang cape", "🛠");
+        registerOfficialCape("omega_cape_recolor", "Omega Recolor", "Official Omega Recolor cape", "✦");
+        registerOfficialCape("omega", "Omega Cape", "Official Omega Cape cape", "✦");
+        registerOfficialCape("oxeye", "Oxeye Daisy", "Official Oxeye Daisy cape", "✦");
+        registerOfficialCape("pastel_aesthetic", "Pastel Aesthetic", "Official Pastel Aesthetic cape", "✦");
+        registerOfficialCape("pi", "Pi Cape", "Official Pi Cape cape", "✦");
+        registerOfficialCape("pride_cape", "Pride Cape", "Official Pride Cape cape", "🌈");
+        registerOfficialCape("prismarine", "Prismarine Cape", "Official Prismarine Cape cape", "✦");
+        registerOfficialCape("progresspridecape", "Progress Pride", "Official Progress Pride cape", "🌈");
+        registerOfficialCape("pumpkin_cape", "Pumpkin Cape", "Official Pumpkin Cape cape", "🍪");
+        registerOfficialCape("purple_migration_v2", "Purple Migration V2", "Official Purple Migration V2 cape", "✦");
+        registerOfficialCape("rainbow_creeper", "Rainbow Creeper", "Official Rainbow Creeper cape", "🌈");
+        registerOfficialCape("realms", "Realms Cape", "Official Realms Cape cape", "✦");
+        registerOfficialCape("red_omega", "Red Omega", "Official Red Omega cape", "✦");
+        registerOfficialCape("scrolls", "Scrolls Cape", "Official Scrolls Cape cape", "✦");
+        registerOfficialCape("snailcape", "Snail Cape", "Official Snail Cape cape", "🐢");
+        registerOfficialCape("sniffercape", "Sniffer Cape", "Official Sniffer Cape cape", "🐢");
+        registerOfficialCape("speedsilverpurplunar", "SpeedSilver Purple", "Official SpeedSilver Purple cape", "🌙");
+        registerOfficialCape("standard_optfine_cape", "Standard OptiFine", "Official Standard OptiFine cape", "⚡");
+        registerOfficialCape("starry_sunset", "Starry Sunset", "Official Starry Sunset cape", "🌌");
+        registerOfficialCape("sword_cape", "Sword Cape", "Official Sword Cape cape", "⚔");
+        registerOfficialCape("translator_chinese", "Chinese Translator", "Official Chinese Translator cape", "🛠");
+        registerOfficialCape("translator_crowdin", "Crowdin Translator", "Official Crowdin Translator cape", "🛠");
+        registerOfficialCape("translator_japan", "Japanese Translator", "Official Japanese Translator cape", "🛠");
+        registerOfficialCape("turk_bayragi", "Turk Bayragi", "Official Turk Bayragi cape", "✦");
+        registerOfficialCape("turtle", "Turtle Cape", "Official Turtle Cape cape", "🐢");
+        registerOfficialCape("twisted", "Twisted Cape", "Official Twisted Cape cape", "✦");
+        registerOfficialCape("unused2011_1", "Unused Minecon 2011 #1", "Official Unused Minecon 2011 #1 cape", "🎟");
+        registerOfficialCape("unused2011_2", "Unused Minecon 2011 #2", "Official Unused Minecon 2011 #2 cape", "🎟");
+        registerOfficialCape("unused2011_3", "Unused Minecon 2011 #3", "Official Unused Minecon 2011 #3 cape", "🎟");
+        registerOfficialCape("valentinecape", "Valentine Cape", "Official Valentine Cape cape", "🎉");
+        registerOfficialCape("veteran_cape_grass", "Veteran Grass", "Official Veteran Grass cape", "✦");
+        registerOfficialCape("xboxbirthday", "Xbox Birthday", "Official Xbox Birthday cape", "🎉");
+        registerOfficialCape("xmas", "Christmas Cape", "Official Christmas Cape cape", "🎉");
+        registerOfficialCape("xnestorio1", "xNestorio Cape", "Official xNestorio Cape cape", "✦");
+        registerOfficialCape("zombie_horse", "Zombie Horse", "Official Zombie Horse cape", "🐢");
 
-        // Animated Capes (Restricted to Rank.PREMIUM or higher)
+        // Animated Capes (Mythic — Requires Rank.PREMIUM or higher; free for Dev/Admin/Owner)
         registerPreset(new CosmeticItem("animated_chroma", "Animated Chroma", CosmeticType.CAPE,
-                Rank.PREMIUM, true, "Flowing smooth RGB rainbow spectrum", "🌈", null, null, true));
+                Rank.PREMIUM, true, "Flowing smooth RGB rainbow spectrum", "🌈",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
         registerPreset(new CosmeticItem("animated_cosmic", "Animated Cosmic", CosmeticType.CAPE,
-                Rank.PREMIUM, true, "Pulsing star shimmer and celestial core", "✨", null, null, true));
+                Rank.PREMIUM, true, "Pulsing star shimmer and celestial core", "✨",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
 
-        // 2. Wings
+        // 2. Wings (Legendary)
         registerPreset(new CosmeticItem("dragon_void", "Dragon Void", CosmeticType.WINGS,
-                Rank.USER, false, "Massive dark obsidian wings with violet energy", "🐉", null, null, true));
+                Rank.USER, false, "Massive dark obsidian wings with violet energy", "🐉",
+                null, null, true, CosmeticRarity.LEGENDARY, 1800));
         registerPreset(new CosmeticItem("angel_light", "Archangel Light", CosmeticType.WINGS,
-                Rank.USER, false, "Radiant feathery white wings with celestial glow", "🪽", null, null, true));
+                Rank.USER, false, "Radiant feathery white wings with celestial glow", "🪽",
+                null, null, true, CosmeticRarity.LEGENDARY, 1500));
         registerPreset(new CosmeticItem("demon_flame", "Demonic Flame", CosmeticType.WINGS,
-                Rank.USER, false, "Charcoal bat wings with crackling molten lava", "🦇", null, null, true));
+                Rank.USER, false, "Charcoal bat wings with crackling molten lava", "🦇",
+                null, null, true, CosmeticRarity.LEGENDARY, 1500));
         registerPreset(new CosmeticItem("fairy_prismatic", "Prismatic Fairy", CosmeticType.WINGS,
-                Rank.USER, false, "Delicate iridescent wings with shifting pastel hue", "🧚", null, null, true));
+                Rank.USER, false, "Delicate iridescent wings with shifting pastel hue", "🧚",
+                null, null, true, CosmeticRarity.LEGENDARY, 1600));
 
-        // 3. Headwear
+        // 3. Headwear (Epic – Legendary)
         registerPreset(new CosmeticItem("angel_halo", "Golden Halo", CosmeticType.HEADWEAR,
-                Rank.USER, false, "Floating radiant divine halo ring above head", "👑", null, null, true));
+                Rank.USER, false, "Floating radiant divine halo ring above head", "👑",
+                null, null, true, CosmeticRarity.LEGENDARY, 1200));
         registerPreset(new CosmeticItem("demon_horns", "Infernal Horns", CosmeticType.HEADWEAR,
-                Rank.USER, false, "Curved obsidian & crimson demonic horns", "😈", null, null, true));
+                Rank.USER, false, "Curved obsidian & crimson demonic horns", "😈",
+                null, null, true, CosmeticRarity.EPIC, 1100));
         registerPreset(new CosmeticItem("ninja_bandana", "Shinobi Bandana", CosmeticType.HEADWEAR,
-                Rank.USER, false, "Sleek midnight headband with fluttering sash tails", "🥷", null, null, true));
+                Rank.USER, false, "Sleek midnight headband with fluttering sash tails", "🥷",
+                null, null, true, CosmeticRarity.EPIC, 850));
         registerPreset(new CosmeticItem("cat_ears", "Neko Ears", CosmeticType.HEADWEAR,
-                Rank.USER, false, "Cute stylish cat ears perched on top of head", "🐱", null, null, true));
+                Rank.USER, false, "Cute stylish cat ears perched on top of head", "🐱",
+                null, null, true, CosmeticRarity.EPIC, 950));
 
-        // 4. Trails
+        // 4. Trails (Rare – Epic)
         registerPreset(new CosmeticItem("stardust", "Stardust Sparkles", CosmeticType.TRAIL,
-                Rank.USER, false, "Drifting celestial end rod sparkles", "⭐", null, null, true));
+                Rank.USER, false, "Drifting celestial end rod sparkles", "⭐",
+                null, null, true, CosmeticRarity.EPIC, 750));
         registerPreset(new CosmeticItem("flame", "Blazing Flame", CosmeticType.TRAIL,
-                Rank.USER, false, "Fiery sparks and embers left in your wake", "🔥", null, null, true));
+                Rank.USER, false, "Fiery sparks and embers left in your wake", "🔥",
+                null, null, true, CosmeticRarity.RARE, 650));
         registerPreset(new CosmeticItem("hearts", "Love Aura", CosmeticType.TRAIL,
-                Rank.USER, false, "Floating passionate hearts fluttering around you", "💖", null, null, true));
+                Rank.USER, false, "Floating passionate hearts fluttering around you", "💖",
+                null, null, true, CosmeticRarity.RARE, 550));
         registerPreset(new CosmeticItem("portal", "Void Rift", CosmeticType.TRAIL,
-                Rank.USER, false, "Mystic purple portal rift particles swirling behind", "🌀", null, null, true));
+                Rank.USER, false, "Mystic purple portal rift particles swirling behind", "🌀",
+                null, null, true, CosmeticRarity.EPIC, 850));
         registerPreset(new CosmeticItem("chroma", "Runic Chroma", CosmeticType.TRAIL,
-                Rank.USER, false, "Enchanted galactic magic runes emitting softly", "🔮", null, null, true));
+                Rank.USER, false, "Enchanted galactic magic runes emitting softly", "🔮",
+                null, null, true, CosmeticRarity.EPIC, 950));
         registerPreset(new CosmeticItem("snow", "Winter Snowflake", CosmeticType.TRAIL,
-                Rank.USER, false, "Crisp arctic snowflakes gently drifting down", "❄", null, null, true));
+                Rank.USER, false, "Crisp arctic snowflakes gently drifting down", "❄",
+                null, null, true, CosmeticRarity.RARE, 450));
+    }
+
+    private void registerOfficialCape(String id, String displayName, String desc, String icon) {
+        CosmeticRarity rarity;
+        int price;
+        if (LEGENDARY_OFFICIAL_CAPES.contains(id)) {
+            rarity = CosmeticRarity.LEGENDARY;
+            price = ("2011".equals(id) || "mojangstudios".equals(id) || "1mill".equals(id)) ? 1500 : 1250;
+        } else if (EPIC_OFFICIAL_CAPES.contains(id)) {
+            rarity = CosmeticRarity.EPIC;
+            price = 800;
+        } else if (RARE_OFFICIAL_CAPES.contains(id)) {
+            rarity = CosmeticRarity.RARE;
+            price = 500;
+        } else {
+            rarity = CosmeticRarity.COMMON;
+            price = 300;
+        }
+        registerPreset(new CosmeticItem(id, displayName, CosmeticType.CAPE,
+                Rank.USER, false, desc, icon, null, null, true, rarity, price));
     }
 
     private void registerPreset(CosmeticItem item) {
@@ -212,19 +297,148 @@ public class CosmeticManager {
         return list;
     }
 
-    public boolean canEquip(CosmeticItem item) {
+    // --- RANK PERKS, OWNERSHIP & PRICING ---
+
+    private Rank getSelfRank() {
+        StarClient sc = StarClient.getInstance();
+        return (sc != null && sc.getRankManager() != null) ? sc.getRankManager().getSelfRank() : Rank.USER;
+    }
+
+    /** Developer, Admin, and Owner unlock all cosmetics for free. */
+    public boolean hasStaffFreeUnlock() {
+        Rank r = getSelfRank();
+        return r != null && r.hasAtLeast(Rank.DEVELOPER);
+    }
+
+    /** Premium and higher unlock access to animated cosmetics and Wavey Cape Physics. */
+    public boolean hasPremiumAccess() {
+        Rank r = getSelfRank();
+        return r != null && r.hasAtLeast(Rank.PREMIUM);
+    }
+
+    /** Premium (below Dev/Admin/Owner) receives a 25% Star Coin shop discount. */
+    public boolean hasPremiumDiscount() {
+        return hasPremiumAccess() && !hasStaffFreeUnlock();
+    }
+
+    public boolean hasRankRequirement(CosmeticItem item) {
         if (item == null) return false;
-        Rank selfRank = StarClient.getInstance().getRankManager().getSelfRank();
         if (item.requiresPremium()) {
-            return selfRank != null && selfRank.hasAtLeast(Rank.PREMIUM);
+            return hasPremiumAccess();
         }
         return true;
     }
 
-    public boolean hasWavePhysicsPermission() {
-        Rank selfRank = StarClient.getInstance().getRankManager().getSelfRank();
-        return selfRank != null && selfRank.hasAtLeast(Rank.PREMIUM);
+    /** Returns true if the active account owns this cosmetic (Starter, Staff Free, or Purchased). */
+    public boolean isOwned(CosmeticItem item) {
+        if (item == null) return false;
+        if (item.isFreeStarter() || hasStaffFreeUnlock()) {
+            return true;
+        }
+        return CosmeticEconomyManager.getInstance().isUnlocked(getActiveAccountKey(), item.id());
     }
+
+    /** Returns the Star Coin price for the active account after Staff/Premium perks. */
+    public int getEffectivePrice(CosmeticItem item) {
+        if (item == null || item.isFreeStarter() || hasStaffFreeUnlock()) {
+            return 0;
+        }
+        int base = Math.max(0, item.basePrice());
+        if (hasPremiumDiscount()) {
+            int discounted = (int) Math.round(base * CosmeticEconomyManager.PREMIUM_DISCOUNT_MULTIPLIER);
+            return Math.max(5, Math.round(discounted / 5.0f) * 5);
+        }
+        return base;
+    }
+
+    /** Returns true if the active account can equip this item right now. */
+    public boolean canEquip(CosmeticItem item) {
+        return item != null && isOwned(item) && hasRankRequirement(item);
+    }
+
+    /** Returns true if the item is currently locked and eligible to be bought by the active account. */
+    public boolean canPurchase(CosmeticItem item) {
+        return item != null && !isOwned(item) && hasRankRequirement(item);
+    }
+
+    public CosmeticEconomyManager.PurchaseResult purchase(CosmeticItem item) {
+        if (item == null) {
+            return new CosmeticEconomyManager.PurchaseResult(false, "Invalid cosmetic.", CosmeticEconomyManager.getInstance().getActiveBalance());
+        }
+        if (!hasRankRequirement(item)) {
+            return new CosmeticEconomyManager.PurchaseResult(false, "Premium Rank required!", CosmeticEconomyManager.getInstance().getActiveBalance());
+        }
+        if (isOwned(item)) {
+            return new CosmeticEconomyManager.PurchaseResult(true, "Already owned!", CosmeticEconomyManager.getInstance().getActiveBalance());
+        }
+        return CosmeticEconomyManager.getInstance().purchaseCosmetic(getActiveAccountKey(), item, getEffectivePrice(item));
+    }
+
+    public boolean hasWavePhysicsPermission() {
+        return hasPremiumAccess();
+    }
+
+    // --- STUDIO 3D PREVIEW OVERRIDES (GUI ONLY) ---
+
+    public void setPreviewOverride(CosmeticType type, String id) {
+        if (type == null) return;
+        String clean = (id == null || id.isBlank() || "none".equals(id)) ? null : id;
+        switch (type) {
+            case CAPE -> this.previewCape = clean;
+            case WINGS -> this.previewWings = clean;
+            case HEADWEAR -> this.previewHeadwear = clean;
+            case TRAIL -> this.previewTrail = clean;
+            default -> {}
+        }
+    }
+
+    public String getPreviewOverride(CosmeticType type) {
+        if (type == null) return null;
+        return switch (type) {
+            case CAPE -> this.previewCape;
+            case WINGS -> this.previewWings;
+            case HEADWEAR -> this.previewHeadwear;
+            case TRAIL -> this.previewTrail;
+            default -> null;
+        };
+    }
+
+    public boolean hasAnyPreviewOverride() {
+        return previewCape != null || previewWings != null || previewHeadwear != null || previewTrail != null;
+    }
+
+    public void clearPreviewOverrides() {
+        this.previewCape = null;
+        this.previewWings = null;
+        this.previewHeadwear = null;
+        this.previewTrail = null;
+    }
+
+    public CapeCosmetic getPreviewOrEquippedCapeCosmetic() {
+        String id = this.previewCape != null ? this.previewCape : getEquippedCape();
+        return buildCapeCosmetic(id);
+    }
+
+    public String getPreviewOrEquippedWings() {
+        return this.previewWings != null ? this.previewWings : getEquippedWings();
+    }
+
+    public String getPreviewOrEquippedHeadwear() {
+        return this.previewHeadwear != null ? this.previewHeadwear : getEquippedHeadwear();
+    }
+
+    private CapeCosmetic buildCapeCosmetic(String capeId) {
+        if (capeId == null || capeId.isEmpty() || "none".equals(capeId)) return null;
+        CosmeticItem preset = getCosmeticById(capeId);
+        if (preset != null && preset.type() == CosmeticType.CAPE) {
+            Identifier tex = PresetCosmetics.getOrRegisterCape(preset.id());
+            Identifier asset = Identifier.fromNamespaceAndPath(StarClient.MOD_ID, "capes/preset_" + preset.id());
+            return new CapeCosmetic(preset.displayName(), preset.id(), asset, tex);
+        }
+        return null;
+    }
+
+    // --- PER-ACCOUNT COSMETICS ---
 
     public static String getActiveAccountKey() {
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
@@ -257,53 +471,81 @@ public class CosmeticManager {
     }
 
     public synchronized CapeCosmetic getEquippedCapeCosmetic() {
-        String capeId = getEquippedCape();
-        if (capeId == null || capeId.isEmpty() || "none".equals(capeId)) return null;
-        CosmeticItem preset = getCosmeticById(capeId);
-        if (preset != null && preset.type() == CosmeticType.CAPE) {
-            Identifier tex = PresetCosmetics.getOrRegisterCape(preset.id());
-            Identifier asset = Identifier.fromNamespaceAndPath(StarClient.MOD_ID, "capes/preset_" + preset.id());
-            return new CapeCosmetic(preset.displayName(), preset.id(), asset, tex);
-        }
-        return null;
+        return buildCapeCosmetic(getEquippedCape());
     }
 
-    // --- GETTERS & SETTERS (PER ACTIVE ACCOUNT) ---
+    // --- OWNERSHIP-ENFORCED GETTERS & SETTERS (PER ACTIVE ACCOUNT) ---
 
     public String getEquippedCape() {
         String cape = getActiveCosmetics().equippedCape;
-        return cape == null || cape.isEmpty() ? null : cape;
+        if (cape == null || cape.isEmpty() || "none".equals(cape)) return null;
+        CosmeticItem item = getCosmeticById(cape);
+        return (item != null && item.type() == CosmeticType.CAPE && canEquip(item)) ? cape : null;
     }
 
     public synchronized void setEquippedCape(String capeId) {
-        getActiveCosmetics().equippedCape = capeId == null || capeId.isEmpty() || "none".equals(capeId) ? null : capeId;
+        if (capeId == null || capeId.isEmpty() || "none".equals(capeId)) {
+            getActiveCosmetics().equippedCape = null;
+            return;
+        }
+        CosmeticItem item = getCosmeticById(capeId);
+        if (item != null && item.type() == CosmeticType.CAPE && canEquip(item)) {
+            getActiveCosmetics().equippedCape = capeId;
+        }
     }
 
     public String getEquippedWings() {
         String wings = getActiveCosmetics().equippedWings;
-        return wings == null || wings.isEmpty() ? null : wings;
+        if (wings == null || wings.isEmpty() || "none".equals(wings)) return null;
+        CosmeticItem item = getCosmeticById(wings);
+        return (item != null && item.type() == CosmeticType.WINGS && canEquip(item)) ? wings : null;
     }
 
     public synchronized void setEquippedWings(String wingsId) {
-        getActiveCosmetics().equippedWings = wingsId == null || wingsId.isEmpty() || "none".equals(wingsId) ? null : wingsId;
+        if (wingsId == null || wingsId.isEmpty() || "none".equals(wingsId)) {
+            getActiveCosmetics().equippedWings = null;
+            return;
+        }
+        CosmeticItem item = getCosmeticById(wingsId);
+        if (item != null && item.type() == CosmeticType.WINGS && canEquip(item)) {
+            getActiveCosmetics().equippedWings = wingsId;
+        }
     }
 
     public String getEquippedHeadwear() {
         String hw = getActiveCosmetics().equippedHeadwear;
-        return hw == null || hw.isEmpty() ? null : hw;
+        if (hw == null || hw.isEmpty() || "none".equals(hw)) return null;
+        CosmeticItem item = getCosmeticById(hw);
+        return (item != null && item.type() == CosmeticType.HEADWEAR && canEquip(item)) ? hw : null;
     }
 
     public synchronized void setEquippedHeadwear(String headwearId) {
-        getActiveCosmetics().equippedHeadwear = headwearId == null || headwearId.isEmpty() || "none".equals(headwearId) ? null : headwearId;
+        if (headwearId == null || headwearId.isEmpty() || "none".equals(headwearId)) {
+            getActiveCosmetics().equippedHeadwear = null;
+            return;
+        }
+        CosmeticItem item = getCosmeticById(headwearId);
+        if (item != null && item.type() == CosmeticType.HEADWEAR && canEquip(item)) {
+            getActiveCosmetics().equippedHeadwear = headwearId;
+        }
     }
 
     public String getEquippedTrail() {
         String tr = getActiveCosmetics().equippedTrail;
-        return tr == null || tr.isEmpty() ? null : tr;
+        if (tr == null || tr.isEmpty() || "none".equals(tr)) return null;
+        CosmeticItem item = getCosmeticById(tr);
+        return (item != null && item.type() == CosmeticType.TRAIL && canEquip(item)) ? tr : null;
     }
 
     public synchronized void setEquippedTrail(String trailId) {
-        getActiveCosmetics().equippedTrail = trailId == null || trailId.isEmpty() || "none".equals(trailId) ? null : trailId;
+        if (trailId == null || trailId.isEmpty() || "none".equals(trailId)) {
+            getActiveCosmetics().equippedTrail = null;
+            return;
+        }
+        CosmeticItem item = getCosmeticById(trailId);
+        if (item != null && item.type() == CosmeticType.TRAIL && canEquip(item)) {
+            getActiveCosmetics().equippedTrail = trailId;
+        }
     }
 
     public String getTrailMode() {

@@ -63,6 +63,7 @@ public class StarClient implements ClientModInitializer {
         this.profileManager = new ProfileManager();
         this.configManager = new ConfigManager();
         this.cosmeticManager = new CosmeticManager();
+        net.starclient.cosmetics.CosmeticEconomyManager.getInstance().init();
         net.starclient.cosmetics.PresetCosmetics.exportDefaultTexturesIfMissing();
         this.modManager = new FabricModManager();
         this.hudLayout = new HudLayout();
@@ -100,6 +101,10 @@ public class StarClient implements ClientModInitializer {
             DiscordRpcManager.shutdown();
             net.starclient.module.WorldMapManager.saveAllDirtySync();
             net.starclient.module.StorageFinderManager.saveSync();
+            net.starclient.module.DeathHistoryManager.saveSync();
+            net.starclient.module.SignTemplatesManager.saveSync();
+            net.starclient.module.LoomDesignerManager.saveSync();
+            net.starclient.cosmetics.CosmeticEconomyManager.getInstance().save();
             this.configManager.saveConfig();
             net.starclient.friend.FriendManager.save();
         }));
@@ -112,10 +117,15 @@ public class StarClient implements ClientModInitializer {
             ensureConfigLoaded();
             DiscordRpcManager.onClientTick(client);
             ClientStatsManager.getInstance().onTick(client);
+            net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
             net.starclient.module.AutoRespawnReconnectState.onClientTick(client);
             net.starclient.module.WaypointsState.onClientTick(client);
             net.starclient.module.WorldMapManager.onClientTick(client);
             net.starclient.module.StorageFinderManager.onClientTick(client);
+            net.starclient.module.DeathHistoryManager.onClientTick(client);
+            net.starclient.module.LagInspectorManager.onClientTick(client);
+            net.starclient.module.MobCapState.onClientTick(client);
+            net.starclient.module.PerformanceState.onClientTick(client);
             net.starclient.module.AutoGgState.onClientTick(client);
             net.starclient.friend.FriendManager.onClientTick(client);
             net.starclient.module.StopwatchTimerState.onClientTick(client);
