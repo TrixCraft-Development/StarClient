@@ -10,30 +10,27 @@ export const Navbar: React.FC = () => {
   const [acctDropdown, setAcctDropdown] = useState(false);
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
-    `px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+    `relative px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
       isActive
-        ? 'bg-sky-500/15 text-sky-300 border border-sky-400/30 shadow-[0_0_20px_rgba(56,189,248,0.12)]'
-        : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent'
+        ? 'text-white bg-slate-800/70 border border-slate-700/70 after:content-[""] after:absolute after:left-3 after:right-3 after:bottom-0 after:h-[2px] after:rounded-full after:bg-sky-400'
+        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/40 border border-transparent'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070B14]/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-800/70 bg-[#080D18]/85 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         {/* Brand Logo */}
-        <Link to="/" className="flex items-center gap-3 group shrink-0">
+        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
           <img
             src="/assets/brand/logo.png"
             alt="Star Client"
-            className="w-9 h-9 rounded-xl shadow-[0_0_20px_rgba(56,189,248,0.35)] group-hover:scale-105 transition-transform"
+            className="w-8 h-8 rounded-lg group-hover:scale-105 transition-transform"
           />
-          <div className="leading-tight">
-            <div className="font-extrabold tracking-tight text-white flex items-center gap-1.5">
-              <span>STAR CLIENT</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">
-                26.2
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400">Next-Gen Fabric Client</div>
+          <div className="font-display font-bold tracking-tight text-white flex items-center gap-2 text-base">
+            <span>STAR CLIENT</span>
+            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-800/90 text-sky-300 border border-slate-700/80">
+              26.2
+            </span>
           </div>
         </Link>
 
@@ -73,11 +70,11 @@ export const Navbar: React.FC = () => {
             <div className="relative">
               <button
                 onClick={() => setAcctDropdown((v) => !v)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-amber-400/30 hover:border-amber-400/60 transition text-xs"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-amber-400/30 hover:border-amber-400/60 transition text-xs"
               >
                 <McAvatar username={activeMc.username} size={20} />
                 <span className="font-semibold text-slate-200">{activeMc.username}</span>
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">
                   🪙 {activeMc.starCoins.toLocaleString()}
                 </span>
                 {mcAccounts.length > 1 && <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
@@ -100,7 +97,7 @@ export const Navbar: React.FC = () => {
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition ${
                         acc.uuid === activeMc.uuid
-                          ? 'bg-sky-500/20 text-white'
+                          ? 'bg-sky-500/15 text-white'
                           : 'text-slate-300 hover:bg-slate-800/70'
                       }`}
                     >
@@ -120,7 +117,7 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-2">
               <Link
                 to="/account"
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-sm font-medium text-slate-100 transition"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-sm font-medium text-slate-100 transition"
               >
                 <User className="w-4 h-4 text-sky-400" />
                 <span>{user.username}</span>
@@ -128,7 +125,7 @@ export const Navbar: React.FC = () => {
               <button
                 onClick={logout}
                 title="Sign Out"
-                className="p-2 rounded-xl bg-slate-900/80 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 transition"
+                className="p-2 rounded-lg bg-slate-900/90 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 transition"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -136,7 +133,7 @@ export const Navbar: React.FC = () => {
           ) : (
             <Link
               to="/login"
-              className="px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-sm font-semibold text-white transition"
+              className="px-3.5 py-2 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-sm font-medium text-slate-100 transition"
             >
               Sign In
             </Link>
@@ -144,7 +141,7 @@ export const Navbar: React.FC = () => {
 
           <Link
             to="/download"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-sm font-bold text-white shadow-[0_0_24px_rgba(56,189,248,0.35)] transition"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-sm font-semibold text-slate-950 shadow-[0_0_20px_rgba(56,189,248,0.22)] hover:shadow-[0_0_24px_rgba(56,189,248,0.35)] transition"
           >
             <Download className="w-4 h-4" />
             <span>Download</span>
@@ -162,7 +159,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-slate-800 bg-[#0B1120] px-4 py-4 flex flex-col gap-2">
+        <div className="md:hidden border-t border-slate-800 bg-[#080D18] px-4 py-4 flex flex-col gap-1.5">
           <NavLink onClick={() => setMobileOpen(false)} to="/" end className={navItemClass}>
             Home
           </NavLink>

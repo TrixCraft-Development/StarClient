@@ -39,18 +39,18 @@ export const ChangelogPage: React.FC = () => {
   const q = query.trim().toLowerCase();
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-sky-400">Release History</span>
-          <h1 className="text-3xl sm:text-4xl font-black text-white mt-1">Star Client Changelog</h1>
+          <span className="text-xs font-mono uppercase tracking-widest text-sky-400">Release History</span>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mt-1">Star Client Changelog</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Every new module, performance milestone, and bugfix across Star Client releases.
+            Every new module, performance pass, and bugfix across Star Client releases.
           </p>
         </div>
         <Link
           to="/download"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-sm font-bold transition self-start md:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold transition self-start md:self-auto"
         >
           <Download className="w-4 h-4" />
           <span>Download Latest</span>
@@ -58,7 +58,7 @@ export const ChangelogPage: React.FC = () => {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="glass-card rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+      <div className="glass-card rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -66,7 +66,7 @@ export const ChangelogPage: React.FC = () => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search modules, optimizations, or versions..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-950/80 border border-slate-800 focus:border-sky-400/60 focus:outline-none text-sm text-white"
+            className="w-full pl-10 pr-4 py-2 rounded-lg bg-slate-950/80 border border-slate-800 focus:border-sky-400/60 focus:outline-none text-sm text-white"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -74,9 +74,9 @@ export const ChangelogPage: React.FC = () => {
             <button
               key={tag}
               onClick={() => setTagFilter(tag)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition ${
                 tagFilter === tag
-                  ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+                  ? 'bg-sky-500/15 text-sky-300 border-sky-400/45'
                   : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-white'
               }`}
             >
@@ -105,37 +105,37 @@ export const ChangelogPage: React.FC = () => {
               <div
                 className={`hidden sm:flex absolute left-2.5 top-6 w-5 h-5 rounded-full items-center justify-center border ${
                   idx === 0
-                    ? 'bg-sky-500/30 border-sky-400 shadow-[0_0_16px_rgba(56,189,248,0.6)]'
+                    ? 'bg-sky-500/25 border-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.45)]'
                     : 'bg-slate-900 border-slate-700'
                 }`}
               >
                 <div className={`w-2 h-2 rounded-full ${idx === 0 ? 'bg-sky-300' : 'bg-slate-500'}`} />
               </div>
 
-              <div className="glass-card rounded-2xl p-6 sm:p-7">
+              <div className="glass-card rounded-xl p-6 sm:p-7">
                 <div className="flex flex-wrap items-center gap-2.5 mb-2">
-                  <span className="font-mono text-sm font-bold px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/40">
+                  <span className="font-mono text-sm font-bold px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/35">
                     {rel.version}
                   </span>
                   {idx === 0 && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
                       <Sparkles className="w-3 h-3" /> LATEST
                     </span>
                   )}
-                  <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">
                     MC {rel.mc_version}
                   </span>
-                  <span className="text-xs text-slate-500 ml-auto">{rel.released_at?.slice(0, 10)}</span>
+                  <span className="font-mono text-xs text-slate-500 ml-auto">{rel.released_at?.slice(0, 10)}</span>
                 </div>
 
-                <h2 className="text-xl font-extrabold text-white">{rel.title}</h2>
+                <h2 className="font-display text-xl font-bold text-white">{rel.title}</h2>
                 <p className="text-sm text-slate-400 mt-1">{rel.summary}</p>
 
                 <ul className="mt-5 space-y-2.5">
                   {matchingEntries.map((entry, ei) => (
                     <li key={ei} className="flex items-start gap-3 text-sm text-slate-200 leading-relaxed">
                       <span
-                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded border mt-0.5 shrink-0 ${
+                        className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded border mt-0.5 shrink-0 ${
                           TAG_STYLE[entry.tag.toUpperCase()] || 'bg-slate-800 text-slate-300 border-slate-700'
                         }`}
                       >

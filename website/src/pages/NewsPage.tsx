@@ -117,18 +117,18 @@ export const NewsPage: React.FC = () => {
           <span>Back to all News</span>
         </Link>
 
-        <div className="glass-card rounded-2xl p-7 sm:p-10">
+        <div className="glass-card rounded-xl p-7 sm:p-10 max-w-3xl">
           <div className="flex flex-wrap items-center gap-3 text-xs mb-4">
-            <span className="px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 font-semibold">
+            <span className="font-mono px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30 font-semibold">
               {article.category}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-slate-400">
+            <span className="inline-flex items-center gap-1.5 font-mono text-slate-400">
               <Calendar className="w-3.5 h-3.5" />
               {article.published_at?.slice(0, 10)}
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight">{article.title}</h1>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white leading-tight">{article.title}</h1>
           <p className="mt-3 text-slate-400 text-base">{article.summary}</p>
 
           <div className="mt-6 pb-6 border-b border-slate-800 flex items-center gap-3">
@@ -163,11 +163,11 @@ export const NewsPage: React.FC = () => {
   const restPosts = pinnedPost ? filtered.filter((p) => p.id !== pinnedPost.id) : filtered;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-sky-400">Announcements</span>
-          <h1 className="text-3xl sm:text-4xl font-black text-white mt-1">News &amp; Devblog</h1>
+          <span className="text-xs font-mono uppercase tracking-widest text-sky-400">Announcements</span>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mt-1">News &amp; Devblog</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {categories.map((cat) => (
@@ -176,7 +176,7 @@ export const NewsPage: React.FC = () => {
               onClick={() => setCategory(cat)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
                 category === cat
-                  ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
+                  ? 'bg-sky-500/15 text-sky-300 border-sky-400/45'
                   : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-white'
               }`}
             >
@@ -191,18 +191,18 @@ export const NewsPage: React.FC = () => {
       {pinnedPost && (
         <Link
           to={`/news/${pinnedPost.slug}`}
-          className="block glass-card glass-card-hover rounded-2xl p-7 sm:p-9 border-amber-400/30 bg-gradient-to-br from-slate-900/90 via-slate-900/80 to-sky-950/40"
+          className="block glass-card glass-card-gold-hover rounded-xl p-6 sm:p-8 border-amber-400/35"
         >
           <div className="flex flex-wrap items-center gap-2.5 text-xs mb-3">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/35 font-mono font-bold">
               <Pin className="w-3 h-3" /> FEATURED
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30 font-semibold">
+            <span className="font-mono px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30 font-semibold">
               {pinnedPost.category}
             </span>
-            <span className="text-slate-400">{pinnedPost.published_at?.slice(0, 10)}</span>
+            <span className="font-mono text-slate-400">{pinnedPost.published_at?.slice(0, 10)}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white">{pinnedPost.title}</h2>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">{pinnedPost.title}</h2>
           <p className="mt-3 text-slate-300 max-w-3xl leading-relaxed">{pinnedPost.summary}</p>
           <div className="mt-5 flex items-center gap-2.5 text-xs text-slate-400">
             <McAvatar username={pinnedPost.author_name} size={24} />
@@ -217,16 +217,16 @@ export const NewsPage: React.FC = () => {
           <Link
             key={post.id}
             to={`/news/${post.slug}`}
-            className="glass-card glass-card-hover rounded-2xl p-6 flex flex-col justify-between"
+            className="glass-card glass-card-hover rounded-xl p-6 flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between text-xs mb-3">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700 font-semibold">
+                <span className="inline-flex items-center gap-1 font-mono px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700 font-semibold">
                   <Tag className="w-3 h-3" /> {post.category}
                 </span>
-                <span className="text-slate-500">{post.published_at?.slice(0, 10)}</span>
+                <span className="font-mono text-slate-500">{post.published_at?.slice(0, 10)}</span>
               </div>
-              <h3 className="text-lg font-bold text-white leading-snug">{post.title}</h3>
+              <h3 className="font-display text-lg font-bold text-white leading-snug">{post.title}</h3>
               <p className="text-sm text-slate-400 mt-2.5 leading-relaxed">{post.summary}</p>
             </div>
             <div className="mt-5 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">

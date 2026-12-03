@@ -41,11 +41,11 @@ export const AuthPage: React.FC<{ defaultMode?: 'login' | 'register' }> = ({ def
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-16">
-      <div className="glass-card rounded-3xl p-7 sm:p-8 space-y-6">
+    <div className="max-w-md mx-auto px-4 py-14">
+      <div className="glass-card rounded-xl p-7 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
-          <img src="/assets/brand/logo.png" alt="Star Client" className="w-12 h-12 rounded-2xl mx-auto" />
-          <h1 className="text-2xl font-black text-white">
+          <img src="/assets/brand/logo.png" alt="Star Client" className="w-11 h-11 rounded-xl mx-auto" />
+          <h1 className="font-display text-2xl font-bold text-white">
             {mode === 'login' ? 'Sign In to Star Client' : 'Create Star Client Account'}
           </h1>
           <p className="text-xs text-slate-400">
@@ -141,7 +141,7 @@ export const AuthPage: React.FC<{ defaultMode?: 'login' | 'register' }> = ({ def
           <button
             disabled={busy}
             type="submit"
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_24px_rgba(56,189,248,0.3)] transition disabled:opacity-50"
+            className="w-full py-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(56,189,248,0.22)] transition disabled:opacity-50"
           >
             {mode === 'login' ? <LogIn className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
             <span>{busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
