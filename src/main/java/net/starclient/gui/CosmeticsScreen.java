@@ -33,6 +33,7 @@ import net.starclient.cosmetics.CosmeticRarity;
 import net.starclient.cosmetics.CosmeticType;
 import net.starclient.cosmetics.PresetCosmetics;
 import net.starclient.module.NickToolState;
+import net.starclient.network.StarBackendClient;
 import net.starclient.rank.Rank;
 import net.starclient.rank.RankManager;
 import org.jspecify.annotations.NonNull;
@@ -87,6 +88,12 @@ public class CosmeticsScreen extends Screen {
     private CosmeticItem previewedLockedItem = null;
     private CosmeticItem pendingPurchaseItem = null;
     private boolean showStoreModal = false;
+
+    // Website & Store live sync state
+    private boolean syncedOnOpen = false;
+    private boolean syncingBackend = false;
+    private boolean requestingLinkCode = false;
+    private String activeLinkCode = null;
 
     // Search Box
     private EditBox searchBox;
@@ -227,6 +234,16 @@ public class CosmeticsScreen extends Screen {
         this.searchBox.setBordered(false);
         this.searchBox.setTextColor(0xFFF8FAFC);
         addWidget(this.searchBox);
+
+        if (!this.syncedOnOpen) {
+            this.syncedOnOpen = true;
+            StarBackendClient.fetchGlobalRanksAsync();
+            StarBackendClient.syncActiveAccountAsync(false, feedback -> {
+                if (feedback != null && feedback.ok() && (feedback.coinDelta() > 0L || feedback.newlyUnlocked() > 0 || feedback.rankUpgraded())) {
+                    showToast("✦ " + feedback.message(), 0xFF34D399);
+                }
+            });
+        }
     }
 
     private int panelWidth() {
@@ -1248,8 +1265,8 @@ public class CosmeticsScreen extends Screen {
                                 int pX, int pY, int pW, int pH, int mouseX, int mouseY) {
         GuiRenderUtils.fillRoundedRect(extractor, pX, pY, pW, pH, 8, 0xCC060A12);
 
-        int mW = 324;
-        int mH = 224;
+        int mW = 344;
+        int mH = 252;
         int mX = pX + (pW - mW) / 2;
         int mY = pY + (pH - mH) / 2;
 
@@ -1268,7 +1285,7 @@ public class CosmeticsScreen extends Screen {
         // Header
         GuiRenderUtils.fillRoundedRect(extractor, mX + 1, mY + 1, mW - 2, 28, 7, menuSurface());
         extractor.fill(mX, mY + 28, mX + mW, mY + 29, menuBorder());
-        GuiRenderUtils.drawText(extractor, this.font, "🪙 STAR COINS & DAILY STREAK", mX + 12, mY + 10, 0xFFFDE68A, true);
+        GuiRenderUtils.drawText(extractor, this.font, "🪙 STAR COINS & WEB STORE", mX + 12, mY + 10, 0xFFFDE68A, true);
 
         int closeX = mX + mW - 22;
         int closeY = mY + 6;
@@ -1276,12 +1293,12 @@ public class CosmeticsScreen extends Screen {
         GuiRenderUtils.drawCenteredText(extractor, this.font, "✕", closeX + 8, closeY + 4, closeHover ? 0xFFEF4444 : 0xFF94A3B8);
 
         // Account & Balance Summary
-        int curY = mY + 38;
+        int curY = mY + 37;
         String userLine = Minecraft.getInstance().getUser().getName();
         String balLine = String.format(Locale.ROOT, "🪙 %,d Star Coins", balance);
         GuiRenderUtils.drawText(extractor, this.font, "Account: " + userLine, mX + 14, curY, 0xFFCBD5E1, false);
         GuiRenderUtils.drawText(extractor, this.font, balLine, mX + mW - 14 - this.font.width(balLine), curY, 0xFFFDE68A, true);
-        curY += 16;
+        curY += 15;
 
         // 7-Day Streak Visual Strip
         int stripX = mX + 14;
@@ -1307,18 +1324,91 @@ public class CosmeticsScreen extends Screen {
             String stateLbl = reached ? "✓" : (isToday && canClaim ? "🎁" : "🪙");
             GuiRenderUtils.drawCenteredText(extractor, this.font, stateLbl, cx + cellW / 2, curY + 29, reached ? 0xFF34D399 : 0xFF64748B);
         }
-        curY += cellH + 10;
+        curY += cellH + 9;
 
-        // Web Store Upcoming Info Box
-        int webBoxH = 56;
+        // Star Client Website & Live Store Sync Card
+        int webBoxH = 104;
         GuiRenderUtils.fillRoundedRect(extractor, stripX, curY, stripW, webBoxH, 5, menuBgDark());
-        GuiRenderUtils.drawRoundedOutline(extractor, stripX, curY, stripW, webBoxH, 5, menuAccentAlpha(0x70));
-        GuiRenderUtils.drawText(extractor, this.font, "🌐 Star Client Web Store (Coming Soon)", stripX + 10, curY + 7, menuAccent(), true);
-        GuiRenderUtils.drawText(extractor, this.font, "Purchase Star Coin bundles on the website and unlock", stripX + 10, curY + 20, 0xFF94A3B8, false);
-        GuiRenderUtils.drawText(extractor, this.font, "cosmetics permanently for this Minecraft Account UUID.", stripX + 10, curY + 31, 0xFF94A3B8, false);
-        String uuidShort = "Account ID: " + accountKey;
-        GuiRenderUtils.drawText(extractor, this.font, GuiRenderUtils.truncate(this.font, uuidShort, stripW - 20),
-                stripX + 10, curY + 43, 0xFF64748B, false);
+        GuiRenderUtils.drawRoundedOutline(extractor, stripX, curY, stripW, webBoxH, 5, menuAccentAlpha(0x88));
+
+        GuiRenderUtils.drawText(extractor, this.font, "🌐 Star Client Website & Store", stripX + 10, curY + 7, menuAccent(), true);
+
+        // Live sync status badge
+        boolean connected = StarBackendClient.isConnected();
+        boolean linked = StarBackendClient.isLinkedToWeb();
+        String statusText = linked ? "✓ Linked" : (connected ? "● Online" : "○ Local");
+        int statusColor = linked ? 0xFF34D399 : (connected ? 0xFF38BDF8 : 0xFF94A3B8);
+        int statusW = this.font.width(statusText) + 10;
+        int statusX = stripX + stripW - statusW - 8;
+        GuiRenderUtils.fillRoundedRect(extractor, statusX, curY + 5, statusW, 13, 3, (statusColor & 0x00FFFFFF) | 0x22000000);
+        GuiRenderUtils.drawRoundedOutline(extractor, statusX, curY + 5, statusW, 13, 3, (statusColor & 0x00FFFFFF) | 0x77000000);
+        GuiRenderUtils.drawCenteredText(extractor, this.font, statusText, statusX + statusW / 2, curY + 7, statusColor);
+
+        if (activeLinkCode != null) {
+            int codeBoxX = stripX + 8;
+            int codeBoxY = curY + 22;
+            int codeBoxW = stripW - 16;
+            int codeBoxH = 36;
+            boolean codeHover = isHovered(mouseX, mouseY, codeBoxX, codeBoxY, codeBoxW, codeBoxH);
+            GuiRenderUtils.fillRoundedRect(extractor, codeBoxX, codeBoxY, codeBoxW, codeBoxH, 4, codeHover ? 0x2A34D399 : 0x1D10B981);
+            GuiRenderUtils.drawRoundedOutline(extractor, codeBoxX, codeBoxY, codeBoxW, codeBoxH, 4, 0xFF34D399);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "Link Code: " + activeLinkCode + "  (Copied!)",
+                    codeBoxX + codeBoxW / 2, codeBoxY + 7, 0xFF6EE7B7);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "Click here to open Website Account & paste code",
+                    codeBoxX + codeBoxW / 2, codeBoxY + 21, 0xFFCBD5E1);
+        } else {
+            GuiRenderUtils.drawText(extractor, this.font, "Buy Star Coins, Premium Rank, or promo codes on the",
+                    stripX + 10, curY + 23, 0xFF94A3B8, false);
+            GuiRenderUtils.drawText(extractor, this.font, "website and sync unlocks straight to this account.",
+                    stripX + 10, curY + 34, 0xFF94A3B8, false);
+            String uuidShort = "Account ID: " + accountKey;
+            GuiRenderUtils.drawText(extractor, this.font, GuiRenderUtils.truncate(this.font, uuidShort, stripW - 20),
+                    stripX + 10, curY + 47, 0xFF64748B, false);
+        }
+
+        // 3 Website Action Buttons inside card
+        int innerX = stripX + 8;
+        int innerW = stripW - 16;
+        int wGap = 6;
+        int wBtnW = (innerW - wGap * 2) / 3;
+        int wBtnH = 22;
+        int wBtnY = curY + 64;
+
+        int linkBtnX = innerX;
+        int storeBtnX = innerX + wBtnW + wGap;
+        int syncBtnX = storeBtnX + wBtnW + wGap;
+
+        boolean linkHover = isHovered(mouseX, mouseY, linkBtnX, wBtnY, wBtnW, wBtnH);
+        boolean storeHover = isHovered(mouseX, mouseY, storeBtnX, wBtnY, wBtnW, wBtnH);
+        boolean syncHover = isHovered(mouseX, mouseY, syncBtnX, wBtnY, wBtnW, wBtnH);
+
+        // Button 1: Get Link Code
+        GuiRenderUtils.fillRoundedRect(extractor, linkBtnX, wBtnY, wBtnW, wBtnH, 4,
+                linkHover ? 0x4534D399 : 0x2434D399);
+        GuiRenderUtils.drawRoundedOutline(extractor, linkBtnX, wBtnY, wBtnW, wBtnH, 4,
+                linkHover ? 0xFF6EE7B7 : 0xFF10B981);
+        GuiRenderUtils.drawCenteredText(extractor, this.font, requestingLinkCode ? "Getting..." : "🔗 Link Code",
+                linkBtnX + wBtnW / 2, wBtnY + 7, 0xFFFFFFFF);
+
+        // Button 2: Open Web Store
+        GuiRenderUtils.fillRoundedRect(extractor, storeBtnX, wBtnY, wBtnW, wBtnH, 4,
+                storeHover ? menuAccentAlpha(0x55) : menuAccentAlpha(0x2A));
+        GuiRenderUtils.drawRoundedOutline(extractor, storeBtnX, wBtnY, wBtnW, wBtnH, 4, menuAccent());
+        GuiRenderUtils.drawCenteredText(extractor, this.font, "🌐 Open Store",
+                storeBtnX + wBtnW / 2, wBtnY + 7, 0xFFFFFFFF);
+
+        // Button 3: Sync Now
+        GuiRenderUtils.fillRoundedRect(extractor, syncBtnX, wBtnY, wBtnW, wBtnH, 4,
+                syncHover ? menuSurfaceHover() : menuSurface());
+        GuiRenderUtils.drawRoundedOutline(extractor, syncBtnX, wBtnY, wBtnW, wBtnH, 4,
+                syncHover ? 0xFFFBBF24 : menuBorder());
+        GuiRenderUtils.drawCenteredText(extractor, this.font, syncingBackend ? "Syncing..." : "🔄 Sync Now",
+                syncBtnX + wBtnW / 2, wBtnY + 7, syncHover ? 0xFFFDE68A : 0xFFE2E8F0);
+
+        String endpointHint = "Endpoint: " + StarBackendClient.getApiBaseUrl();
+        GuiRenderUtils.drawCenteredText(extractor, this.font,
+                GuiRenderUtils.truncate(this.font, endpointHint, stripW - 16),
+                stripX + stripW / 2, curY + 91, 0xFF64748B);
 
         // Bottom Action Buttons
         int btnY = mY + mH - 32;
@@ -1565,6 +1655,7 @@ public class CosmeticsScreen extends Screen {
                     this.pendingPurchaseItem = null;
                     this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.25F));
                     showToast("✓ Unlocked & equipped " + target.displayName() + "!", 0xFF34D399);
+                    StarBackendClient.syncActiveAccountAsync(false, null);
                 } else {
                     showToast(res.message(), 0xFFEF4444);
                 }
@@ -1581,8 +1672,8 @@ public class CosmeticsScreen extends Screen {
     }
 
     private boolean handleStoreModalClick(int pX, int pY, int pW, int pH, double mx, double my) {
-        int mW = 324;
-        int mH = 224;
+        int mW = 344;
+        int mH = 252;
         int mX = pX + (pW - mW) / 2;
         int mY = pY + (pH - mH) / 2;
 
@@ -1593,6 +1684,76 @@ public class CosmeticsScreen extends Screen {
 
         int stripX = mX + 14;
         int stripW = mW - 28;
+        int webBoxY = mY + 37 + 15 + 42 + 9; // matches curY in drawStoreModal
+
+        // Click active link code banner to copy & open Account page in browser
+        if (activeLinkCode != null) {
+            int codeBoxX = stripX + 8;
+            int codeBoxY = webBoxY + 22;
+            int codeBoxW = stripW - 16;
+            int codeBoxH = 36;
+            if (isHovered(mx, my, codeBoxX, codeBoxY, codeBoxW, codeBoxH)) {
+                Minecraft.getInstance().keyboardHandler.setClipboard(activeLinkCode);
+                StarBackendClient.openAccountInBrowser();
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
+                showToast("🌐 Copied " + activeLinkCode + " & opened Website Account!", 0xFF34D399);
+                return true;
+            }
+        }
+
+        // 3 Website Action Buttons inside card
+        int innerX = stripX + 8;
+        int innerW = stripW - 16;
+        int wGap = 6;
+        int wBtnW = (innerW - wGap * 2) / 3;
+        int wBtnH = 22;
+        int wBtnY = webBoxY + 64;
+
+        int linkBtnX = innerX;
+        int storeBtnX = innerX + wBtnW + wGap;
+        int syncBtnX = storeBtnX + wBtnW + wGap;
+
+        if (isHovered(mx, my, linkBtnX, wBtnY, wBtnW, wBtnH)) {
+            if (!requestingLinkCode) {
+                requestingLinkCode = true;
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+                StarBackendClient.requestLinkCodeAsync(res -> {
+                    requestingLinkCode = false;
+                    if (res != null && res.ok()) {
+                        activeLinkCode = res.code();
+                        showToast("🔗 Code " + res.code() + " copied! Paste on Website -> Account", 0xFF34D399);
+                    } else {
+                        showToast(res != null && res.error() != null ? res.error() : "Could not reach website", 0xFFEF4444);
+                    }
+                });
+            }
+            return true;
+        }
+
+        if (isHovered(mx, my, storeBtnX, wBtnY, wBtnW, wBtnH)) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
+            StarBackendClient.openStoreInBrowser();
+            showToast("🌐 Opening Star Client Web Store...", 0xFF38BDF8);
+            return true;
+        }
+
+        if (isHovered(mx, my, syncBtnX, wBtnY, wBtnW, wBtnH)) {
+            if (!syncingBackend) {
+                syncingBackend = true;
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
+                StarBackendClient.fetchGlobalRanksAsync();
+                StarBackendClient.syncActiveAccountAsync(false, feedback -> {
+                    syncingBackend = false;
+                    if (feedback != null && feedback.ok()) {
+                        showToast("✓ " + feedback.message(), 0xFF34D399);
+                    } else {
+                        showToast(feedback != null ? feedback.message() : "Website offline", 0xFFEF4444);
+                    }
+                });
+            }
+            return true;
+        }
+
         int btnY = mY + mH - 32;
         int btnH = 22;
         int copyW = 104;
@@ -1625,6 +1786,7 @@ public class CosmeticsScreen extends Screen {
         if (res.claimed()) {
             this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.1F));
             showToast(String.format(Locale.ROOT, "🎁 +%,d Star Coins! (Day %d Streak 🔥)", res.coinsAwarded(), res.newStreak()), 0xFFFBBF24);
+            StarBackendClient.syncActiveAccountAsync(false, null);
         } else {
             showToast("Already claimed today's Star Coins!", 0xFF94A3B8);
         }

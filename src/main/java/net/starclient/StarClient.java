@@ -99,6 +99,7 @@ public class StarClient implements ClientModInitializer {
         // Save configuration on game shutdown
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             DiscordRpcManager.shutdown();
+            net.starclient.network.StarBackendClient.shutdown();
             net.starclient.module.WorldMapManager.saveAllDirtySync();
             net.starclient.module.StorageFinderManager.saveSync();
             net.starclient.module.DeathHistoryManager.saveSync();
@@ -118,6 +119,7 @@ public class StarClient implements ClientModInitializer {
             DiscordRpcManager.onClientTick(client);
             ClientStatsManager.getInstance().onTick(client);
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
+            net.starclient.network.StarBackendClient.onClientTick(client);
             net.starclient.module.AutoRespawnReconnectState.onClientTick(client);
             net.starclient.module.WaypointsState.onClientTick(client);
             net.starclient.module.WorldMapManager.onClientTick(client);

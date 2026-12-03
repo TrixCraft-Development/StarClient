@@ -14,17 +14,17 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class RankManager {
     private static final String RANKS_RESOURCE_PATH = "assets/" + StarClient.MOD_ID + "/ranks.json";
 
-    private final Map<String, Rank> ranksByUuid = new HashMap<>();
-    private final Map<String, Rank> ranksByName = new HashMap<>();
+    private final Map<String, Rank> ranksByUuid = new ConcurrentHashMap<>();
+    private final Map<String, Rank> ranksByName = new ConcurrentHashMap<>();
 
     public RankManager() {
         loadRanks();
@@ -44,40 +44,90 @@ public class RankManager {
                 return;
             }
             JsonObject root = parsed.getAsJsonObject();
-
-            // Format 1: "ranks": { "OWNER": ["uuidOrName", ...], "ADMIN": [...], ... }
-            if (root.has("ranks") && root.get("ranks").isJsonObject()) {
-                JsonObject ranksObj = root.getAsJsonObject("ranks");
-                for (Map.Entry<String, JsonElement> entry : ranksObj.entrySet()) {
-                    Rank rank = Rank.fromString(entry.getKey());
-                    if (rank == null || !entry.getValue().isJsonArray()) {
-                        continue;
-                    }
-                    JsonArray array = entry.getValue().getAsJsonArray();
-                    for (JsonElement element : array) {
-                        registerConfigEntry(element, rank);
-                    }
-                }
-            }
-
-            // Format 2: "players": { "uuidOrName": "OWNER", ... }
-            if (root.has("players") && root.get("players").isJsonObject()) {
-                JsonObject playersObj = root.getAsJsonObject("players");
-                for (Map.Entry<String, JsonElement> entry : playersObj.entrySet()) {
-                    if (!entry.getValue().isJsonPrimitive()) {
-                        continue;
-                    }
-                    Rank rank = Rank.fromString(entry.getValue().getAsString());
-                    if (rank != null) {
-                        registerIdentifier(entry.getKey(), rank);
-                    }
-                }
-            }
+            mergeRankJson(root);
 
             StarClient.LOGGER.info("Loaded {} UUID rank(s) and {} username rank(s) from {}",
                     ranksByUuid.size(), ranksByName.size(), RANKS_RESOURCE_PATH);
         } catch (Exception e) {
             StarClient.LOGGER.error("Failed to load shipped ranks config from {}", RANKS_RESOURCE_PATH, e);
+        }
+    }
+
+    /**
+     * Thread-safely merges remote ranks returned by {@code GET /api/ranks} from the Star Client Website.
+     * Existing higher ranks from shipped {@code ranks.json} are always preserved.
+     */
+    public void mergeRemoteRanks(JsonObject root) {
+        if (root == null) {
+            return;
+        }
+        mergeRankJson(root);
+    }
+
+    /**
+     * Applies a remote rank synced for a specific player UUID/username.
+     *
+     * @return {@code true} if the player's effective rank increased.
+     */
+    public boolean applyRemotePlayerRank(String uuid, String username, String rankName) {
+        Rank rank = Rank.fromString(rankName);
+        if (rank == null || rank == Rank.USER) {
+            return false;
+        }
+        UUID parsedUuid = parseUuidSafe(uuid);
+        Rank previous = getAccountRank(parsedUuid, username);
+        if (uuid != null && !uuid.isBlank()) {
+            registerIdentifier(uuid, rank);
+        }
+        if (username != null && !username.isBlank()) {
+            registerIdentifier(username, rank);
+        }
+        return rank.ordinal() > previous.ordinal();
+    }
+
+    private void mergeRankJson(JsonObject root) {
+        // Format 1: "ranks": { "OWNER": ["uuidOrName", ...], "ADMIN": [...], ... }
+        if (root.has("ranks") && root.get("ranks").isJsonObject()) {
+            JsonObject ranksObj = root.getAsJsonObject("ranks");
+            for (Map.Entry<String, JsonElement> entry : ranksObj.entrySet()) {
+                Rank rank = Rank.fromString(entry.getKey());
+                if (rank == null || !entry.getValue().isJsonArray()) {
+                    continue;
+                }
+                JsonArray array = entry.getValue().getAsJsonArray();
+                for (JsonElement element : array) {
+                    registerConfigEntry(element, rank);
+                }
+            }
+        }
+
+        // Format 2: "players": { "uuidOrName": "OWNER", ... }
+        if (root.has("players") && root.get("players").isJsonObject()) {
+            JsonObject playersObj = root.getAsJsonObject("players");
+            for (Map.Entry<String, JsonElement> entry : playersObj.entrySet()) {
+                if (!entry.getValue().isJsonPrimitive()) {
+                    continue;
+                }
+                Rank rank = Rank.fromString(entry.getValue().getAsString());
+                if (rank != null) {
+                    registerIdentifier(entry.getKey(), rank);
+                }
+            }
+        }
+    }
+
+    private static UUID parseUuidSafe(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            String hex = raw.replace("-", "").trim();
+            if (hex.length() == 32) {
+                String dashed = hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-"
+                        + hex.substring(12, 16) + "-" + hex.substring(16, 20) + "-" + hex.substring(20);
+                return UUID.fromString(dashed);
+            }
+            return UUID.fromString(raw.trim());
+        } catch (IllegalArgumentException ignored) {
+            return null;
         }
     }
 

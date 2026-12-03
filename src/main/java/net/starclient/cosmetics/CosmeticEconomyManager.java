@@ -61,6 +61,9 @@ public final class CosmeticEconomyManager {
     public record PurchaseResult(boolean success, String message, long remainingBalance) {
     }
 
+    public record BackendSyncResult(long coinDelta, int newlyUnlockedCount, long newBalance) {
+    }
+
     private final Map<String, AccountWallet> wallets = new LinkedHashMap<>();
     private File storageFile;
     private boolean initialized = false;
@@ -288,6 +291,37 @@ public final class CosmeticEconomyManager {
         w.unlockedCosmetics.add(cosmeticId);
         w.lastWebSyncEpochMs = System.currentTimeMillis();
         save();
+    }
+
+    /**
+     * Applies a bidirectional Star Client Website sync delta (signed web coin delta + union of unlocked cosmetics).
+     * Positive {@code coinDelta} credits web store / promo purchases; negative {@code coinDelta} reflects cosmetics
+     * unlocked directly on the web store using Star Coins. Offline daily streak earnings are always preserved.
+     */
+    public synchronized BackendSyncResult applyBackendSync(String accountKey, long coinDelta,
+                                                           Collection<String> serverUnlocks) {
+        AccountWallet w = getWallet(accountKey);
+        if (coinDelta > 0L) {
+            w.starCoins += coinDelta;
+            w.lifetimeEarned += coinDelta;
+        } else if (coinDelta < 0L) {
+            long deduct = Math.min(w.starCoins, -coinDelta);
+            w.starCoins -= deduct;
+            w.lifetimeSpent += deduct;
+        }
+
+        int newlyUnlocked = 0;
+        if (serverUnlocks != null) {
+            for (String id : serverUnlocks) {
+                if (id != null && !id.isBlank() && w.unlockedCosmetics.add(id)) {
+                    newlyUnlocked++;
+                }
+            }
+        }
+        w.ensureStarter();
+        w.lastWebSyncEpochMs = System.currentTimeMillis();
+        save();
+        return new BackendSyncResult(coinDelta, newlyUnlocked, w.starCoins);
     }
 
     /**
