@@ -114,12 +114,12 @@ export const AccountPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-sky-400">Account Portal</span>
-          <h1 className="text-3xl sm:text-4xl font-black text-white mt-1">
+          <span className="text-xs font-mono uppercase tracking-widest text-sky-400">Account Portal</span>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mt-1">
             Welcome, {user?.username || 'Player'}
           </h1>
           <p className="text-sm text-slate-400 mt-1">
@@ -128,7 +128,7 @@ export const AccountPage: React.FC = () => {
         </div>
         <Link
           to="/store"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm transition self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition self-start sm:self-auto"
         >
           <ShoppingBag className="w-4 h-4" />
           <span>Open Store</span>
@@ -138,9 +138,9 @@ export const AccountPage: React.FC = () => {
       {/* Top Grid: Linked MC Accounts + Link Forms + Promo Code */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Column 1: Linked Minecraft Accounts */}
-        <div className="glass-card rounded-2xl p-6 space-y-4 lg:col-span-2">
+        <div className="glass-card rounded-xl p-6 space-y-4 lg:col-span-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-extrabold text-white">Linked Minecraft Accounts ({mcAccounts.length})</h2>
+            <h2 className="font-display text-lg font-bold text-white">Linked Minecraft Accounts ({mcAccounts.length})</h2>
             <span className="text-xs text-slate-400">Click an account to inspect its wardrobe</span>
           </div>
 
@@ -234,8 +234,8 @@ export const AccountPage: React.FC = () => {
         </div>
 
         {/* Column 2: Link New Minecraft Account */}
-        <div className="glass-card rounded-2xl p-6 space-y-5">
-          <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+        <div className="glass-card rounded-xl p-6 space-y-5">
+          <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
             <Link2 className="w-5 h-5 text-sky-400" />
             <span>Link Minecraft Account</span>
           </h2>
@@ -295,11 +295,11 @@ export const AccountPage: React.FC = () => {
 
       {/* Unlocked Cosmetics Wardrobe */}
       {activeMc && (
-        <div className="glass-card rounded-2xl p-6 space-y-5">
+        <div className="glass-card rounded-xl p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-5 h-5 text-amber-400" />
-              <h2 className="text-lg font-extrabold text-white">
+              <h2 className="font-display text-lg font-bold text-white">
                 {activeMc.username}&apos;s Unlocked Wardrobe ({ownedCosmetics.length} / {catalog.length})
               </h2>
             </div>
@@ -337,8 +337,8 @@ export const AccountPage: React.FC = () => {
       )}
 
       {/* Order History */}
-      <div className="glass-card rounded-2xl p-6 space-y-4">
-        <h2 className="text-lg font-extrabold text-white">Order &amp; Receipt History</h2>
+      <div className="glass-card rounded-xl p-6 space-y-4">
+        <h2 className="font-display text-lg font-bold text-white">Order &amp; Receipt History</h2>
         {orders.length === 0 ? (
           <p className="text-sm text-slate-400">No store orders yet.</p>
         ) : (

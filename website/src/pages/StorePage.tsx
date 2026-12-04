@@ -10,6 +10,7 @@ import {
   Crown,
   X,
   CreditCard,
+  Coins,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -137,30 +138,30 @@ export const StorePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-amber-400">Official Star Client Store</span>
-          <h1 className="text-3xl sm:text-5xl font-black text-white mt-1">
+          <span className="text-xs font-mono uppercase tracking-widest text-amber-400">Official Web Store</span>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mt-1">
             Star Coins, Ranks &amp; Cosmetics
           </h1>
           <p className="text-sm sm:text-base text-slate-400 mt-2 max-w-2xl">
-            Every purchase is delivered per Minecraft Account UUID and syncs automatically into Star Client in-game.
+            Every purchase is attached to a Minecraft Account UUID and syncs into Star Client when you open the game.
           </p>
         </div>
 
         {/* Target Recipient Bar */}
-        <div className="glass-card rounded-2xl p-4 min-w-[290px] space-y-3 border-amber-400/25">
+        <div className="glass-card rounded-xl p-4 min-w-[300px] space-y-3 border-amber-400/25">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {giftMode || !activeMc ? '🎁 Recipient Username' : 'Delivering To Account'}
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+              {giftMode || !activeMc ? 'Recipient Username' : 'Delivering To Account'}
             </span>
             <button
               onClick={() => setGiftMode((v) => !v)}
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border transition ${
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md border transition ${
                 giftMode
-                  ? 'bg-purple-500/20 text-purple-300 border-purple-400/50'
+                  ? 'bg-sky-500/15 text-sky-300 border-sky-400/45'
                   : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'
               }`}
             >
@@ -170,14 +171,14 @@ export const StorePage: React.FC = () => {
           </div>
 
           {!giftMode && activeMc ? (
-            <div className="flex items-center justify-between gap-3 bg-slate-950/80 rounded-xl px-3 py-2 border border-slate-800">
+            <div className="flex items-center justify-between gap-3 surface-subtle rounded-lg px-3 py-2">
               <div className="flex items-center gap-2.5">
                 <McAvatar username={activeMc.username} size={28} />
                 <div>
                   <div className="text-sm font-bold text-white flex items-center gap-1.5">
                     <span>{activeMc.username}</span>
                     <span
-                      className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                      className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded"
                       style={{
                         color: activeMc.rankMeta.color,
                         backgroundColor: `${activeMc.rankMeta.color}22`,
@@ -201,8 +202,8 @@ export const StorePage: React.FC = () => {
                 type="text"
                 value={giftUsername}
                 onChange={(e) => setGiftUsername(e.target.value)}
-                placeholder="Enter Minecraft username (e.g. Notch)..."
-                className="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none text-sm text-white"
+                placeholder="Enter Minecraft username..."
+                className="w-full px-3 py-2 rounded-lg bg-slate-950/90 border border-slate-700 focus:border-amber-400 focus:outline-none text-sm text-white"
               />
               {!user && (
                 <div className="text-[11px] text-slate-400">
@@ -219,40 +220,58 @@ export const StorePage: React.FC = () => {
       </div>
 
       {/* Store Category Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-4">
-        {[
-          { id: 'COINS' as StoreTab, label: '🪙 Star Coin Packs' },
-          { id: 'RANKS' as StoreTab, label: '⭐ Ranks & Bundles' },
-          { id: 'COSMETICS' as StoreTab, label: `🎨 Cosmetics Shop (${cosmetics.length})` },
-        ].map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`px-5 py-2.5 rounded-xl text-sm font-bold border transition ${
-              tab === t.id
-                ? 'bg-sky-500/20 text-white border-sky-400/50 shadow-[0_0_20px_rgba(56,189,248,0.18)]'
-                : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-white'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2 border-b border-slate-800/80 pb-4">
+        <button
+          onClick={() => setTab('COINS')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border transition ${
+            tab === 'COINS'
+              ? 'bg-amber-500/15 text-amber-200 border-amber-400/45 shadow-[0_0_18px_rgba(245,184,46,0.12)]'
+              : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-white'
+          }`}
+        >
+          <Coins className="w-4 h-4 text-amber-400" />
+          <span>Star Coin Packs</span>
+        </button>
+
+        <button
+          onClick={() => setTab('RANKS')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border transition ${
+            tab === 'RANKS'
+              ? 'bg-amber-500/15 text-amber-200 border-amber-400/45 shadow-[0_0_18px_rgba(245,184,46,0.12)]'
+              : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-white'
+          }`}
+        >
+          <Crown className="w-4 h-4 text-amber-400" />
+          <span>Ranks &amp; Bundles</span>
+        </button>
+
+        <button
+          onClick={() => setTab('COSMETICS')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold border transition ${
+            tab === 'COSMETICS'
+              ? 'bg-sky-500/15 text-sky-200 border-sky-400/45 shadow-[0_0_18px_rgba(56,189,248,0.12)]'
+              : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-sky-400" />
+          <span>Cosmetics Shop ({cosmetics.length})</span>
+        </button>
       </div>
 
       {/* Receipt Banner after purchase */}
       {receipt && (
-        <div className="glass-card rounded-2xl p-5 border-emerald-400/50 bg-emerald-950/30 flex flex-wrap items-center justify-between gap-4">
+        <div className="glass-card rounded-xl p-5 border-emerald-400/45 bg-emerald-950/25 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
-              <Check className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+              <Check className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-bold text-white">
-                Order <span className="font-mono text-emerald-300">{receipt.order_number}</span> Delivered!
+              <div className="font-display font-bold text-white">
+                Order <span className="font-mono text-emerald-300">{receipt.order_number}</span> Delivered
               </div>
               <div className="text-xs text-slate-300">
                 <strong>{receipt.product_name}</strong> credited to <strong>{receipt.target_mc_username}</strong>.
-                Open Star Client in-game (or click Sync in Cosmetics Studio) to receive immediately!
+                Open Star Client in-game (or click Sync in Cosmetics Studio) to receive immediately.
               </div>
             </div>
           </div>
@@ -268,35 +287,37 @@ export const StorePage: React.FC = () => {
           {coinPacks.map((pack) => (
             <div
               key={pack.sku}
-              className={`glass-card glass-card-hover rounded-2xl p-6 flex flex-col justify-between relative ${
-                pack.featured ? 'border-amber-400/50 bg-gradient-to-b from-amber-500/10 to-slate-900/90' : ''
+              className={`glass-card glass-card-gold-hover rounded-xl p-6 flex flex-col justify-between relative ${
+                pack.featured ? 'border-amber-400/45' : ''
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-4">
-                  <span className="text-3xl">🪙</span>
+                  <span className="text-2xl leading-none">🪙</span>
                   {pack.badge && (
-                    <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/35">
                       {pack.badge}
                     </span>
                   )}
                 </div>
-                <div className="text-2xl font-black text-amber-300">{pack.coins_amount.toLocaleString()} 🪙</div>
-                <div className="text-sm font-bold text-white mt-0.5">{pack.subtitle}</div>
+                <div className="font-display text-2xl font-bold text-amber-300">
+                  {pack.coins_amount.toLocaleString()} 🪙
+                </div>
+                <div className="text-sm font-semibold text-white mt-0.5">{pack.subtitle}</div>
                 <p className="text-xs text-slate-400 mt-3 leading-relaxed">{pack.description}</p>
               </div>
 
               <div className="mt-6 pt-4 border-t border-slate-800/80 space-y-3">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-2xl font-black text-white">{formatEur(pack.price_cents)}</span>
-                  <span className="text-[11px] text-slate-500">One-time</span>
+                  <span className="font-display text-2xl font-bold text-white">{formatEur(pack.price_cents)}</span>
+                  <span className="text-[11px] text-slate-500 font-mono">ONE-TIME</span>
                 </div>
                 <button
                   onClick={() => setCheckoutProduct(pack)}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm transition flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-2"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  <span>Buy Now</span>
+                  <span>Buy Coins</span>
                 </button>
               </div>
             </div>
@@ -306,89 +327,104 @@ export const StorePage: React.FC = () => {
 
       {/* TAB 2: RANKS & BUNDLES */}
       {tab === 'RANKS' && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {rankAndBundles.map((prod) => {
-              const isRank = prod.category === 'RANK';
-              return (
-                <div
-                  key={prod.sku}
-                  className={`glass-card glass-card-hover rounded-2xl p-7 flex flex-col justify-between ${
-                    prod.featured
-                      ? 'border-purple-400/50 bg-gradient-to-b from-purple-500/15 via-slate-900/90 to-slate-900/95'
-                      : ''
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <div className="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300">
-                        {isRank ? <Crown className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
-                      </div>
-                      {prod.badge && (
-                        <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/40">
-                          {prod.badge}
-                        </span>
-                      )}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {rankAndBundles.map((prod) => {
+            const isRank = prod.category === 'RANK';
+            const isGoldFeatured = Boolean(prod.featured);
+            return (
+              <div
+                key={prod.sku}
+                className={`glass-card ${
+                  isGoldFeatured ? 'glass-card-gold-hover border-amber-400/45' : 'glass-card-hover'
+                } rounded-xl p-6 sm:p-7 flex flex-col justify-between`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div
+                      className={`w-10 h-10 rounded-lg border flex items-center justify-center ${
+                        isGoldFeatured
+                          ? 'bg-amber-500/15 border-amber-400/35 text-amber-300'
+                          : 'bg-sky-500/15 border-sky-400/35 text-sky-300'
+                      }`}
+                    >
+                      {isRank ? <Crown className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
                     </div>
-
-                    <h3 className="text-xl font-black text-white">{prod.name}</h3>
-                    <div className="text-xs font-semibold text-purple-300 mt-0.5">{prod.subtitle}</div>
-                    <p className="text-sm text-slate-300 mt-3 leading-relaxed">{prod.description}</p>
-
-                    {isRank && (
-                      <ul className="mt-5 space-y-2 text-xs text-slate-200">
-                        <li className="flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span>Access to Mythic Animated Capes</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span>16-Segment Wavey Cape Physics Controls</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span>Permanent 25% Star Coin Shop Discount</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span>Colored ⭐ Premium Nametag &amp; Tab Badge</span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span>Bonus +{prod.coins_amount.toLocaleString()} 🪙 Star Coins</span>
-                        </li>
-                      </ul>
+                    {prod.badge && (
+                      <span
+                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                          isGoldFeatured
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-400/35'
+                            : 'bg-sky-500/15 text-sky-300 border-sky-400/35'
+                        }`}
+                      >
+                        {prod.badge}
+                      </span>
                     )}
                   </div>
 
-                  <div className="mt-7 pt-4 border-t border-slate-800 flex items-center justify-between gap-4">
-                    <div className="text-2xl font-black text-white">{formatEur(prod.price_cents)}</div>
-                    <button
-                      onClick={() => setCheckoutProduct(prod)}
-                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 text-white font-bold text-sm transition"
-                    >
-                      Purchase
-                    </button>
+                  <h3 className="font-display text-xl font-bold text-white">{prod.name}</h3>
+                  <div className={`text-xs font-semibold mt-0.5 ${isGoldFeatured ? 'text-amber-300' : 'text-sky-300'}`}>
+                    {prod.subtitle}
                   </div>
+                  <p className="text-sm text-slate-300 mt-3 leading-relaxed">{prod.description}</p>
+
+                  {isRank && (
+                    <ul className="mt-5 space-y-2 text-xs text-slate-200">
+                      <li className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Access to Mythic Animated Capes</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>16-Segment Wavey Cape Physics Controls</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Permanent 25% Star Coin Shop Discount</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Colored Premium Nametag &amp; Tab Badge</span>
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>Bonus +{prod.coins_amount.toLocaleString()} 🪙 Star Coins</span>
+                      </li>
+                    </ul>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="mt-7 pt-4 border-t border-slate-800/80 flex items-center justify-between gap-4">
+                  <div className="font-display text-2xl font-bold text-white">{formatEur(prod.price_cents)}</div>
+                  <button
+                    onClick={() => setCheckoutProduct(prod)}
+                    className={`px-5 py-2.5 rounded-lg font-bold text-sm transition ${
+                      isGoldFeatured
+                        ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                        : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                    }`}
+                  >
+                    Purchase
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
       {/* TAB 3: WEB COSMETICS SHOP (SPEND STAR COINS) */}
       {tab === 'COSMETICS' && (
         <div className="space-y-6">
-          <div className="glass-card rounded-2xl p-4 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="glass-card rounded-xl p-4 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
             <div className="flex flex-wrap gap-1.5">
               {(['ALL', 'CAPE', 'WINGS', 'HEADWEAR', 'TRAIL'] as const).map((tp) => (
                 <button
                   key={tp}
                   onClick={() => setCosType(tp)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
                     cosType === tp
-                      ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
+                      ? 'bg-sky-500/15 text-sky-300 border-sky-400/45'
                       : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-white'
                   }`}
                 >
@@ -437,51 +473,53 @@ export const StorePage: React.FC = () => {
               return (
                 <div
                   key={item.id}
-                  className="glass-card rounded-2xl p-4 flex items-center gap-4 border-l-4 transition hover:border-slate-600"
-                  style={{ borderLeftColor: rarityColor }}
+                  className="glass-card glass-card-hover rounded-xl overflow-hidden flex flex-col"
                 >
-                  <CapeThumbnail item={item} size="md" />
+                  <div className="h-[2px] w-full" style={{ backgroundColor: rarityColor }} />
+                  <div className="p-4 flex items-center gap-4 flex-1">
+                    <CapeThumbnail item={item} size="md" />
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-white text-sm truncate">{item.displayName}</span>
-                      <span
-                        className="text-[10px] font-extrabold px-1.5 py-0.5 rounded"
-                        style={{ color: rarityColor, backgroundColor: `${rarityColor}22` }}
-                      >
-                        {item.isAnimated ? 'MYTHIC ANIM' : item.rarity}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-1 line-clamp-2">{item.description}</p>
-
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      {owned ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400">
-                          <Check className="w-3.5 h-3.5" /> {isStaffFree ? 'Staff Unlocked' : 'Owned'}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-display font-bold text-white text-sm truncate">{item.displayName}</span>
+                        <span
+                          className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded"
+                          style={{ color: rarityColor, backgroundColor: `${rarityColor}1e` }}
+                        >
+                          {item.isAnimated ? 'MYTHIC ANIM' : item.rarity}
                         </span>
-                      ) : lockedByRank ? (
-                        <button
-                          onClick={() => setTab('RANKS')}
-                          className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-400/40 hover:bg-purple-500/30 transition"
-                        >
-                          <Lock className="w-3 h-3" /> Requires Premium
-                        </button>
-                      ) : (
-                        <button
-                          disabled={busy}
-                          onClick={() => handleUnlockCosmetic(item)}
-                          className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-lg border transition ${
-                            activeMc && canAfford
-                              ? 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border-amber-400/50'
-                              : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
-                          }`}
-                        >
-                          <span>Unlock 🪙 {price.toLocaleString()}</span>
-                          {discounted && (
-                            <span className="text-[10px] line-through text-slate-500">{item.basePrice}</span>
-                          )}
-                        </button>
-                      )}
+                      </div>
+                      <p className="text-xs text-slate-400 mt-1 line-clamp-2">{item.description}</p>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        {owned ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+                            <Check className="w-3.5 h-3.5" /> {isStaffFree ? 'Staff Unlocked' : 'Owned'}
+                          </span>
+                        ) : lockedByRank ? (
+                          <button
+                            onClick={() => setTab('RANKS')}
+                            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-400/35 hover:bg-amber-500/25 transition"
+                          >
+                            <Lock className="w-3 h-3" /> Requires Premium
+                          </button>
+                        ) : (
+                          <button
+                            disabled={busy}
+                            onClick={() => handleUnlockCosmetic(item)}
+                            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-md border transition ${
+                              activeMc && canAfford
+                                ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border-amber-400/45'
+                                : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'
+                            }`}
+                          >
+                            <span>Unlock 🪙 {price.toLocaleString()}</span>
+                            {discounted && (
+                              <span className="text-[10px] line-through text-slate-500">{item.basePrice}</span>
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -494,9 +532,9 @@ export const StorePage: React.FC = () => {
       {/* Checkout Confirmation Modal */}
       {checkoutProduct && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-card rounded-2xl max-w-md w-full p-6 space-y-5 border-sky-400/40">
+          <div className="glass-card rounded-xl max-w-md w-full p-6 space-y-5 border-sky-400/35">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-extrabold text-white">
+              <div className="flex items-center gap-2 font-display font-bold text-white">
                 <CreditCard className="w-5 h-5 text-sky-400" />
                 <span>Confirm Store Checkout</span>
               </div>
@@ -505,15 +543,17 @@ export const StorePage: React.FC = () => {
               </button>
             </div>
 
-            <div className="bg-slate-950/80 rounded-xl p-4 border border-slate-800 space-y-2">
+            <div className="surface-subtle rounded-lg p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-white">{checkoutProduct.name}</span>
-                <span className="text-lg font-black text-amber-300">{formatEur(checkoutProduct.price_cents)}</span>
+                <span className="font-display font-bold text-white">{checkoutProduct.name}</span>
+                <span className="font-display text-lg font-bold text-amber-300">
+                  {formatEur(checkoutProduct.price_cents)}
+                </span>
               </div>
               <p className="text-xs text-slate-400">{checkoutProduct.description}</p>
               <div className="pt-2 border-t border-slate-800/80 text-xs flex items-center justify-between">
                 <span className="text-slate-400">Recipient MC Account:</span>
-                <span className="font-bold text-sky-300">
+                <span className="font-semibold text-sky-300">
                   {giftMode || !activeMc ? giftUsername || '(Enter username below)' : activeMc.username}
                 </span>
               </div>
@@ -529,28 +569,28 @@ export const StorePage: React.FC = () => {
                   value={giftUsername}
                   onChange={(e) => setGiftUsername(e.target.value)}
                   placeholder="e.g. Steve"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-sky-400 focus:outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:border-sky-400 focus:outline-none"
                 />
               </div>
             )}
 
-            <div className="rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 text-xs text-sky-200 leading-relaxed">
+            <div className="rounded-lg bg-sky-500/10 border border-sky-400/25 p-3 text-xs text-sky-200 leading-relaxed">
               {stripeConfigured
                 ? 'Live Stripe Checkout is configured.'
-                : 'Sandbox / Demo Checkout is active — completes instantly with zero real charge so you can test live Web → Minecraft sync right away!'}
+                : 'Sandbox / Demo Checkout is active — completes instantly with zero real charge so you can test live Web → Minecraft sync right away.'}
             </div>
 
             <div className="flex gap-3">
               <button
                 disabled={busy}
                 onClick={handleCheckout}
-                className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm transition disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm transition disabled:opacity-50"
               >
                 {busy ? 'Processing...' : `Complete Checkout (${formatEur(checkoutProduct.price_cents)})`}
               </button>
               <button
                 onClick={() => setCheckoutProduct(null)}
-                className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition"
+                className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition"
               >
                 Cancel
               </button>

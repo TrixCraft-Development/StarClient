@@ -159,13 +159,13 @@ export const AdminPage: React.FC = () => {
   const m = data?.metrics || { totalUsers: 0, totalMc: 0, totalOrders: 0, revenueCents: 0, totalDownloads: 0 };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300">
-          <Shield className="w-6 h-6" />
+        <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-rose-300">
+          <Shield className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-3xl font-black text-white">Star Client Owner Admin</h1>
+          <h1 className="font-display text-3xl font-bold text-white">Star Client Owner Admin</h1>
           <p className="text-xs text-slate-400">
             Manage live player ranks, Star Coins grants, promo codes, news, and release changelogs.
           </p>
@@ -176,19 +176,19 @@ export const AdminPage: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
           { label: 'Web Users', value: m.totalUsers, icon: Users, color: 'text-sky-400' },
-          { label: 'MC Accounts', value: m.totalMc, icon: Shield, color: 'text-purple-400' },
-          { label: 'Store Orders', value: m.totalOrders, icon: ShoppingBag, color: 'text-emerald-400' },
+          { label: 'MC Accounts', value: m.totalMc, icon: Shield, color: 'text-sky-400' },
+          { label: 'Store Orders', value: m.totalOrders, icon: ShoppingBag, color: 'text-slate-300' },
           { label: 'Revenue (Sandbox)', value: formatEur(m.revenueCents), icon: Coins, color: 'text-amber-300' },
-          { label: 'JAR Downloads', value: m.totalDownloads, icon: Download, color: 'text-cyan-300' },
+          { label: 'JAR Downloads', value: m.totalDownloads, icon: Download, color: 'text-slate-300' },
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.label} className="glass-card rounded-2xl p-4 space-y-1">
+            <div key={card.label} className="glass-card rounded-xl p-4 space-y-1">
               <div className="flex items-center justify-between text-xs text-slate-400">
                 <span>{card.label}</span>
                 <Icon className={`w-4 h-4 ${card.color}`} />
               </div>
-              <div className="text-2xl font-black text-white">{card.value}</div>
+              <div className="font-display text-2xl font-bold text-white">{card.value}</div>
             </div>
           );
         })}
@@ -219,8 +219,8 @@ export const AdminPage: React.FC = () => {
 
       {tab === 'PLAYERS' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <form onSubmit={submitPlayerGrant} className="glass-card rounded-2xl p-6 space-y-4">
-            <h2 className="text-base font-extrabold text-white">Grant Coins / Rank / Cosmetic</h2>
+          <form onSubmit={submitPlayerGrant} className="glass-card rounded-xl p-6 space-y-4">
+            <h2 className="font-display text-base font-bold text-white">Grant Coins / Rank / Cosmetic</h2>
             <div>
               <label className="block text-xs text-slate-300 mb-1">Minecraft Username or UUID</label>
               <input
@@ -272,8 +272,8 @@ export const AdminPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="glass-card rounded-2xl p-6 lg:col-span-2 overflow-x-auto">
-            <h2 className="text-base font-extrabold text-white mb-4">Registered Minecraft Accounts</h2>
+          <div className="glass-card rounded-xl p-6 lg:col-span-2 overflow-x-auto">
+            <h2 className="font-display text-base font-bold text-white mb-4">Registered Minecraft Accounts</h2>
             <table className="w-full text-left text-xs">
               <thead className="text-slate-400 border-b border-slate-800">
                 <tr>
@@ -306,8 +306,8 @@ export const AdminPage: React.FC = () => {
 
       {tab === 'PROMOS' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <form onSubmit={submitPromo} className="glass-card rounded-2xl p-6 space-y-4">
-            <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+          <form onSubmit={submitPromo} className="glass-card rounded-xl p-6 space-y-4">
+            <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
               <Plus className="w-4 h-4 text-amber-400" /> Create Promo / Gift Code
             </h2>
             <input
@@ -356,8 +356,8 @@ export const AdminPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="glass-card rounded-2xl p-6 lg:col-span-2 space-y-3">
-            <h2 className="text-base font-extrabold text-white">Active Promo Codes</h2>
+          <div className="glass-card rounded-xl p-6 lg:col-span-2 space-y-3">
+            <h2 className="font-display text-base font-bold text-white">Active Promo Codes</h2>
             {(data?.promoCodes || []).map((c: any) => (
               <div
                 key={c.code}
@@ -383,8 +383,8 @@ export const AdminPage: React.FC = () => {
       )}
 
       {tab === 'NEWS' && (
-        <form onSubmit={submitNews} className="glass-card rounded-2xl p-6 max-w-3xl space-y-4">
-          <h2 className="text-lg font-extrabold text-white">Publish News Article</h2>
+        <form onSubmit={submitNews} className="glass-card rounded-xl p-6 max-w-3xl space-y-4">
+          <h2 className="font-display text-lg font-bold text-white">Publish News Article</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               required
@@ -436,8 +436,8 @@ export const AdminPage: React.FC = () => {
       )}
 
       {tab === 'CHANGELOG' && (
-        <form onSubmit={submitChangelog} className="glass-card rounded-2xl p-6 max-w-3xl space-y-4">
-          <h2 className="text-lg font-extrabold text-white">Publish Version Changelog</h2>
+        <form onSubmit={submitChangelog} className="glass-card rounded-xl p-6 max-w-3xl space-y-4">
+          <h2 className="font-display text-lg font-bold text-white">Publish Version Changelog</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               required
