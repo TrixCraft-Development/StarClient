@@ -11,7 +11,9 @@ import net.starclient.StarClient;
 import net.starclient.cosmetics.CapeCosmetic;
 import net.starclient.cosmetics.CosmeticManager;
 import net.starclient.cosmetics.StarCosmeticLayer;
+import net.starclient.module.ClientProfiler;
 import net.starclient.module.NametagsPlusState;
+import net.starclient.module.PerformanceState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -40,6 +42,19 @@ public abstract class AvatarRendererMixin {
             at = @At("TAIL")
     )
     private void applyCosmeticCape(Avatar entity, AvatarRenderState state, float partialTicks, CallbackInfo ci) {
+        if (PerformanceState.shouldApplyPlayerCosmeticLod(state)) {
+            state.showCape = false;
+            state.showHat = false;
+            state.showJacket = false;
+            state.showLeftSleeve = false;
+            state.showRightSleeve = false;
+            state.showLeftPants = false;
+            state.showRightPants = false;
+            state.showExtraEars = false;
+            state.arrowCount = 0;
+            state.stingerCount = 0;
+            ClientProfiler.incPlayerLayersCulled();
+        }
         StarClient mod = StarClient.getInstance();
         if (mod == null) return;
         if (entity != Minecraft.getInstance().player) return;

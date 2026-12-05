@@ -959,29 +959,46 @@ public class ClickGuiScreen extends Screen {
         Setting<?> setting = item.setting;
         if (setting == null) return;
 
+        String lockReason = setting.getLockReason();
+        boolean settingLocked = lockReason != null;
         boolean hovered = item.contains(mouseX, mouseY);
         GuiRenderUtils.fillRoundedRect(extractor, item.x, item.y, item.width, item.height, 6,
-                hovered ? menuSurfaceHover() : menuSurface());
+                (!settingLocked && hovered) ? menuSurfaceHover() : menuSurface());
         GuiRenderUtils.drawRoundedOutline(extractor, item.x, item.y, item.width, item.height, 6,
-                hovered ? GuiRenderUtils.withAlpha(menuAccent(), 110) : menuBorder());
+                settingLocked ? 0x3364748B : (hovered ? GuiRenderUtils.withAlpha(menuAccent(), 110) : menuBorder()));
 
         if (hovered && pendingTooltipTitle == null) {
-            setTooltip(setting.getName(), setting.getDescription());
+            if (settingLocked) {
+                setTooltip(setting.getName() + " (Locked: " + lockReason + ")", setting.getDescription());
+            } else {
+                setTooltip(setting.getName(), setting.getDescription());
+            }
         }
 
         switch (setting) {
             case BooleanSetting booleanSetting -> {
-                GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 8, 0xFFE2E8F0);
-                float target = booleanSetting.getValue() ? 1.0F : 0.0F;
-                float anim = boolSettingAnimMap.getOrDefault(setting, target);
-                anim += (target - anim) * 0.25F;
-                boolSettingAnimMap.put(setting, anim);
+                int labelColor = settingLocked ? 0xFF64748B : 0xFFE2E8F0;
+                GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 8, labelColor);
+                if (settingLocked) {
+                    String badge = "🔒 " + lockReason;
+                    int bw = GuiRenderUtils.textWidth(this.font, badge) + 8;
+                    int bx = item.x + item.width - bw - 6;
+                    int by = item.y + 5;
+                    GuiRenderUtils.fillRoundedRect(extractor, bx, by, bw, 14, 4, menuBgDark());
+                    GuiRenderUtils.drawRoundedOutline(extractor, bx, by, bw, 14, 4, 0x5564748B);
+                    GuiRenderUtils.drawCenteredText(extractor, this.font, badge, bx + bw / 2, by + 3, 0xFF94A3B8);
+                } else {
+                    float target = booleanSetting.getValue() ? 1.0F : 0.0F;
+                    float anim = boolSettingAnimMap.getOrDefault(setting, target);
+                    anim += (target - anim) * 0.25F;
+                    boolSettingAnimMap.put(setting, anim);
 
-                int swW = 26;
-                int swH = 14;
-                int swX = item.x + item.width - swW - 8;
-                int swY = item.y + (item.height - swH) / 2;
-                GuiRenderUtils.drawToggleSwitch(extractor, swX, swY, swW, swH, anim, menuAccent(), 0xFF334155);
+                    int swW = 26;
+                    int swH = 14;
+                    int swX = item.x + item.width - swW - 8;
+                    int swY = item.y + (item.height - swH) / 2;
+                    GuiRenderUtils.drawToggleSwitch(extractor, swX, swY, swW, swH, anim, menuAccent(), 0xFF334155);
+                }
             }
             case ColorModeSetting colorSetting -> {
                 GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 7, 0xFFE2E8F0);
@@ -1026,22 +1043,31 @@ public class ClickGuiScreen extends Screen {
                     int segW = (totalW - segGap * (modes.size() - 1)) / modes.size();
                     for (int i = 0; i < modes.size(); i++) {
                         String opt = modes.get(i);
+                        String optLock = settingLocked ? lockReason : modeSetting.getOptionLockReason(opt);
+                        boolean optLocked = optLock != null;
                         int sx = item.x + 8 + i * (segW + segGap);
                         boolean active = opt.equalsIgnoreCase(modeSetting.getValue());
                         boolean segHover = isHovered(mouseX, mouseY, sx, segY, segW, segH);
-                        int bg = active ? menuAccentDark() : (segHover ? menuBgLight() : menuBgDark());
+                        int bg = active ? menuAccentDark() : ((!optLocked && segHover) ? menuBgLight() : menuBgDark());
                         GuiRenderUtils.fillRoundedRect(extractor, sx, segY, segW, segH, 4, bg);
                         GuiRenderUtils.drawRoundedOutline(extractor, sx, segY, segW, segH, 4,
-                                active ? menuAccent() : menuBorder());
-                        String label = GuiRenderUtils.truncate(this.font, opt, segW - 6);
+                                active ? menuAccent() : (optLocked ? 0x3364748B : menuBorder()));
+                        String rawLabel = optLocked ? ("🔒 " + opt) : opt;
+                        String label = GuiRenderUtils.truncate(this.font, rawLabel, segW - 6);
                         GuiRenderUtils.drawCenteredText(extractor, this.font, label, sx + segW / 2, segY + 4,
-                                active ? 0xFFFFFFFF : (segHover ? 0xFFE2E8F0 : 0xFF94A3B8));
+                                optLocked ? 0xFF64748B : (active ? 0xFFFFFFFF : (segHover ? 0xFFE2E8F0 : 0xFF94A3B8)));
+                        if (optLocked && segHover) {
+                            setTooltip(opt + " (Locked)", "Requires " + optLock);
+                        }
                     }
                 } else {
                     // Expandable dropdown mode selector
-                    GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 8, 0xFFE2E8F0);
-                    boolean isExpanded = (expandedDropdown == modeSetting);
-                    String valLabel = modeSetting.getValue() + (isExpanded ? " ▴" : " ▾");
+                    GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 8,
+                            settingLocked ? 0xFF64748B : 0xFFE2E8F0);
+                    boolean isExpanded = !settingLocked && (expandedDropdown == modeSetting);
+                    String valLabel = settingLocked
+                            ? ("🔒 " + lockReason)
+                            : (modeSetting.getValue() + (isExpanded ? " ▴" : " ▾"));
                     int pillW = Math.min(item.width / 2, GuiRenderUtils.textWidth(this.font, valLabel) + 12);
                     int pillX = item.x + item.width - pillW - 6;
                     int pillY = item.y + 4;
@@ -1051,30 +1077,48 @@ public class ClickGuiScreen extends Screen {
                             isExpanded ? menuAccent() : menuBorder());
                     GuiRenderUtils.drawCenteredText(extractor, this.font,
                             GuiRenderUtils.truncate(this.font, valLabel, pillW - 6),
-                            pillX + pillW / 2, pillY + 4, isExpanded ? 0xFFFFFFFF : menuAccent());
+                            pillX + pillW / 2, pillY + 4, settingLocked ? 0xFF94A3B8 : (isExpanded ? 0xFFFFFFFF : menuAccent()));
 
                     if (isExpanded) {
                         int optY = item.y + 24;
                         for (String opt : modes) {
+                            String optLock = modeSetting.getOptionLockReason(opt);
+                            boolean optLocked = optLock != null;
                             boolean active = opt.equalsIgnoreCase(modeSetting.getValue());
                             boolean optHover = isHovered(mouseX, mouseY, item.x + 6, optY, item.width - 12, 16);
                             GuiRenderUtils.fillRoundedRect(extractor, item.x + 6, optY, item.width - 12, 16, 4,
-                                    active ? menuAccentDark() : (optHover ? menuBgLight() : menuBgDark()));
-                            String prefix = active ? "● " : "  ";
-                            GuiRenderUtils.drawText(extractor, this.font, prefix + opt, item.x + 12, optY + 4,
-                                    active ? 0xFFFFFFFF : (optHover ? 0xFFE2E8F0 : 0xFF94A3B8));
+                                    active ? menuAccentDark() : ((!optLocked && optHover) ? menuBgLight() : menuBgDark()));
+                            if (optLocked) {
+                                String lockBadge = "🔒 " + optLock;
+                                int lw = GuiRenderUtils.textWidth(this.font, lockBadge);
+                                int maxOptW = Math.max(24, item.width - 28 - lw);
+                                GuiRenderUtils.drawText(extractor, this.font,
+                                        GuiRenderUtils.truncate(this.font, "  " + opt, maxOptW),
+                                        item.x + 12, optY + 4, 0xFF64748B);
+                                GuiRenderUtils.drawText(extractor, this.font, lockBadge,
+                                        item.x + item.width - lw - 12, optY + 4, 0xFF94A3B8);
+                                if (optHover) {
+                                    setTooltip(opt + " (Locked)", "Requires " + optLock);
+                                }
+                            } else {
+                                String prefix = active ? "● " : "  ";
+                                GuiRenderUtils.drawText(extractor, this.font, prefix + opt, item.x + 12, optY + 4,
+                                        active ? 0xFFFFFFFF : (optHover ? 0xFFE2E8F0 : 0xFF94A3B8));
+                            }
                             optY += 18;
                         }
                     }
                 }
             }
             case NumberSetting numberSetting -> {
-                GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 6, 0xFFE2E8F0);
-                String valStr = formatValue(numberSetting.getValue());
+                GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 6,
+                        settingLocked ? 0xFF64748B : 0xFFE2E8F0);
+                String valStr = settingLocked ? ("🔒 " + lockReason) : formatValue(numberSetting.getValue());
                 int badgeW = GuiRenderUtils.textWidth(this.font, valStr) + 10;
                 int badgeX = item.x + item.width - badgeW - 6;
                 GuiRenderUtils.fillRoundedRect(extractor, badgeX, item.y + 4, badgeW, 12, 4, menuBgDark());
-                GuiRenderUtils.drawCenteredText(extractor, this.font, valStr, badgeX + badgeW / 2, item.y + 6, menuAccent());
+                GuiRenderUtils.drawCenteredText(extractor, this.font, valStr, badgeX + badgeW / 2, item.y + 6,
+                        settingLocked ? 0xFF94A3B8 : menuAccent());
 
                 int trackX = item.x + 8;
                 int trackW = item.width - 16;
@@ -1086,11 +1130,14 @@ public class ClickGuiScreen extends Screen {
                 double t = range <= 0 ? 0 : (numberSetting.getValue() - numberSetting.getMin()) / range;
                 t = Math.clamp(t, 0.0, 1.0);
                 int fillW = Math.max(4, (int) Math.round(trackW * t));
-                GuiRenderUtils.fillRoundedRect(extractor, trackX, trackY, fillW, trackH, 2, menuAccent());
+                GuiRenderUtils.fillRoundedRect(extractor, trackX, trackY, fillW, trackH, 2,
+                        settingLocked ? 0xFF475569 : menuAccent());
 
                 int knobX = trackX + (int) Math.round((trackW - 8) * t);
-                GuiRenderUtils.fillRoundedRect(extractor, knobX, trackY - 2, 8, 8, 4, 0xFFFFFFFF);
-                GuiRenderUtils.drawRoundedOutline(extractor, knobX, trackY - 2, 8, 8, 4, menuAccent());
+                GuiRenderUtils.fillRoundedRect(extractor, knobX, trackY - 2, 8, 8, 4,
+                        settingLocked ? 0xFF94A3B8 : 0xFFFFFFFF);
+                GuiRenderUtils.drawRoundedOutline(extractor, knobX, trackY - 2, 8, 8, 4,
+                        settingLocked ? 0xFF475569 : menuAccent());
             }
             case TextSetting textSetting -> {
                 GuiRenderUtils.drawText(extractor, this.font, setting.getName(), item.x + 8, item.y + 8, 0xFFE2E8F0);
@@ -1407,6 +1454,11 @@ public class ClickGuiScreen extends Screen {
                 case "Hypixel API Key" -> {
                     curY += 4;
                     items.add(DrawerItem.header("Integrations & API", x, curY, width));
+                    curY += 22;
+                }
+                case "Async DataFixer Startup" -> {
+                    curY += 4;
+                    items.add(DrawerItem.header("Fast Startup & Diagnostics", x, curY, width));
                     curY += 22;
                 }
                 case "Experimental Features" -> {
@@ -1946,6 +1998,13 @@ public class ClickGuiScreen extends Screen {
 
     private void handleSettingItemClick(DrawerItem item, double mouseX, double mouseY, int button, boolean inDrawer) {
         Setting<?> setting = item.setting;
+        if (setting == null) return;
+        String lockReason = setting.getLockReason();
+        if (lockReason != null) {
+            ToastNotificationManager.pushToast("setting:locked:" + setting.getName(),
+                    setting.getName() + " Locked", "Requires " + lockReason, "LOCK", 0xFF94A3B8, 2200L);
+            return;
+        }
         if (setting instanceof BooleanSetting booleanSetting) {
             if ("Experimental Features".equals(booleanSetting.getName()) && !booleanSetting.getValue()) {
                 this.showExperimentalConfirmModal = true;
@@ -1996,7 +2055,14 @@ public class ClickGuiScreen extends Screen {
                 for (int i = 0; i < modes.size(); i++) {
                     int sx = item.x + 8 + i * (segW + segGap);
                     if (isHovered(mouseX, mouseY, sx, segY, segW, segH)) {
-                        modeSetting.setValue(modes.get(i));
+                        String opt = modes.get(i);
+                        String optLock = modeSetting.getOptionLockReason(opt);
+                        if (optLock != null) {
+                            ToastNotificationManager.pushToast("mode:locked:" + opt,
+                                    opt + " Locked", "Requires " + optLock, "LOCK", 0xFF94A3B8, 2200L);
+                            return;
+                        }
+                        modeSetting.setValue(opt);
                         return;
                     }
                 }
@@ -2006,6 +2072,12 @@ public class ClickGuiScreen extends Screen {
                     int optY = item.y + 24;
                     for (String opt : modes) {
                         if (isHovered(mouseX, mouseY, item.x + 6, optY, item.width - 12, 16)) {
+                            String optLock = modeSetting.getOptionLockReason(opt);
+                            if (optLock != null) {
+                                ToastNotificationManager.pushToast("mode:locked:" + opt,
+                                        opt + " Locked", "Requires " + optLock, "LOCK", 0xFF94A3B8, 2200L);
+                                return;
+                            }
                             modeSetting.setValue(opt);
                             expandedDropdown = null;
                             return;

@@ -95,10 +95,20 @@ public class ModuleManager {
     private final Map<String, Module> modulesByExactName = new HashMap<>();
     private final Map<String, Module> modulesByName = new HashMap<>();
     private List<Module> cachedSortedActiveModules = List.of();
+    private Module[] cachedEnabledModules = new Module[0];
+    private Module[] cachedBoundKeyModules = new Module[0];
+    private Module[] cachedHoldModules = new Module[0];
     private static volatile boolean activeModulesDirty = true;
+    private static volatile boolean enabledTickListDirty = true;
+    private static volatile boolean keyBindModulesDirty = true;
 
     public static void markActiveModulesDirty() {
         activeModulesDirty = true;
+        enabledTickListDirty = true;
+    }
+
+    public static void markKeyBindModulesDirty() {
+        keyBindModulesDirty = true;
     }
 
     /** How long a key-triggered Hypixel lookup waits before giving up. */
@@ -2560,7 +2570,89 @@ public class ModuleManager {
                 addSetting(new NumberSetting("AFK Delay (s)", "Seconds of inactivity before AFK FPS throttling activates", 60.0, 15.0, 300.0, 15.0));
                 addSetting(new NumberSetting("AFK Max FPS", "Maximum FPS while AFK / idle", 20.0, 5.0, 60.0, 5.0));
 
+                // 10. Performance Engine 3.0 — Smart Animations, Tick/Sound/Particle Culling & Faces
+                addSetting(new BooleanSetting("Smart Animated Textures", "Throttle animated atlas frame uploads (auto-disabled if Sodium is present)", true));
+                addSetting(new NumberSetting("Animation Tick Divider", "Update animated block/item/particle textures once every N ticks", 2.0, 1.0, 6.0, 1.0));
+                addSetting(new BooleanSetting("Expanded Face Culling", "Cull hidden interior faces between adjacent ice, glass, and submerged fluid blocks", true));
+                addSetting(new BooleanSetting("Cull Occluded Particles", "Skip extracting particle quads hidden behind solid opaque walls or fog", true));
+                addSetting(new BooleanSetting("Throttle Distant Entity Ticks", "Reduce client animation tick rate for distant or occluded non-player entities", true));
+                addSetting(new BooleanSetting("Throttle Distant Block Ticks", "Reduce client visual tick rate for distant ticking block entities", true));
+                addSetting(new BooleanSetting("Sound Distance & Budget Culling", "Drop distant or over-budget positional world sounds before OpenAL allocation", true));
+                addSetting(new NumberSetting("Max Concurrent Sounds", "Maximum simultaneous active sound channels before distant sounds are dropped", 48.0, 16.0, 128.0, 4.0));
+
+                // 11. Opt-In Aggressive Optimizations (Off by Default)
+                addSetting(new BooleanSetting("Dynamic Render Distance", "Automatically step render distance down/up within your Min–Max bounds to maintain Target FPS", false));
+                addSetting(new NumberSetting("Min Dynamic Render Distance", "Lowest chunk radius allowed for Dynamic Render Distance", 6.0, 4.0, 16.0, 1.0));
+                addSetting(new NumberSetting("Max Dynamic Render Distance", "Highest chunk radius allowed for Dynamic Render Distance", 16.0, 6.0, 32.0, 1.0));
+                addSetting(new BooleanSetting("Seamless Render Distance", "Resize render distance incrementally without reloading inner chunks, with a grace cache and smooth fog transition", true));
+                addSetting(new NumberSetting("Chunk Cache Grace (s)", "Seconds to keep hidden outer-ring chunks cached in VRAM before freeing after shrinking render distance (0 = free immediately)", 15.0, 0.0, 60.0, 1.0));
+                addSetting(new BooleanSetting("Fast Clouds", "Force flat Fast clouds instead of 3D Fancy clouds", false));
+                addSetting(new BooleanSetting("Simplified Distant Mobs", "Freeze walk limb animation on distant non-player mobs", false));
+                addSetting(new NumberSetting("Simplified Mob Distance", "Distance in blocks beyond which distant mob limb animations simplify", 28.0, 12.0, 64.0, 4.0));
+                addSetting(new BooleanSetting("Reduce Biome Blend", "Temporarily set Biome Blend Radius to Fast (0) while Performance is active", false));
+                addSetting(new BooleanSetting("Hide Sheltered Weather", "Skip weather column rendering when completely sheltered underground", false));
+                addSetting(new BooleanSetting("Disable Distant Glint", "Disable enchantment glint shader passes on distant entities and dropped items", false));
+                addSetting(new NumberSetting("Glint Max Distance", "Maximum distance in blocks to render item & armor enchantment glint", 20.0, 6.0, 64.0, 2.0));
+
+                // 12. Performance Engine 3.5 — Smart HUD Caching, Lobby Player LOD, Adaptive DH & GC Diagnostics
+                addSetting(new BooleanSetting("Smart HUD Caching", "Cache formatted HUD widget text and widths at ~10 Hz to eliminate high-FPS string GC churn", true));
+                addSetting(new BooleanSetting("Player Cosmetic Layer LOD", "Hide distant players' capes, cosmetics, outer skin layers, and stuck arrows beyond Player LOD Distance", true));
+                addSetting(new NumberSetting("Player LOD Distance", "Distance in blocks beyond which distant player cosmetic/armor LOD engages", 32.0, 16.0, 96.0, 4.0));
+                addSetting(new BooleanSetting("Hide Distant Player Armor", "Also skip armor and held-item rendering on distant players in crowded lobbies/events", false));
+                addSetting(new BooleanSetting("Adaptive Distant Horizons", "Automatically step Distant Horizons LOD radius up/down via DhApi to maintain Target FPS (restores on exit)", false));
+                addSetting(new NumberSetting("Min DH LOD Distance", "Lowest Distant Horizons LOD chunk radius allowed under load", 64.0, 32.0, 256.0, 16.0));
+                addSetting(new NumberSetting("Max DH LOD Distance", "Highest Distant Horizons LOD chunk radius allowed", 256.0, 64.0, 512.0, 16.0));
+                addSetting(new BooleanSetting("Pause DH Gen Under Load", "Temporarily pause Distant Horizons background terrain generation during FPS dips", true));
+                addSetting(new BooleanSetting("GC & Stutter Diagnostics", "Sample JVM GC pauses and >33ms/>50ms stutter frames for Lag Inspector's Profiler tab", true));
+
+                // 13. One-Click Performance Preset
+                addSetting(new ModeSetting("Performance Preset", "One-click preset profile (switching any setting manually changes to Custom)",
+                        "Balanced", List.of("Vanilla+", "Balanced", "Esports", "Potato", "Custom")));
+
                 PerformanceState.bindSettings();
+            }
+        });
+
+        register(new Module("Resolution Scale", "Renders the 3D world (including Sodium & Distant Horizons) at a scaled resolution with FSR 1.0, CAS, or backend-locked Vulkan DLSS while keeping HUD & UI at 100%.", Category.RENDER) {
+            {
+                ResolutionScaleState.setModule(this);
+                addSetting(new ModeSetting("Upscaler", "Upscaling algorithm: FSR 1.0 & CAS run on OpenGL/Vulkan; DLSS requires Vulkan + NVIDIA RTX + DLSS DLL",
+                        ResolutionScaleState.UPSCALER_FSR1,
+                        List.of(ResolutionScaleState.UPSCALER_FSR1,
+                                ResolutionScaleState.UPSCALER_CAS,
+                                ResolutionScaleState.UPSCALER_LINEAR,
+                                ResolutionScaleState.UPSCALER_NEAREST,
+                                ResolutionScaleState.UPSCALER_DLSS))
+                        .setOptionLockReasonProvider(opt -> ResolutionScaleState.UPSCALER_DLSS.equals(opt)
+                                ? UpscalerCapabilities.getDlssSrLockReason()
+                                : null));
+                addSetting(new NumberSetting("Sharpness", "Sharpening intensity for FSR 1.0 (RCAS) and CAS Sharp upscalers",
+                        0.35, 0.00, 1.00, 0.05));
+                addSetting(new ModeSetting("Mode", "Auto Dynamic adjusts scale in 5% steps to hold Target FPS; Fixed Scale locks a constant %",
+                        "Auto Dynamic", List.of("Auto Dynamic", "Fixed Scale")));
+                addSetting(new NumberSetting("Fixed Scale (%)", "3D world render resolution percentage when Mode is Fixed Scale",
+                        80.0, 50.0, 100.0, 5.0));
+                addSetting(new NumberSetting("Target FPS", "Target framerate for Auto Dynamic resolution scaling",
+                        60.0, 30.0, 240.0, 5.0));
+                addSetting(new NumberSetting("Min Scale (%)", "Lowest internal 3D resolution percentage Auto Dynamic may step down to",
+                        65.0, 50.0, 95.0, 5.0));
+                addSetting(new NumberSetting("Max Scale (%)", "Highest internal 3D resolution percentage Auto Dynamic may scale up to",
+                        100.0, 60.0, 100.0, 5.0));
+                addSetting(new ModeSetting("DLSS Quality", "DLSS Super Resolution internal preset when Upscaler is DLSS Super Resolution",
+                        "Quality (67%)", List.of("DLAA (100%)", "Ultra Quality (77%)", "Quality (67%)", "Balanced (58%)", "Performance (50%)", "Auto Dynamic"))
+                        .setLockReasonSupplier(UpscalerCapabilities::getDlssSrLockReason));
+                addSetting(new BooleanSetting("DLSS Frame Generation (Experimental)", "NVIDIA RTX 40/50 Streamline Frame Generation on Vulkan (requires sl.interposer.dll + FG JVM Arg)", false)
+                        .setLockReasonSupplier(UpscalerCapabilities::getDlssFgLockReason));
+                addSetting(new BooleanSetting("Pause with Iris Shaders", "Automatically pause scaling while an Iris shaderpack is active", true));
+                addSetting(new BooleanSetting("Open DLSS Folder", "Opens .minecraft/config/starclient/dlss/ where optional Streamline/DLSS DLLs are placed", false));
+                addSetting(new BooleanSetting("Copy Frame Gen JVM Arg", "Copies -Dorg.lwjgl.vulkan.libname=...sl.interposer.dll for Experimental Frame Gen", false));
+                ResolutionScaleState.bindSettings();
+                setEnabled(false);
+            }
+
+            @Override
+            public void onDisable() {
+                ResolutionScaleState.requestDispose();
             }
         });
 
@@ -3593,6 +3685,8 @@ public class ModuleManager {
             modulesByName.put(module.getName().toLowerCase(Locale.ROOT), module);
         }
         activeModulesDirty = true;
+        enabledTickListDirty = true;
+        keyBindModulesDirty = true;
     }
 
     public List<Module> getModules() {
@@ -3635,21 +3729,60 @@ public class ModuleManager {
         return null;
     }
 
-    public void onTick(Minecraft client) {
-        CombatStatsTracker.updateOnTick(client.player);
-        for (Module module : modules) {
-            if (module.isEnabled()) {
-                if (!module.canUse()) {
-                    module.setEnabled(false);
-                    continue;
+    private Module[] getEnabledTickModules() {
+        if (enabledTickListDirty) {
+            List<Module> active = new ArrayList<>();
+            for (int i = 0, len = modules.size(); i < len; i++) {
+                Module m = modules.get(i);
+                if (m.isEnabled()) {
+                    active.add(m);
                 }
-                module.onTick(client);
+            }
+            cachedEnabledModules = active.toArray(new Module[0]);
+            enabledTickListDirty = false;
+        }
+        return cachedEnabledModules;
+    }
+
+    private void rebuildKeyBindCachesIfDirty() {
+        if (!keyBindModulesDirty) return;
+        List<Module> bound = new ArrayList<>();
+        List<Module> hold = new ArrayList<>();
+        for (int i = 0, len = modules.size(); i < len; i++) {
+            Module m = modules.get(i);
+            if (m.getKeyBind() != GLFW.GLFW_KEY_UNKNOWN || m.isHoldKey()) {
+                bound.add(m);
+            }
+            if (m.isHoldKey()) {
+                hold.add(m);
             }
         }
+        cachedBoundKeyModules = bound.toArray(new Module[0]);
+        cachedHoldModules = hold.toArray(new Module[0]);
+        keyBindModulesDirty = false;
+    }
+
+    public void onTick(Minecraft client) {
+        long startNs = System.nanoTime();
+        CombatStatsTracker.updateOnTick(client.player);
+        Module[] active = getEnabledTickModules();
+        for (int i = 0; i < active.length; i++) {
+            Module module = active[i];
+            if (!module.isEnabled()) continue;
+            if (!module.canUse()) {
+                module.setEnabled(false);
+                continue;
+            }
+            module.onTick(client);
+        }
+        ClientProfiler.recordModuleTickNs(System.nanoTime() - startNs);
     }
 
     public void handleKeybinds(Minecraft client) {
-        for (Module module : modules) {
+        rebuildKeyBindCachesIfDirty();
+        Module[] bound = cachedBoundKeyModules;
+        for (int i = 0; i < bound.length; i++) {
+            Module module = bound[i];
             if (!module.canUse()) {
                 if (module.isEnabled()) {
                     module.setEnabled(false);
@@ -3685,7 +3818,10 @@ public class ModuleManager {
     }
 
     public void releaseHoldModules() {
-        for (Module module : modules) {
+        rebuildKeyBindCachesIfDirty();
+        Module[] holds = cachedHoldModules;
+        for (int i = 0; i < holds.length; i++) {
+            Module module = holds[i];
             if (module.isHoldKey() && module.isEnabled()) {
                 module.setEnabled(false);
             }

@@ -48,11 +48,12 @@ public class StarClient implements ClientModInitializer {
     private HudLayout hudLayout;
     private ClientSettings clientSettings;
     private KeyMapping clickGuiKeyBind;
-    private boolean configLoaded;
+    private volatile boolean configLoaded;
     private boolean clickGuiKeyHeld;
 
     @Override
     public void onInitializeClient() {
+        long initStartNs = System.nanoTime();
         instance = this;
         LOGGER.info("Initializing Star Client {} for Minecraft 26.2...", CLIENT_VERSION);
 
@@ -70,22 +71,26 @@ public class StarClient implements ClientModInitializer {
         this.clientSettings = new ClientSettings();
         ClientStatsManager.getInstance().init();
 
-        // Eagerly preload GUI and Stats classes into memory
-        try {
-            Class.forName(net.starclient.gui.StatsViewRenderer.class.getName());
-            Class.forName(net.starclient.gui.StatsViewRenderer.StatSection.class.getName());
-            Class.forName(net.starclient.gui.StatsViewRenderer.StatCard.class.getName());
-            Class.forName(net.starclient.gui.StatsViewRenderer.ModalStat.class.getName());
-            Class.forName(net.starclient.gui.StatsViewRenderer.StatsTab.class.getName());
-            Class.forName(net.starclient.gui.ProfilesViewRenderer.class.getName());
-            Class.forName(net.starclient.gui.ProfilesViewRenderer.FocusedInput.class.getName());
-            Class.forName(ClientProfile.class.getName());
-            Class.forName(ProfileManager.class.getName());
-            Class.forName(ProfileManager.SavedServerInfo.class.getName());
-            Class.forName(net.starclient.gui.CosmeticsScreen.class.getName());
-            Class.forName(net.starclient.gui.ClickGuiScreen.class.getName());
-        } catch (Throwable t) {
-            LOGGER.warn("Failed to eagerly preload GUI classes", t);
+        // Eagerly preload GUI and Stats classes into memory (or defer off-thread after window opens)
+        if (StartupOptimizer.isDeferNonEssentialClientInit()) {
+            StartupOptimizer.scheduleDeferredGuiPreload();
+        } else {
+            try {
+                Class.forName(net.starclient.gui.StatsViewRenderer.class.getName());
+                Class.forName(net.starclient.gui.StatsViewRenderer.StatSection.class.getName());
+                Class.forName(net.starclient.gui.StatsViewRenderer.StatCard.class.getName());
+                Class.forName(net.starclient.gui.StatsViewRenderer.ModalStat.class.getName());
+                Class.forName(net.starclient.gui.StatsViewRenderer.StatsTab.class.getName());
+                Class.forName(net.starclient.gui.ProfilesViewRenderer.class.getName());
+                Class.forName(net.starclient.gui.ProfilesViewRenderer.FocusedInput.class.getName());
+                Class.forName(ClientProfile.class.getName());
+                Class.forName(ProfileManager.class.getName());
+                Class.forName(ProfileManager.SavedServerInfo.class.getName());
+                Class.forName(net.starclient.gui.CosmeticsScreen.class.getName());
+                Class.forName(net.starclient.gui.ClickGuiScreen.class.getName());
+            } catch (Throwable t) {
+                LOGGER.warn("Failed to eagerly preload GUI classes", t);
+            }
         }
 
         // Register ClickGUI Keybind (Default: RSHIFT)
@@ -98,6 +103,7 @@ public class StarClient implements ClientModInitializer {
 
         // Save configuration on game shutdown
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            net.starclient.module.DistantHorizonsBridge.restore();
             DiscordRpcManager.shutdown();
             net.starclient.network.StarBackendClient.shutdown();
             net.starclient.module.WorldMapManager.saveAllDirtySync();
@@ -106,16 +112,25 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.SignTemplatesManager.saveSync();
             net.starclient.module.LoomDesignerManager.saveSync();
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().save();
-            this.configManager.saveConfig();
-            net.starclient.friend.FriendManager.save();
+            if (this.configLoaded) {
+                this.configManager.saveConfig();
+                net.starclient.friend.FriendManager.save();
+            } else {
+                LOGGER.warn("Skipping config save on shutdown because configuration was not loaded yet.");
+            }
         }));
 
-        // Scan installed mods in .minecraft/mods
-        this.modManager.scanInstalledMods();
+        // Scan installed mods in .minecraft/mods (deferred post-window when enabled)
+        if (StartupOptimizer.isDeferNonEssentialClientInit()) {
+            StartupOptimizer.registerPostWindowTask(() -> this.modManager.scanInstalledMods());
+        } else {
+            this.modManager.scanInstalledMods();
+        }
 
         // Register Client Tick Callback (config loaded on first tick when Minecraft is fully ready)
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             ensureConfigLoaded();
+            net.starclient.module.ScannerBudget.beginTick();
             DiscordRpcManager.onClientTick(client);
             ClientStatsManager.getInstance().onTick(client);
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
@@ -128,6 +143,7 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.LagInspectorManager.onClientTick(client);
             net.starclient.module.MobCapState.onClientTick(client);
             net.starclient.module.PerformanceState.onClientTick(client);
+            net.starclient.module.ResolutionScaleState.onClientTick(client);
             net.starclient.module.AutoGgState.onClientTick(client);
             net.starclient.friend.FriendManager.onClientTick(client);
             net.starclient.module.StopwatchTimerState.onClientTick(client);
@@ -141,11 +157,15 @@ public class StarClient implements ClientModInitializer {
                     this.moduleManager.releaseHoldModules();
                 }
                 this.moduleManager.onTick(client);
+                long cosStartNs = System.nanoTime();
                 CosmeticTrailManager.tick(client);
+                net.starclient.module.ClientProfiler.recordCosmeticsNs(System.nanoTime() - cosStartNs);
             } else {
                 this.moduleManager.releaseHoldModules();
             }
+            long cosAnimStartNs = System.nanoTime();
             PresetCosmetics.tickAnimations(System.currentTimeMillis() / 50);
+            net.starclient.module.ClientProfiler.recordCosmeticsNs(System.nanoTime() - cosAnimStartNs);
 
             boolean clickGuiKeyDown = clickGuiKeyBind.isDown()
                     || InputConstants.isKeyDown(client.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
@@ -166,6 +186,7 @@ public class StarClient implements ClientModInitializer {
             }
         });
 
+        StartupOptimizer.recordStarClientInitNs(System.nanoTime() - initStartNs);
         LOGGER.info("Star Client initialized successfully!");
     }
 
@@ -218,9 +239,11 @@ public class StarClient implements ClientModInitializer {
 
     public void ensureConfigLoaded() {
         if (!this.configLoaded && this.configManager != null) {
-            this.configLoaded = true;
+            long cfgStartNs = System.nanoTime();
             this.configManager.loadConfig();
             net.starclient.friend.FriendManager.load();
+            this.configLoaded = true;
+            StartupOptimizer.recordConfigLoadNs(System.nanoTime() - cfgStartNs);
         }
     }
 }

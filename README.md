@@ -3,10 +3,10 @@
 ![Minecraft 26.2](https://img.shields.io/badge/Minecraft-26.2-34D399?style=for-the-badge&logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Mod%20Loader-Fabric%200.19.5%2B-38BDF8?style=for-the-badge)
 ![Java 25](https://img.shields.io/badge/Java-25-F59E0B?style=for-the-badge&logo=openjdk&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v0.13-A78BFA?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.18-A78BFA?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)
 
-**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, **127 customizable modules**, **32 draggable & scalable HUD widgets**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Discord Rich Presence**, a full **3D Cosmetics Studio**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, an **In-Game Account Manager**, and deep **FPS / Render Optimizations** — while remaining fully compatible with standard Fabric mods.
+**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, **130 customizable modules**, **32 draggable & scalable HUD widgets**, **Performance Engine 3.0** with **Dynamic 3D Resolution Scaling** and a live **Client Profiler**, a **Star Coins** cosmetic economy synced with the **Official Website & Store**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Discord Rich Presence**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, and an **In-Game Account Manager** — while remaining fully compatible with Sodium, Distant Horizons, Iris, and standard Fabric mods.
 
 ---
 
@@ -20,15 +20,15 @@
    - [Client Statistics Dashboard](#4-client-statistics-dashboard)
    - [Account Manager, Custom Main Menu & Mod Browser](#5-account-manager-custom-main-menu--mod-browser)
 3. [General Client Settings (`Settings` Tab)](#-general-client-settings-settings-tab)
-4. [Complete Modules & Settings Reference (127 Modules)](#-complete-modules--settings-reference-127-modules)
+4. [Complete Modules & Settings Reference (130 Modules)](#-complete-modules--settings-reference-130-modules)
    - [🗡 Combat (7 Modules)](#-combat-7-modules)
    - [🎨 UI & Visuals (35 Modules)](#-ui--visuals-35-modules)
    - [👁 Render (15 Modules)](#-render-15-modules)
    - [🛡 Player (22 Modules)](#-player-22-modules)
    - [🚀 Movement (3 Modules)](#-movement-3-modules)
-   - [🌍 World (19 Modules)](#-world-19-modules)
+   - [🌍 World (21 Modules)](#-world-21-modules)
    - [🖥 Server (11 Modules)](#-server-11-modules)
-   - [⚔ Cheats (15 Modules)](#-cheats-15-modules)
+   - [⚔ Cheats (16 Modules)](#-cheats-16-modules)
 5. [Default Keybinds](#-default-keybinds)
 6. [Installation & Building from Source](#-installation--building-from-source)
 7. [Configuration & Storage](#-configuration--storage)
@@ -37,12 +37,12 @@
 
 ## ✨ Key Highlights
 
-- **127 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, performance boosters, workstation & redstone helpers, quality-of-life tools, server integrations, and world customization.
+- **130 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, Performance Engine 3.0 & Resolution Scale, technical survival inspectors, workstation helpers, quality-of-life tools, server integrations, and world customization.
 - **Modern Glassmorphic UI**: Custom title screen, rounded buttons, smooth container pop-in animations, background blur, unified slide-in corner toast notifications, and customizable accent (`10` colors) & surface (`10` dark palettes) themes.
-- **28 Draggable & Scalable HUD Widgets**: Free-form HUD Editor with magnetic edge/center snap guides, scroll-wheel per-widget scaling (`0.50x` – `2.00x`), and per-widget background/text colors.
-- **90+ Built-In Cosmetics**: Complete collection of **82+ official capes**, custom Star Client & animated capes, 3D wings, headwear, and particle trails with interactive 3D avatar preview and per-account loadouts.
+- **32 Draggable & Scalable HUD Widgets**: Free-form HUD Editor with magnetic edge/center snap guides, scroll-wheel per-widget scaling (`0.50x` – `2.00x`), and per-widget background/text colors.
+- **105+ Cosmetics, Star Coins & Live Store Sync**: Per-account **Star Coins (`🪙`)** progression with Daily Login Streaks, rarity tiers (`Common` → `Mythic`), live 3D Try-On previews, **82+ official capes**, Star Client & animated capes, 3D wings, headwear, particle trails, and real-time **Website Store Sync**.
 - **Smart Profile System**: Create unlimited profiles, bind hotkeys to switch mid-game, share profiles via `STAR-PROFILE:...` clipboard codes, and auto-activate profiles per Singleplayer world or Multiplayer server IP.
-- **FPS & Render Engine Optimizations**: Entity/block-entity distance culling, distant sign text skipping, hologram-safe armor stand culling, particle limiters, dynamic unfocused FPS throttling, and `O(1)` client lookups.
+- **Performance Engine 3.0, Resolution Scale & Profiler**: Zero-GC internal paths, Behind-Walls 3D DDA occlusion culling, Smart Leaf & Expanded Face culling, Entity/BlockEntity tick throttling, Sound/Particle budget culling, **Dynamic 3D Resolution Scaling** (compatible with Sodium & Distant Horizons), one-click presets, and a live **Client Profiler** tab inside Lag Inspector.
 
 ---
 
@@ -67,17 +67,18 @@ Accessible from the **`Profiles`** category or the quick-switcher in the ClickGU
 - **Per-Profile Hotkeys**: Bind a dedicated key (`⌨`) to any profile card to swap loadouts instantly in-game.
 - **World & Server Auto-Selection**: Link specific Singleplayer worlds or Multiplayer server IPs to a profile so Star Client automatically switches to it when you join.
 
-### 3. Cosmetics Studio & 3D Live Avatar
+### 3. Cosmetics Studio, Star Coins & Website Store Sync
 Accessible from the **`Cosmetics`** category:
-- **Interactive 3D Avatar Preview**: Drag-to-rotate live player preview in both the Main Menu and In-Game.
-- **Capes (90+ Total)**:
+- **Per-Account Star Coins (`🪙`) Economy**: Every Minecraft account starts with the *Celestial Star* cape unlocked and earns persistent Star Coins (`cosmetics_economy.json`) via **Daily Login & 7-Day Streak** rewards (`+100` to `+350 🪙/day`).
+- **Interactive 3D Try-On Preview**: Drag-to-rotate live player preview in both the Main Menu and In-Game — click any locked item to preview it on your 3D avatar before unlocking.
+- **Capes (`105+` Cosmetics Total)**:
   - **Star Client Originals**: *Celestial Star*, *Galaxy Nebula*, *Cyber Neon*, *Crimson Flame*, *Sakura Blossom*, *Void Abyssal*, *Emerald Matrix*, plus animated *Chroma Spectrum* & *Cosmic Core*.
   - **82 Official Capes Collection**: Minecon (`2011`–`2016`), *Alpha*, *1 Million*, *Mojang Studios*, *OptiFine* variants, *Lunar* variants, *Developer* capes, *Bug Tracker*, *Realms*, *Cobalt*, *Scrolls*, *Prismarine*, *Turtle*, *Copper*, *Villager Rescue*, and community classics.
-- **Cape Physics**: Authentic `1:1` rigid vanilla cape physics or **16-segment fluid Wavey Cape simulation** with adjustable **Wave Speed**, **Wave Amplitude**, and **Atmospheric Wind Sway** toggle.
+- **Cape Physics**: Authentic `1:1` rigid vanilla cape physics or **16-segment fluid Wavey Cape simulation** with adjustable **Wave Speed**, **Wave Amplitude**, and **Atmospheric Wind Sway** toggle (automatically adapts onto Elytra wings).
 - **3D Wings**: *Dragon Void*, *Archangel Light*, *Demonic Flame*, *Prismatic Fairy*.
 - **3D Headwear**: *Golden Halo*, *Infernal Horns*, *Shinobi Bandana*, *Neko Ears*.
 - **Particle Trails**: *Stardust Sparkles*, *Blazing Flame*, *Love Aura*, *Void Rift*, *Runic Chroma*, *Winter Snowflake* (with `Always` / movement trail modes).
-- **Per-Account Loadouts**: Cosmetic selections and cape physics are saved per Minecraft account UUID.
+- **Website & Store Sync (`StarBackendClient`)**: Generate a verified 6-character link code in-game to connect your Minecraft account to the **Star Client Website & Store** (`website/` — News, Changelog, Download, Account, Store & Promo Codes), automatically syncing web-purchased Star Coins, cosmetic bundles, and ranks into the client.
 
 ### 4. Client Statistics Dashboard & Yearly Rewind
 Accessible from the **`Stats`** category:
@@ -139,7 +140,7 @@ Global settings that control Star Client's theme, menus, and safeguards:
 
 ---
 
-## 📦 Complete Modules & Settings Reference (127 Modules)
+## 📦 Complete Modules & Settings Reference (130 Modules)
 
 > **Note:** Every HUD widget module (`[HUD]`) also includes **Transparent Background**, **Background Color**, and **Text Color** appearance settings in addition to the module-specific settings listed below.
 
@@ -600,39 +601,68 @@ Customize enchantment glint animation speed and intensity, force glint onto all 
 - `Disable All Glint` (`Boolean`, default `false`)
 
 #### 41. **Performance**
-All-in-one FPS booster with distance culling, hologram-safe lobby optimization, particle filtering, and background FPS throttling.
-- **Entity Culling**:
-  - `Cull Distant Entities` (`Boolean`, default `true`)
-  - `Max Entity Distance` (`Number`: `16` – `128` blocks, step `4`, default `64`)
-  - `Cull Distant Players` (`Boolean`, default `false`)
-- **Armor Stand & Item Frame Culling**:
-  - `Cull Armor Stands` (`Boolean`, default `true`)
-  - `Armor Stand Distance` (`Number`: `8` – `64` blocks, step `4`, default `32`)
-  - `Keep Named Holograms` (`Boolean`, default `true`) — Preserves custom-named server hologram stands.
-  - `Cull Item Frames` (`Boolean`, default `true`)
-  - `Item Frame Distance` (`Number`: `8` – `64` blocks, step `4`, default `24`)
-- **Dropped Item & XP Orb Culling**:
-  - `Cull Dropped Items` (`Boolean`, default `true`)
-  - `Dropped Item Distance` (`Number`: `8` – `64` blocks, step `4`, default `32`)
-- **Block Entity & Sign Text Culling**:
-  - `Cull Block Entities` (`Boolean`, default `true`) — Distant chests, skulls, signs, banners, shulkers.
-  - `Max Block Entity Distance` (`Number`: `16` – `96` blocks, step `4`, default `48`)
-  - `Hide Distant Sign Text` (`Boolean`, default `true`) — Skips expensive font layout on distant signs.
-  - `Sign Text Distance` (`Number`: `8` – `48` blocks, step `2`, default `16`)
-- **Particle Limiter & Filters**:
-  - `Particle Reduction` (`Number`: `0` – `100%`, step `5`, default `25%`)
-  - `Disable Explosion Particles` (`Boolean`, default `false`)
-  - `Disable Firework Particles` (`Boolean`, default `false`)
-  - `Disable Block Break Particles` (`Boolean`, default `false`)
-  - `Disable Potion Particles` (`Boolean`, default `false`)
-  - `Disable Weather Particles` (`Boolean`, default `true`)
-- **World Detail Toggles**:
-  - `Disable Beacon Beams` (`Boolean`, default `false`)
-  - `Disable Weather Rendering` (`Boolean`, default `false`)
-  - `Disable Clouds` (`Boolean`, default `false`)
-- **Dynamic Unfocused FPS**:
-  - `Limit Unfocused FPS` (`Boolean`, default `true`) — Saves GPU/CPU power when alt-tabbed.
-  - `Unfocused Max FPS` (`Number`: `5` – `60` FPS, step `5`, default `15`)
+Performance Engine 3.0 FPS optimizer with zero-GC internal hot paths, behind-walls 3D DDA occlusion culling, smart leaf & expanded face culling, animation/shadow/equipment LOD, visual item/XP clustering, particle caps, client-side tick & sound throttling, adaptive/idle FPS protection, automatic **Sodium / EntityCulling** compatibility, and one-click presets.
+- **Entity & Behind-Walls Occlusion Culling**:
+  - `Cull Distant Entities` (`Boolean`, default `true`), `Max Entity Distance` (`Number`: `16` – `128`, default `64`), `Cull Distant Players` (`Boolean`, default `false`)
+  - `Occlusion Culling` (`Boolean`, default `true`) — Skips entities & block entities completely hidden behind solid walls via zero-GC 3D DDA raycasting (auto-disabled if EntityCulling is loaded).
+  - `Occlusion Cull Players` (`Boolean`, default `false`), `Occlusion Min Distance` (`Number`: `3` – `16`, default `6`)
+- **Armor Stand, Item Frame & Back-Face Culling**:
+  - `Cull Armor Stands` (`Boolean`, default `true`), `Armor Stand Distance` (`Number`: `8` – `64`, default `32`), `Keep Named Holograms` (`Boolean`, default `true`)
+  - `Cull Item Frames` (`Boolean`, default `true`), `Item Frame Distance` (`Number`: `8` – `64`, default `24`)
+  - `Cull Hidden Back-Faces` (`Boolean`, default `true`) — Skips wall-mounted item frames, paintings, signs, and banners viewed from behind their solid wall.
+- **Dropped Item & XP Orb Culling + Clustering**:
+  - `Cull Dropped Items` (`Boolean`, default `true`), `Dropped Item Distance` (`Number`: `8` – `64`, default `32`)
+  - `Cluster Dropped Items` (`Boolean`, default `true`), `Max Items Per Cell` (`Number`: `2` – `32`, default `8`) — Caps rendered items per `2×2×2` block cell.
+  - `Cluster XP Orbs` (`Boolean`, default `true`), `Max XP Orbs Per Cell` (`Number`: `2` – `32`, default `6`) — Caps rendered XP orbs per `2×2×2` block cell.
+- **Block Entity, Sign Text & Animation LOD**:
+  - `Cull Block Entities` (`Boolean`, default `true`), `Max Block Entity Distance` (`Number`: `16` – `96`, default `48`)
+  - `Hide Distant Sign Text` (`Boolean`, default `true`), `Sign Text Distance` (`Number`: `8` – `48`, default `16`)
+  - `Freeze Distant Block Animations` (`Boolean`, default `true`), `Block Animation Distance` (`Number`: `8` – `64`, default `24`) — Freezes banner sway, chest/bell animations, and distant enchanting books.
+- **Entity Shadow & Equipment LOD**:
+  - `Cull Entity Shadows` (`Boolean`, default `true`), `Shadow Max Distance` (`Number`: `0` – `64`, default `24`)
+  - `Cull Distant Mob Equipment` (`Boolean`, default `true`), `Mob Equipment Distance` (`Number`: `8` – `64`, default `28`)
+- **World Geometry & Fog Culling**:
+  - `Smart Leaf Culling` (`Boolean`, default `true`), `Fog-Aware Auto-Cull` (`Boolean`, default `true`), `Disable Beacon Beams` (`Boolean`, default `false`), `Disable Weather Rendering` (`Boolean`, default `false`), `Disable Clouds` (`Boolean`, default `false`)
+- **Particle Limiter & Hard Cap**:
+  - `Particle Reduction` (`Number`: `0` – `100%`, default `25%`), `Hard Particle Cap` (`Boolean`, default `true`), `Max Active Particles` (`Number`: `100` – `4000`, default `1000`)
+  - Filters (`Boolean`): `Disable Explosion Particles` (`false`), `Disable Firework Particles` (`false`), `Disable Block Break Particles` (`false`), `Disable Potion Particles` (`false`), `Disable Weather Particles` (`true`)
+- **Adaptive, Menu & Idle FPS Protection**:
+  - `Adaptive FPS Protection` (`Boolean`, default `true`), `Target FPS` (`Number`: `30` – `240`, default `60`)
+  - `Limit Unfocused FPS` (`Boolean`, default `true`), `Unfocused Max FPS` (`Number`: `5` – `60`, default `15`)
+  - `Limit Menu FPS` (`Boolean`, default `true`), `Menu Max FPS` (`Number`: `15` – `120`, default `60`)
+  - `Limit AFK FPS` (`Boolean`, default `true`), `AFK Delay (s)` (`Number`: `15` – `300s`, default `60s`), `AFK Max FPS` (`Number`: `5` – `60`, default `20`)
+- **Performance Engine 3.0 (Invisible by Default)**:
+  - `Smart Animated Textures` (`Boolean`, default `true`), `Animation Tick Divider` (`Number`: `1` – `6`, default `2`) — Auto-disabled if Sodium is installed.
+  - `Expanded Face Culling` (`Boolean`, default `true`) — Culls hidden interior faces between adjacent ice, glass, and submerged fluids (auto-disabled if Sodium is installed).
+  - `Cull Occluded Particles` (`Boolean`, default `true`) — Skips particle quads behind solid walls or fog.
+  - `Throttle Distant Entity Ticks` (`Boolean`, default `true`), `Throttle Distant Block Ticks` (`Boolean`, default `true`) — Client-side tick throttling only.
+  - `Sound Distance & Budget Culling` (`Boolean`, default `true`), `Max Concurrent Sounds` (`Number`: `16` – `128`, default `48`)
+- **Opt-In Aggressive Optimizations (Off by Default)** & **One-Click Preset**:
+  - `Dynamic Render Distance` (`Boolean`, default `false`), `Min Dynamic Render Distance` (`Number`: `4` – `16`, default `6`), `Max Dynamic Render Distance` (`Number`: `6` – `32`, default `16`)
+  - `Fast Clouds` (`Boolean`, default `false`), `Simplified Distant Mobs` (`Boolean`, default `false`), `Simplified Mob Distance` (`Number`: `12` – `64`, default `28`)
+  - `Reduce Biome Blend` (`Boolean`, default `false`), `Hide Sheltered Weather` (`Boolean`, default `false`), `Disable Distant Glint` (`Boolean`, default `false`), `Glint Max Distance` (`Number`: `6` – `64`, default `20`)
+- **Performance Engine 3.5 — Smart HUD Caching, Lobby Player LOD, Adaptive DH & GC Diagnostics**:
+  - `Smart HUD Caching` (`Boolean`, default `true`) — Caches formatted HUD widget text & widths at `~10 Hz` to eliminate high-FPS string GC churn.
+  - `Player Cosmetic Layer LOD` (`Boolean`, default `true`), `Player LOD Distance` (`Number`: `16` – `96`, default `32`), `Hide Distant Player Armor` (`Boolean`, default `false`) — Hides distant players' capes, cosmetics, outer skin layers, stuck arrows, and (optionally) distant armor/held items.
+  - `Adaptive Distant Horizons` (`Boolean`, default `false`), `Min DH LOD Distance` (`Number`: `32` – `256`, default `64`), `Max DH LOD Distance` (`Number`: `64` – `512`, default `256`), `Pause DH Gen Under Load` (`Boolean`, default `true`) — Dynamically tunes Distant Horizons LOD distance & generation via `DhApi` and restores original values cleanly on exit.
+  - `GC & Stutter Diagnostics` (`Boolean`, default `true`) — Tracks JVM GC pauses and `>33ms` / `>50ms` stutter frames in `Lag Inspector → ⚡ Profiler`.
+- **One-Click Preset**:
+  - `Performance Preset` (`Mode`: `Vanilla+`, `Balanced`, `Esports`, `Potato`, `Custom`, default `Balanced`) — Applies tuned profiles or switches cleanly to `Custom` on manual edits.
+
+#### 42. **Resolution Scale**
+Renders the 3D world (compatible with **Sodium** and **Distant Horizons**) at a smoothly scaled internal resolution and upscales it using cross-backend Blaze3D shaders (**FSR 1.0 EASU+RCAS**, **CAS Sharp**, **Linear**, **Nearest**) or backend-locked **Vulkan DLSS Super Resolution** & **Experimental DLSS Frame Generation** while keeping HUD, chat, and ClickGUI at **100% native resolution**. Unsupported options automatically show an inline ClickGUI lock badge (`🔒 Vulkan Only`, `🔒 RTX Only`, `🔒 DLSS DLL`, `🔒 FG JVM Arg`) and fall back safely to FSR 1.0.
+- `Upscaler` (`Mode`: `FSR 1.0 (EASU + RCAS)`, `CAS Sharp`, `Linear (Smooth)`, `Nearest (Crisp)`, `DLSS Super Resolution`, default `FSR 1.0 (EASU + RCAS)`)
+- `Sharpness` (`Number`: `0.00` – `1.00`, step `0.05`, default `0.35`) — RCAS / CAS sharpening strength.
+- `Mode` (`Mode`: `Auto Dynamic`, `Fixed Scale`, default `Auto Dynamic`) — Dynamically steps in 5% increments to hold Target FPS or locks a constant scale.
+- `Fixed Scale (%)` (`Number`: `50` – `100%`, step `5`, default `80%`)
+- `Target FPS` (`Number`: `30` – `240` FPS, step `5`, default `60`)
+- `Min Scale (%)` (`Number`: `50` – `95%`, step `5`, default `65%`)
+- `Max Scale (%)` (`Number`: `60` – `100%`, step `5`, default `100%`)
+- `DLSS Quality` (`Mode`: `DLAA (100%)`, `Ultra Quality (77%)`, `Quality (67%)`, `Balanced (58%)`, `Performance (50%)`, `Auto Dynamic`, default `Quality (67%)`) — Locked until Vulkan + RTX + DLSS DLLs are active.
+- `DLSS Frame Generation (Experimental)` (`Boolean`, default `false`) — Requires Vulkan + RTX 40/50 + Streamline `sl.interposer.dll` + FG JVM arg.
+- `Pause with Iris Shaders` (`Boolean`, default `true`) — Automatically pauses scaling when an Iris shaderpack is active.
+- `Open DLSS Folder` (`Boolean`, action) — Opens `.minecraft/config/starclient/dlss/`.
+- `Copy Frame Gen JVM Arg` (`Boolean`, action) — Copies `-Dorg.lwjgl.vulkan.libname=...sl.interposer.dll` to clipboard.
 
 #### 42. **Nametags**
 Upgrades overhead player nametags with health, ping, 3rd-person self-tag, scaling, and transparent backdrop support.
@@ -824,7 +854,7 @@ Tap your sneak key once to stay crouched hands-free.
 
 ---
 
-### 🌍 World (19 Modules)
+### 🌍 World (21 Modules)
 
 #### 64. **Time Changer** *(Default Key: `T`)*
 Overrides the client-side sky time and lighting without affecting the server.
@@ -974,7 +1004,7 @@ Adds a sleek `[📋 Copy]`, `[📥 Paste]`, `[★ Save]`, `[📑 Templates ▾]`
 - `Sync OS Clipboard` (`Boolean`, default `true`) — Also copy sign lines to your Windows clipboard.
 
 #### 81. **Lag Inspector** *(Default Key: `;`)*
-Pinpoints FPS drops in bases and lobbies by scanning loaded chunks, breaking down all **Entities** and **Block Entities** by type with heat bars, ranking the **Hottest Chunks** by weighted lag score, and offering 1-click **3D Hotspot Highlighting** and Waypoint pinning.
+Pinpoints FPS drops in bases and lobbies by scanning loaded chunks, breaking down all **Entities** and **Block Entities** by type with heat bars, ranking the **Hottest Chunks** by weighted lag score, offering 1-click **3D Hotspot Highlighting** & Waypoint pinning, and featuring a live **`⚡ Profiler`** tab tracking 240-frame avg ms, **1% Low FPS**, heap allocation rate (`MB/s`), subsystem EMA/peak timings, active `Resolution Scale`, and live Performance Engine 3.0 cull counters (`/sec`).
 - `Open Lag Inspector` (`Boolean`, action) — Scan and open the Lag & Entity Hotspot Inspector immediately.
 - `Clear 3D Highlight` (`Boolean`, action) — Clear active 3D hotspot highlights.
 - `Scan Range` (`Number`: `32` – `256` blocks, step `16`, default `96`)
@@ -985,6 +1015,21 @@ Pinpoints FPS drops in bases and lobbies by scanning loaded chunks, breaking dow
 Interactive glassmorphic Banner Designer & Pattern Guide beside Minecraft's Loom UI with 10 built-in banner presets, authentic 3D banner previews, 1-click **Save Banner** from the Loom into persistent custom presets (`banner_presets.json`), live prefix step-by-step progress tracking, Dye & Pattern Item inventory checks, and **1-click Auto-Select Pattern** directly inside the Loom.
 - `Check Inventory Dyes` (`Boolean`, default `true`) — Display live inventory availability checks for required banners, dyes, and special pattern items.
 - `Auto-Select Pattern` (`Boolean`, default `true`) — Click any step in the guide to automatically select that exact pattern inside the Loom.
+
+#### 83. **Mount Inspector**
+Shows exact **Speed (`b/s`)**, simulated **Jump Height (blocks)**, **Max Health**, **Chest Slots**, **Armor**, and a **`0–100%` quality tier rating** for Horses, Donkeys, Mules, Camels, Llamas, Happy Ghasts, and pets (`Wolf`, `Cat`, `Parrot`) across a crosshair/riding HUD card, mount inventory side panel, and `★ BEST` 3D herd markers.
+- `Show HUD Overlay` (`Boolean`, default `true`), `HUD Position` (`Mode`: `Top Center`, `Crosshair Right`, `Bottom Left`, `Bottom Right`, default `Top Center`)
+- `Inspect Range` (`Number`: `4` – `24` blocks, step `1`, default `12`)
+- `Show While Riding` (`Boolean`, default `true`), `Show Inventory Panel` (`Boolean`, default `true`), `Inspect Pets` (`Boolean`, default `true`)
+- `Highlight Best in Herd` (`Boolean`, default `true`), `Show All Herd Tiers` (`Boolean`, default `false`), `Herd Highlight Range` (`Number`: `8` – `48` blocks, step `4`, default `24`)
+- `Use Client Color` (`Boolean`, default `true`), `Color` (`ColorMode`, default `Sky Blue`)
+
+#### 84. **Mob Cap & Spheres** *(Default Key: `'`)*
+Displays live nearby **Hostile (`70`)**, **Passive (`10`)**, **Water (`25`)**, and **Ambient (`15`)** mob cap progress bars and draws **3D `24m` No-Spawn**, **`32m` Random Despawn**, and **`128m` Instant Despawn** spheres around you or a pinned AFK spot (press `'` to pin/unpin).
+- `Show Mob Cap HUD` (`Boolean`, default `true`), `HUD Position` (`Mode`: `Top Right`, `Top Left`, `Bottom Right`, `Bottom Left`, default `Top Right`), `Show All Categories` (`Boolean`, default `true`), `Exclude Named & Riding` (`Boolean`, default `true`)
+- `Show 3D Spheres` (`Boolean`, default `true`), `Sphere Style` (`Mode`: `Rings`, `Full Wireframe`, `Equatorial Only`, default `Rings`), `Show 24m No-Spawn` (`Boolean`, default `true`), `Show 32m Despawn Ring` (`Boolean`, default `true`), `Show 128m Instant Despawn` (`Boolean`, default `true`), `Show 3D Labels` (`Boolean`, default `true`), `Line Thickness` (`Number`: `1.0` – `4.0px`, step `0.5`, default `1.5`)
+- `Use Client Color` (`Boolean`, default `true`), `Color` (`ColorMode`, default `Sky Blue`), `Distinct Sphere Colors` (`Boolean`, default `true`)
+- `Pin Current Position` (`Boolean`, action), `Clear Pinned Spot` (`Boolean`, action)
 
 ---
 
@@ -1226,7 +1271,8 @@ All module keybinds can be customized or cleared directly inside the **ClickGUI*
 | `X` | **Storage Finder** (Base Container Item Search) | Action |
 | `]` | **Death History** (Death Timeline & Loot Log) | Action |
 | `[` | **Sign Templates** (Quick-Copy Looked-At Sign) | Action |
-| `;` | **Lag Inspector** (Base Lag & Hotspot Inspector) | Action |
+| `;` | **Lag Inspector** (Base Lag Inspector & Client Profiler) | Action |
+| `'` | **Mob Cap & Spheres** (Pin/Unpin AFK Despawn Spheres) | Action |
 | `L` | **Slot Lock** (Lock Hovered/Held Slot) | Action |
 | `O` | **Crafting Calculator** | Action |
 | `Z` | **Tactical Ping** (`Sneak + Z` to Clear) | Action |
@@ -1262,9 +1308,12 @@ All module keybinds can be customized or cleared directly inside the **ClickGUI*
 
 All client data is stored cleanly inside `.minecraft/config/starclient/`:
 - `config.json` — Active settings, module states, keybinds, profiles, banned words, macros, nicknames, HUD layout & widget scales, and per-account cosmetic loadouts.
+- `cosmetics_economy.json` — Per-account Star Coins (`🪙`) wallet, unlocked cosmetics, and Daily Login Streak state.
+- `backend.json` — Optional Website & Store API base URL override (`http://localhost:3001` by default).
 - `waypoints.json` — Per-server and per-world saved 3D waypoints.
 - `accounts.json` — Saved Microsoft & Offline account entries for the Account Switcher.
 - `stats.json` — Lifetime Singleplayer & Multiplayer client statistics and login streaks.
+- `death_history.json` / `storage_finder.json` / `sign_templates.json` / `banner_presets.json` / `worldmap/` — Persistent death timelines, container item indexes, sign & banner presets, and explored World Map chunk tiles.
 
 ---
 

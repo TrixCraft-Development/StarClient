@@ -19,6 +19,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.equipment.Equippable;
+import net.starclient.module.PerformanceState;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.NonNull;
 
@@ -48,7 +49,7 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
 
     @Override
     public void submit(@NonNull PoseStack poseStack, @NonNull SubmitNodeCollector submitNodeCollector, int packedLight, AvatarRenderState state, float yRot, float xRot) {
-        if (state.isInvisible) return;
+        if (state.isInvisible || PerformanceState.shouldApplyPlayerCosmeticLod(state)) return;
 
         Minecraft client = Minecraft.getInstance();
 

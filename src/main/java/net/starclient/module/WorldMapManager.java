@@ -223,7 +223,11 @@ public final class WorldMapManager {
 
         int scannedThisTick = 0;
         int checks = Math.min(totalSlots, 48);
+        long scanStartNs = System.nanoTime();
         for (int i = 0; i < checks && scannedThisTick < 6; i++) {
+            if (!ScannerBudget.hasBudget(System.nanoTime() - scanStartNs + 40_000L)) {
+                break;
+            }
             int idx = (scanCursor + i) % totalSlots;
             int dx = (idx % diameter) - radius;
             int dz = (idx / diameter) - radius;
@@ -246,6 +250,7 @@ public final class WorldMapManager {
                 scannedThisTick++;
             }
         }
+        ScannerBudget.consumeNs(System.nanoTime() - scanStartNs);
         scanCursor = (scanCursor + checks) % totalSlots;
 
         if (scannedThisTick > 0) {

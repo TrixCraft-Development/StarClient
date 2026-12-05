@@ -71,6 +71,10 @@ public final class ClientSettings {
     private final BooleanSetting protectFriendsInCombat;
     private final BooleanSetting highlightFriendsInEsp;
     private final BooleanSetting experimentalFeatures;
+    private final BooleanSetting asyncDataFixerStartup;
+    private final BooleanSetting skipUnusedDlssPreInit;
+    private final BooleanSetting deferNonEssentialClientInit;
+    private final BooleanSetting startupTimingDiagnostics;
     private final BooleanSetting paletteCrashSafeguard;
     private final BooleanSetting preventGameCrashes;
 
@@ -135,6 +139,14 @@ public final class ClientSettings {
                 "Apply StarClient's modern rounded UI styling to standard Minecraft buttons", true);
         this.experimentalFeatures = new BooleanSetting("Experimental Features",
                 "Unlock experimental modules and features currently under development", false);
+        this.asyncDataFixerStartup = new BooleanSetting("Async DataFixer Startup",
+                "Initialize and optimize Minecraft's DataFixer graph on multi-threaded background threads without blocking window creation", true);
+        this.skipUnusedDlssPreInit = new BooleanSetting("Skip Unused DLSS Pre-Init",
+                "Skip loading NVIDIA Streamline/DLSS DLLs before Vulkan init unless Resolution Scale is configured to use DLSS", true);
+        this.deferNonEssentialClientInit = new BooleanSetting("Defer Non-Essential Client Init",
+                "Defer GUI class preloading, mod-list scanning, startup backup writes, and non-essential I/O until after the window opens", true);
+        this.startupTimingDiagnostics = new BooleanSetting("Startup Timing Diagnostics",
+                "Log a concise per-phase startup millisecond breakdown to latest.log upon reaching the Title Screen", true);
         this.paletteCrashSafeguard = new BooleanSetting("Palette Crash Safeguard",
                 "Prevents game crashes from invalid chunk palette IDs sent by servers", true);
         this.preventGameCrashes = new BooleanSetting(PREVENT_GAME_CRASHES_NAME,
@@ -168,6 +180,10 @@ public final class ClientSettings {
         settings.add(discordShowPlaytime);
         settings.add(discordAppId);
         settings.add(hypixelApiKey);
+        settings.add(asyncDataFixerStartup);
+        settings.add(skipUnusedDlssPreInit);
+        settings.add(deferNonEssentialClientInit);
+        settings.add(startupTimingDiagnostics);
         settings.add(experimentalFeatures);
         settings.add(paletteCrashSafeguard);
         settings.add(preventGameCrashes);
@@ -275,6 +291,22 @@ public final class ClientSettings {
 
     public BooleanSetting getExperimentalFeaturesSetting() {
         return experimentalFeatures;
+    }
+
+    public boolean isAsyncDataFixerStartup() {
+        return asyncDataFixerStartup == null || asyncDataFixerStartup.getValue();
+    }
+
+    public boolean isSkipUnusedDlssPreInit() {
+        return skipUnusedDlssPreInit == null || skipUnusedDlssPreInit.getValue();
+    }
+
+    public boolean isDeferNonEssentialClientInit() {
+        return deferNonEssentialClientInit == null || deferNonEssentialClientInit.getValue();
+    }
+
+    public boolean isStartupTimingDiagnostics() {
+        return startupTimingDiagnostics == null || startupTimingDiagnostics.getValue();
     }
 
     public boolean isPaletteCrashSafeguard() {

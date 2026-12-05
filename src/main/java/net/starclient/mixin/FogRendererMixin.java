@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.world.level.material.FogType;
 import net.starclient.module.FogCustomizerState;
 import net.starclient.module.PerformanceState;
+import net.starclient.module.SeamlessRenderDistanceState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,6 +29,7 @@ public abstract class FogRendererMixin {
                                          float darkenWorldAmount, ClientLevel level,
                                          CallbackInfoReturnable<FogData> cir) {
         FogData data = cir.getReturnValue();
+        SeamlessRenderDistanceState.applySmoothFog(camera, renderDistanceInChunks, data);
         FogCustomizerState.modifyFog(camera, data);
         PerformanceState.captureFogData(data);
     }

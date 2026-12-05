@@ -7,6 +7,7 @@ import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.ParticleTypes;
+import net.starclient.module.ClientProfiler;
 import net.starclient.module.OldAnimationsState;
 import net.starclient.module.PerformanceState;
 import org.spongepowered.asm.mixin.Final;
@@ -80,6 +81,7 @@ public abstract class ParticleEngineMixin {
         }
         int totalActive = this.starclient$activeParticleCount + this.particlesToAdd.size();
         if (PerformanceState.shouldSkipParticle(options, totalActive)) {
+            ClientProfiler.incParticlesCulled();
             ParticleType<?> type = options.getType();
             if (type == ParticleTypes.FIREWORK || type == ParticleTypes.FLASH) {
                 // FireworkParticles$Starter dereferences the returned spark particle without a null check
@@ -110,6 +112,7 @@ public abstract class ParticleEngineMixin {
     private void starclient$filterDirectParticleAdd(Particle p, CallbackInfo ci) {
         int totalActive = this.starclient$activeParticleCount + this.particlesToAdd.size();
         if (!this.starclient$insideCreateParticle && PerformanceState.shouldSkipDirectParticle(p, totalActive)) {
+            ClientProfiler.incParticlesCulled();
             ci.cancel();
         }
     }

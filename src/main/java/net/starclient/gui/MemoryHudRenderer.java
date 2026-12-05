@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.starclient.StarClient;
 import net.starclient.module.Module;
+import net.starclient.module.PerformanceState;
 import net.starclient.setting.BooleanSetting;
 
 import java.util.Locale;
@@ -14,6 +15,14 @@ public final class MemoryHudRenderer {
     private static final int[] fpsSamples = new int[GRAPH_SAMPLES];
     private static int sampleIndex = 0;
     private static long lastSampleMillis = 0L;
+
+    // 10 Hz HUD text & width cache (when Smart HUD Caching is enabled)
+    private static long lastLabelCacheMs = 0L;
+    private static int cachedFlagsMask = -1;
+    private static String cachedLabel = "RAM: 0%";
+    private static int cachedPct = 0;
+    private static int cachedTextWidth = 60;
+    private static Font lastCachedFont = null;
 
     private MemoryHudRenderer() {
     }
@@ -44,30 +53,48 @@ public final class MemoryHudRenderer {
             sampleIndex = (sampleIndex + 1) % GRAPH_SAMPLES;
         }
 
-        Runtime rt = Runtime.getRuntime();
-        long maxMem = rt.maxMemory();
-        long totalMem = rt.totalMemory();
-        long freeMem = rt.freeMemory();
-        long usedMem = Math.max(0L, totalMem - freeMem);
-        int pct = maxMem > 0 ? Math.clamp(Math.round(usedMem * 100.0 / maxMem), 0, 100) : 0;
-        long usedMb = usedMem / (1024L * 1024L);
-        long maxMb = maxMem / (1024L * 1024L);
-
         boolean showPct = !(module.getSetting("Show Percentage") instanceof BooleanSetting bs) || bs.getValue();
         boolean showMb = module.getSetting("Show Megabytes") instanceof BooleanSetting bs && bs.getValue();
         boolean showBar = !(module.getSetting("Show Usage Bar") instanceof BooleanSetting bs) || bs.getValue();
         boolean showGraph = module.getSetting("Show FPS Graph") instanceof BooleanSetting bs && bs.getValue();
+        int flagsMask = (showPct ? 1 : 0) | (showMb ? 2 : 0) | (showBar ? 4 : 0) | (showGraph ? 8 : 0);
 
+        boolean smartCache = PerformanceState.isSmartHudCaching();
         String label;
-        if (showPct && showMb) {
-            label = String.format(Locale.US, "RAM: %d%% (%d/%dMB)", pct, usedMb, maxMb);
-        } else if (showMb) {
-            label = String.format(Locale.US, "RAM: %d / %d MB", usedMb, maxMb);
+        int pct;
+        int labelW;
+        if (smartCache && flagsMask == cachedFlagsMask && client.font == lastCachedFont
+                && (now - lastLabelCacheMs) < 100L) {
+            label = cachedLabel;
+            pct = cachedPct;
+            labelW = cachedTextWidth;
         } else {
-            label = String.format(Locale.US, "RAM: %d%%", pct);
+            Runtime rt = Runtime.getRuntime();
+            long maxMem = rt.maxMemory();
+            long totalMem = rt.totalMemory();
+            long freeMem = rt.freeMemory();
+            long usedMem = Math.max(0L, totalMem - freeMem);
+            pct = maxMem > 0 ? Math.clamp(Math.round(usedMem * 100.0 / maxMem), 0, 100) : 0;
+            long usedMb = usedMem / (1024L * 1024L);
+            long maxMb = maxMem / (1024L * 1024L);
+
+            if (showPct && showMb) {
+                label = String.format(Locale.US, "RAM: %d%% (%d/%dMB)", pct, usedMb, maxMb);
+            } else if (showMb) {
+                label = String.format(Locale.US, "RAM: %d / %d MB", usedMb, maxMb);
+            } else {
+                label = String.format(Locale.US, "RAM: %d%%", pct);
+            }
+            labelW = client.font.width(label);
+            cachedLabel = label;
+            cachedPct = pct;
+            cachedTextWidth = labelW;
+            cachedFlagsMask = flagsMask;
+            lastCachedFont = client.font;
+            lastLabelCacheMs = now;
         }
 
-        int w = Math.max(getWidth(client.font, module), client.font.width(label) + 12);
+        int w = Math.max(getWidth(client.font, module), labelW + 12);
         int h = getHeight(module);
         int x = layout.effectiveX(HudLayout.MEMORY, screenW, w);
         int y = layout.effectiveY(HudLayout.MEMORY, screenH);

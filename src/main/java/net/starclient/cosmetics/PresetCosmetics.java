@@ -1,10 +1,12 @@
 package net.starclient.cosmetics;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.starclient.StarClient;
+import net.starclient.StartupOptimizer;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -629,6 +631,10 @@ public final class PresetCosmetics {
     }
 
     public static void exportDefaultTexturesIfMissing() {
+        if (StartupOptimizer.isDeferNonEssentialClientInit()
+                && !FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            return;
+        }
         Path capesDir = Path.of("src/main/resources/assets/starclient/textures/capes");
         Path wingsDir = Path.of("src/main/resources/assets/starclient/textures/wings");
         Path headwearDir = Path.of("src/main/resources/assets/starclient/textures/headwear");

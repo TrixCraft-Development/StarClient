@@ -11,22 +11,28 @@ public class FabricModManager {
 
     public record InstalledModInfo(String id, String name, String version, String description) {}
 
-    private final List<InstalledModInfo> installedMods = new ArrayList<>();
+    private volatile List<InstalledModInfo> installedMods = List.of();
+    private volatile boolean scanned = false;
 
-    public void scanInstalledMods() {
-        installedMods.clear();
+    public synchronized void scanInstalledMods() {
+        List<InstalledModInfo> scannedList = new ArrayList<>();
         for (ModContainer mod : FabricLoader.getInstance().getAllMods()) {
             String id = mod.getMetadata().getId();
             String name = mod.getMetadata().getName();
             String version = mod.getMetadata().getVersion().getFriendlyString();
             String description = mod.getMetadata().getDescription();
 
-            installedMods.add(new InstalledModInfo(id, name, version, description));
+            scannedList.add(new InstalledModInfo(id, name, version, description));
         }
-        StarClient.LOGGER.info("Fabric Mod Manager detected {} loaded mods.", installedMods.size());
+        this.installedMods = List.copyOf(scannedList);
+        this.scanned = true;
+        StarClient.LOGGER.info("Fabric Mod Manager detected {} loaded mods.", scannedList.size());
     }
 
     public List<InstalledModInfo> getInstalledMods() {
-        return installedMods;
+        if (!this.scanned) {
+            scanInstalledMods();
+        }
+        return this.installedMods;
     }
 }

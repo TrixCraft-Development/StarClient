@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.starclient.module.Module;
+import net.starclient.module.ScannerBudget;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ModeSetting;
 import net.starclient.setting.NumberSetting;
@@ -28,7 +29,15 @@ public final class LightOverlayRenderer {
     private record SpawnSpot(int x, int y, int z, boolean alwaysSpawns) {
     }
 
-    private static final List<SpawnSpot> CACHED_SPOTS = new ArrayList<>();
+    private static List<SpawnSpot> CACHED_SPOTS = new ArrayList<>();
+    private static List<SpawnSpot> STAGING_SPOTS = new ArrayList<>();
+    private static boolean sweepInProgress = false;
+    private static int sweepDx = 0;
+    private static int sweepDz = 0;
+    private static int sweepRange = 16;
+    private static int sweepCenterX = 0;
+    private static int sweepCenterY = 0;
+    private static int sweepCenterZ = 0;
     private static BlockPos lastScanCenter = null;
     private static long lastScanTick = -100L;
     private static int lastRange = -1;
@@ -40,6 +49,8 @@ public final class LightOverlayRenderer {
 
     public static void clear() {
         CACHED_SPOTS.clear();
+        STAGING_SPOTS.clear();
+        sweepInProgress = false;
         lastScanCenter = null;
     }
 
@@ -47,6 +58,8 @@ public final class LightOverlayRenderer {
         Level level = client.level;
         if (level == null || client.player == null) {
             CACHED_SPOTS.clear();
+            STAGING_SPOTS.clear();
+            sweepInProgress = false;
             return;
         }
 
@@ -56,61 +69,88 @@ public final class LightOverlayRenderer {
         BlockPos playerPos = client.player.blockPosition();
         long gameTime = level.getGameTime();
 
-        if (playerPos.equals(lastScanCenter)
-                && Math.abs(gameTime - lastScanTick) < 6L
-                && range == lastRange
-                && threshold == lastThreshold
-                && showNight == lastShowNight) {
-            return;
+        if (!sweepInProgress) {
+            if (playerPos.equals(lastScanCenter)
+                    && Math.abs(gameTime - lastScanTick) < 6L
+                    && range == lastRange
+                    && threshold == lastThreshold
+                    && showNight == lastShowNight) {
+                return;
+            }
+            lastScanCenter = playerPos.immutable();
+            lastScanTick = gameTime;
+            lastRange = range;
+            lastThreshold = threshold;
+            lastShowNight = showNight;
+
+            STAGING_SPOTS.clear();
+            sweepRange = range;
+            sweepCenterX = playerPos.getX();
+            sweepCenterY = playerPos.getY();
+            sweepCenterZ = playerPos.getZ();
+            sweepDx = -range;
+            sweepDz = -range;
+            sweepInProgress = true;
         }
 
-        lastScanCenter = playerPos.immutable();
-        lastScanTick = gameTime;
-        lastRange = range;
-        lastThreshold = threshold;
-        lastShowNight = showNight;
-        CACHED_SPOTS.clear();
-
-        int vRange = Math.clamp(range / 2, 6, 10);
+        long scanStartNs = System.nanoTime();
+        long frameSliceLimitNs = Math.min(350_000L, Math.max(120_000L, ScannerBudget.remainingNs()));
+        int vRange = Math.clamp(sweepRange / 2, 6, 10);
         boolean hasSky = level.dimensionType().hasSkyLight();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos below = new BlockPos.MutableBlockPos();
 
-        int px = playerPos.getX();
-        int py = playerPos.getY();
-        int pz = playerPos.getZ();
-        int minY = Math.max(level.getMinY() + 1, py - vRange);
-        int maxY = Math.min(level.getMaxY() - 1, py + vRange);
-        int maxDistSq = range * range;
+        int minY = Math.max(level.getMinY() + 1, sweepCenterY - vRange);
+        int maxY = Math.min(level.getMaxY() - 1, sweepCenterY + vRange);
+        int maxDistSq = sweepRange * sweepRange;
+        int columnsProcessed = 0;
 
-        for (int dx = -range; dx <= range; dx++) {
-            for (int dz = -range; dz <= range; dz++) {
-                if (dx * dx + dz * dz > maxDistSq) continue;
-                int wx = px + dx;
-                int wz = pz + dz;
-                for (int wy = minY; wy <= maxY; wy++) {
-                    pos.set(wx, wy, wz);
-                    BlockState space = level.getBlockState(pos);
-                    if (!space.getFluidState().isEmpty()) continue;
-                    if (!space.getCollisionShape(level, pos).isEmpty()) continue;
-                    if (space.isSignalSource()) continue;
+        while (sweepDx <= sweepRange) {
+            while (sweepDz <= sweepRange) {
+                if (sweepDx * sweepDx + sweepDz * sweepDz <= maxDistSq) {
+                    int wx = sweepCenterX + sweepDx;
+                    int wz = sweepCenterZ + sweepDz;
+                    for (int wy = minY; wy <= maxY; wy++) {
+                        pos.set(wx, wy, wz);
+                        BlockState space = level.getBlockState(pos);
+                        if (!space.getFluidState().isEmpty()) continue;
+                        if (!space.getCollisionShape(level, pos).isEmpty()) continue;
+                        if (space.isSignalSource()) continue;
 
-                    int blockLight = level.getBrightness(LightLayer.BLOCK, pos);
-                    if (blockLight > threshold) continue;
+                        int blockLight = level.getBrightness(LightLayer.BLOCK, pos);
+                        if (blockLight > threshold) continue;
 
-                    below.set(wx, wy - 1, wz);
-                    BlockState ground = level.getBlockState(below);
-                    if (ground.isAir() || ground.is(Blocks.BEDROCK) || ground.is(Blocks.BARRIER)) continue;
-                    if (!ground.isFaceSturdy(level, below, Direction.UP)) continue;
+                        below.set(wx, wy - 1, wz);
+                        BlockState ground = level.getBlockState(below);
+                        if (ground.isAir() || ground.is(Blocks.BEDROCK) || ground.is(Blocks.BARRIER)) continue;
+                        if (!ground.isFaceSturdy(level, below, Direction.UP)) continue;
 
-                    int skyLight = hasSky ? level.getBrightness(LightLayer.SKY, pos) : 0;
-                    boolean always = !hasSky || skyLight == 0;
-                    if (!always && !showNight) continue;
+                        int skyLight = hasSky ? level.getBrightness(LightLayer.SKY, pos) : 0;
+                        boolean always = !hasSky || skyLight == 0;
+                        if (!always && !showNight) continue;
 
-                    CACHED_SPOTS.add(new SpawnSpot(wx, wy, wz, always));
+                        STAGING_SPOTS.add(new SpawnSpot(wx, wy, wz, always));
+                    }
+                    columnsProcessed++;
+                    if ((columnsProcessed & 15) == 0 && (System.nanoTime() - scanStartNs) >= frameSliceLimitNs) {
+                        sweepDz++;
+                        ScannerBudget.consumeNs(System.nanoTime() - scanStartNs);
+                        return;
+                    }
                 }
+                sweepDz++;
             }
+            sweepDz = -sweepRange;
+            sweepDx++;
         }
+
+        // Sweep finished — swap staging list into active cache cleanly
+        List<SpawnSpot> completed = CACHED_SPOTS;
+        CACHED_SPOTS = STAGING_SPOTS;
+        STAGING_SPOTS = completed;
+        STAGING_SPOTS.clear();
+        sweepInProgress = false;
+        ScannerBudget.consumeNs(System.nanoTime() - scanStartNs);
     }
 
     public static void render(net.minecraft.client.gui.GuiGraphicsExtractor extractor, Minecraft client, Module mod) {

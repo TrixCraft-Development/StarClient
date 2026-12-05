@@ -17,7 +17,7 @@ public class WeatherEffectRendererMixin {
             Vec3 cameraPos,
             WeatherRenderState renderState,
             CallbackInfo ci) {
-        if (PerformanceState.isDisableWeatherRender()) {
+        if (PerformanceState.isDisableWeatherRender() || PerformanceState.isHideShelteredWeather()) {
             ci.cancel();
         }
     }

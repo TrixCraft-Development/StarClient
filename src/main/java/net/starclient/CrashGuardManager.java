@@ -268,6 +268,12 @@ public final class CrashGuardManager {
 
     private static void resetRenderAndInputState(Minecraft client) {
         try {
+            if (client.gameRenderer != null) {
+                net.starclient.module.ResolutionScaleState.forceRestoreIfActive(client.gameRenderer);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
             RenderSystem.getModelViewStack().clear();
         } catch (Throwable ignored) {
         }

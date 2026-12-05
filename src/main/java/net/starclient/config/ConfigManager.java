@@ -3,11 +3,15 @@ package net.starclient.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import net.starclient.StarClient;
+import net.starclient.StartupOptimizer;
 import net.starclient.changelog.ChangelogManager;
+import net.starclient.gui.ToastNotificationManager;
 import net.starclient.module.Module;
 import net.starclient.setting.BannedWordListSetting;
 import net.starclient.setting.BooleanSetting;
@@ -24,17 +28,54 @@ import net.starclient.setting.TextSetting;
 import org.jspecify.annotations.NonNull;
 
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class ConfigManager {
     private static final String LEGACY_FOLDER = "config/starclient";
+    private static final String LAST_GOOD_BAK_NAME = "client_config.json.bak";
+    private static final long AUTO_BACKUP_INTERVAL_MS = 5L * 60L * 1000L;
+    private static final int MAX_AUTO_BACKUPS = 15;
+    private static final int MAX_MANUAL_BACKUPS = 20;
+    private static final DateTimeFormatter BACKUP_TS_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss").withZone(ZoneId.systemDefault());
 
+    public record BackupEntry(
+            String fileName,
+            String kind,
+            long lastModifiedMs,
+            long sizeBytes,
+            int enabledModules,
+            int profileCount,
+            boolean isLastGoodBak
+    ) {}
+
+    private final File configDir;
     private final File configFile;
+    private final File lastGoodBakFile;
+    private final File backupsDir;
     private final Gson gson;
+    private final Object ioLock = new Object();
+
+    private volatile boolean loaded = false;
+    private long lastAutoBackupMs = 0L;
+    private String lastSavedHash = "";
+    private volatile long backupListVersion = 0L;
 
     public ConfigManager() {
         migrateLegacyFolder(Minecraft.getInstance().gameDirectory);
@@ -42,7 +83,13 @@ public class ConfigManager {
         if (!dir.exists()) {
             dir.mkdirs();
         }
+        this.configDir = dir;
         this.configFile = new File(dir, "client_config.json");
+        this.lastGoodBakFile = new File(dir, LAST_GOOD_BAK_NAME);
+        this.backupsDir = new File(dir, "backups");
+        if (!this.backupsDir.exists()) {
+            this.backupsDir.mkdirs();
+        }
         this.gson = new GsonBuilder().setPrettyPrinting().create();
     }
 
@@ -238,6 +285,7 @@ public class ConfigManager {
                 }
             }
         }
+        net.starclient.module.PerformanceState.onConfigLoaded();
 
         StarClient.getInstance().getHudLayout().reset();
         if (root.has("hudLayout") && root.get("hudLayout").isJsonObject()) {
@@ -282,24 +330,60 @@ public class ConfigManager {
         }
     }
 
+    private @NonNull JsonObject buildFullConfigJson() {
+        JsonObject root = captureStateJson();
+        root.addProperty("lastSeenChangelogVersion", ChangelogManager.getInstance().getLastSeenVersion());
+
+        ProfileManager pm = StarClient.getInstance().getProfileManager();
+        if (pm != null) {
+            root.addProperty("activeProfileId", pm.getActiveProfileId());
+            root.add("profiles", pm.toJsonArray());
+        }
+        return root;
+    }
+
     public void saveConfig() {
-        try {
-            JsonObject root = captureStateJson();
-            root.addProperty("lastSeenChangelogVersion", ChangelogManager.getInstance().getLastSeenVersion());
-
-            ProfileManager pm = StarClient.getInstance().getProfileManager();
-            if (pm != null) {
-                root.addProperty("activeProfileId", pm.getActiveProfileId());
-                root.add("profiles", pm.toJsonArray());
+        synchronized (ioLock) {
+            if (!loaded) {
+                StarClient.LOGGER.warn("Skipping saveConfig(): configuration has not been loaded yet.");
+                return;
             }
+            try {
+                JsonObject root = buildFullConfigJson();
+                if (!isValidConfigRoot(root)) {
+                    StarClient.LOGGER.warn("Skipping saveConfig(): captured configuration failed validation.");
+                    return;
+                }
+                String json = gson.toJson(root);
+                if (json == null || json.isBlank()) {
+                    return;
+                }
 
-            try (FileWriter writer = new FileWriter(configFile)) {
-                gson.toJson(root, writer);
+                // Preserve previous valid config as .bak before atomic swap
+                if (configFile.isFile() && configFile.length() > 0L) {
+                    try {
+                        Files.copy(configFile.toPath(), lastGoodBakFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        backupListVersion++;
+                    } catch (IOException bakEx) {
+                        StarClient.LOGGER.warn("Failed updating last-good backup {}: {}", lastGoodBakFile.getName(), bakEx.getMessage());
+                    }
+                }
+
+                writeFileAtomically(configFile, json);
+
+                String hash = hashContent(json);
+                long now = System.currentTimeMillis();
+                if ((now - lastAutoBackupMs) >= AUTO_BACKUP_INTERVAL_MS && !hash.equals(lastSavedHash)) {
+                    writeBackupInternal("auto", json, true);
+                    lastAutoBackupMs = now;
+                }
+                lastSavedHash = hash;
+
+                net.starclient.friend.FriendManager.save();
+                StarClient.LOGGER.info("Client configuration saved successfully.");
+            } catch (Exception e) {
+                StarClient.LOGGER.error("Failed to save client configuration!", e);
             }
-            net.starclient.friend.FriendManager.save();
-            StarClient.LOGGER.info("Client configuration saved successfully.");
-        } catch (Exception e) {
-            StarClient.LOGGER.error("Failed to save client configuration!", e);
         }
     }
 
@@ -417,37 +501,517 @@ public class ConfigManager {
     }
 
     public void loadConfig() {
-        if (!configFile.exists()) {
-            saveConfig();
-            return;
-        }
+        synchronized (ioLock) {
+            // Step A: Try primary client_config.json
+            if (configFile.isFile() && configFile.length() > 0L) {
+                JsonObject root = tryReadValidConfig(configFile);
+                if (root != null) {
+                    applyLoadedRoot(root);
+                    loaded = true;
+                    try {
+                        String raw = Files.readString(configFile.toPath(), StandardCharsets.UTF_8);
+                        lastSavedHash = hashContent(raw);
+                        if (StartupOptimizer.isDeferNonEssentialClientInit()) {
+                            StartupOptimizer.submitBackgroundTask("startup-config-backup", () -> {
+                                synchronized (ioLock) {
+                                    try {
+                                        if (!lastGoodBakFile.isFile() || lastGoodBakFile.length() == 0L) {
+                                            Files.copy(configFile.toPath(), lastGoodBakFile.toPath(),
+                                                    StandardCopyOption.REPLACE_EXISTING);
+                                            backupListVersion++;
+                                        }
+                                        writeBackupInternal("startup", raw, true);
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            });
+                        } else {
+                            if (!lastGoodBakFile.isFile() || lastGoodBakFile.length() == 0L) {
+                                Files.copy(configFile.toPath(), lastGoodBakFile.toPath(),
+                                        StandardCopyOption.REPLACE_EXISTING);
+                                backupListVersion++;
+                            }
+                            writeBackupInternal("startup", raw, true);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    lastAutoBackupMs = System.currentTimeMillis();
+                    StarClient.LOGGER.info("Client configuration loaded successfully.");
+                    return;
+                }
 
-        try (FileReader reader = new FileReader(configFile)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-
-            if (root.has("lastSeenChangelogVersion")) {
-                ChangelogManager.getInstance().setLastSeenVersion(root.get("lastSeenChangelogVersion").getAsString());
-            }
-
-            // First apply top-level state as baseline
-            applyStateJson(root);
-
-            // Load profiles and apply active profile's snapshot if present
-            ProfileManager pm = StarClient.getInstance().getProfileManager();
-            if (pm != null) {
-                JsonObject baselineSnapshot = captureStateJson();
-                pm.loadFromJson(root, baselineSnapshot);
-                ClientProfile active = pm.getActiveProfile();
-                if (active != null && active.getData() != null && !active.getData().entrySet().isEmpty()) {
-                    applyStateJson(active.getData());
-                } else if (active != null) {
-                    active.setData(baselineSnapshot);
+                // Preserve broken/corrupt config for forensics before recovering
+                try {
+                    if (!backupsDir.exists()) backupsDir.mkdirs();
+                    String corruptName = "corrupted_" + BACKUP_TS_FMT.format(Instant.now()) + ".json";
+                    Files.copy(configFile.toPath(), new File(backupsDir, corruptName).toPath(),
+                            StandardCopyOption.REPLACE_EXISTING);
+                    StarClient.LOGGER.warn("[Config Backup] Detected invalid or corrupted {}; saved copy as backups/{}.",
+                            configFile.getName(), corruptName);
+                } catch (Exception copyEx) {
+                    StarClient.LOGGER.warn("[Config Backup] Primary {} was invalid and could not be archived: {}",
+                            configFile.getName(), copyEx.getMessage());
                 }
             }
 
-            StarClient.LOGGER.info("Client configuration loaded successfully.");
-        } catch (Exception e) {
-            StarClient.LOGGER.error("Failed to load client configuration!", e);
+            // Step B: Auto-recover from .bak or newest valid rolling backup
+            List<File> recoveryCandidates = collectRecoveryCandidates();
+            for (File candidate : recoveryCandidates) {
+                JsonObject root = tryReadValidConfig(candidate);
+                if (root != null) {
+                    try {
+                        applyLoadedRoot(root);
+                        loaded = true;
+                        String raw = Files.readString(candidate.toPath(), StandardCharsets.UTF_8);
+                        writeFileAtomically(configFile, raw);
+                        if (!candidate.equals(lastGoodBakFile)) {
+                            Files.copy(candidate.toPath(), lastGoodBakFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                        }
+                        lastSavedHash = hashContent(raw);
+                        lastAutoBackupMs = System.currentTimeMillis();
+                        backupListVersion++;
+                        StarClient.LOGGER.warn("[Config Backup] Auto-recovered client configuration from backup: {}",
+                                candidate.getName());
+                        ToastNotificationManager.pushToast(
+                                "config:recovered",
+                                "Config Auto-Recovered",
+                                "Restored from " + candidate.getName(),
+                                "BACKUP",
+                                0xFF34D399,
+                                5000L
+                        );
+                        return;
+                    } catch (Exception recoverEx) {
+                        StarClient.LOGGER.warn("[Config Backup] Failed applying backup {}: {}",
+                                candidate.getName(), recoverEx.getMessage());
+                    }
+                }
+            }
+
+            // Step C: True fresh install (no config file and no backups)
+            loaded = true;
+            lastAutoBackupMs = System.currentTimeMillis();
+            saveConfig();
         }
+    }
+
+    public BackupEntry createBackup(String kind) {
+        synchronized (ioLock) {
+            String normalizedKind = sanitizeKind(kind);
+            try {
+                String jsonToWrite = null;
+                boolean deduplicate = "startup".equals(normalizedKind) || "auto".equals(normalizedKind);
+                if ("manual".equals(normalizedKind) && loaded) {
+                    JsonObject root = buildFullConfigJson();
+                    if (isValidConfigRoot(root)) {
+                        jsonToWrite = gson.toJson(root);
+                    }
+                }
+                if (jsonToWrite == null && configFile.isFile() && configFile.length() > 0L) {
+                    JsonObject diskRoot = tryReadValidConfig(configFile);
+                    if (diskRoot != null) {
+                        jsonToWrite = Files.readString(configFile.toPath(), StandardCharsets.UTF_8);
+                    }
+                }
+                if (jsonToWrite == null && loaded) {
+                    JsonObject root = buildFullConfigJson();
+                    if (isValidConfigRoot(root)) {
+                        jsonToWrite = gson.toJson(root);
+                    }
+                }
+                if (jsonToWrite == null || jsonToWrite.isBlank()) {
+                    return null;
+                }
+                File written = writeBackupInternal(normalizedKind, jsonToWrite, deduplicate);
+                return written != null ? inspectBackupFile(written, false) : null;
+            } catch (Exception e) {
+                StarClient.LOGGER.warn("[Config Backup] Failed to create {} backup: {}", normalizedKind, e.getMessage());
+                return null;
+            }
+        }
+    }
+
+    public List<BackupEntry> listBackups() {
+        synchronized (ioLock) {
+            List<BackupEntry> entries = new ArrayList<>();
+            if (lastGoodBakFile.isFile() && lastGoodBakFile.length() > 0L) {
+                BackupEntry bakEntry = inspectBackupFile(lastGoodBakFile, true);
+                if (bakEntry != null) {
+                    entries.add(bakEntry);
+                }
+            }
+            if (backupsDir.isDirectory()) {
+                File[] files = backupsDir.listFiles(file ->
+                        file.isFile()
+                                && file.getName().endsWith(".json")
+                                && !file.getName().startsWith("corrupted_"));
+                if (files != null) {
+                    for (File f : files) {
+                        BackupEntry entry = inspectBackupFile(f, false);
+                        if (entry != null) {
+                            entries.add(entry);
+                        }
+                    }
+                }
+            }
+            entries.sort(Comparator.comparingLong(BackupEntry::lastModifiedMs).reversed());
+            return entries;
+        }
+    }
+
+    public boolean restoreBackup(String fileName) {
+        synchronized (ioLock) {
+            File target = resolveSafeBackupFile(fileName);
+            if (target == null || !target.isFile()) {
+                return false;
+            }
+            JsonObject root = tryReadValidConfig(target);
+            if (root == null) {
+                return false;
+            }
+            try {
+                // Save a safety pre-restore snapshot first so restores can always be undone
+                if (loaded) {
+                    JsonObject currentRoot = buildFullConfigJson();
+                    if (isValidConfigRoot(currentRoot)) {
+                        writeBackupInternal("pre_restore", gson.toJson(currentRoot), false);
+                    }
+                } else if (configFile.isFile() && configFile.length() > 0L && tryReadValidConfig(configFile) != null) {
+                    String prevRaw = Files.readString(configFile.toPath(), StandardCharsets.UTF_8);
+                    writeBackupInternal("pre_restore", prevRaw, false);
+                }
+
+                applyLoadedRoot(root);
+                loaded = true;
+
+                String restoredRaw = Files.readString(target.toPath(), StandardCharsets.UTF_8);
+                writeFileAtomically(configFile, restoredRaw);
+                if (!target.equals(lastGoodBakFile)) {
+                    Files.copy(target.toPath(), lastGoodBakFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+                lastSavedHash = hashContent(restoredRaw);
+                backupListVersion++;
+                net.starclient.friend.FriendManager.save();
+
+                StarClient.LOGGER.info("[Config Backup] Restored client configuration from {}.", target.getName());
+                ToastNotificationManager.pushToast(
+                        "config:restored",
+                        "Config Restored",
+                        "Restored from " + target.getName(),
+                        "BACKUP",
+                        0xFF34D399,
+                        3500L
+                );
+                return true;
+            } catch (Exception e) {
+                StarClient.LOGGER.error("[Config Backup] Failed to restore backup {}", fileName, e);
+                return false;
+            }
+        }
+    }
+
+    public boolean deleteBackup(String fileName) {
+        synchronized (ioLock) {
+            if (LAST_GOOD_BAK_NAME.equals(fileName)) {
+                return false;
+            }
+            File target = resolveSafeBackupFile(fileName);
+            if (target == null || !target.isFile()) {
+                return false;
+            }
+            if (target.delete()) {
+                backupListVersion++;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    public void openBackupsFolder() {
+        try {
+            if (!backupsDir.exists()) {
+                backupsDir.mkdirs();
+            }
+            Util.getPlatform().openFile(backupsDir);
+            ToastNotificationManager.pushToast(
+                    "config:backupdir",
+                    "Backups Folder Opened",
+                    backupsDir.getAbsolutePath(),
+                    "BACKUP",
+                    0xFF38BDF8,
+                    3000L
+            );
+        } catch (Throwable t) {
+            ToastNotificationManager.pushToast(
+                    "config:backupdir",
+                    "Backups Folder",
+                    backupsDir.getAbsolutePath(),
+                    "BACKUP",
+                    0xFF38BDF8,
+                    3000L
+            );
+        }
+    }
+
+    public long getBackupListVersion() {
+        return backupListVersion;
+    }
+
+    public boolean isConfigLoaded() {
+        return loaded;
+    }
+
+    public File getBackupsDirectory() {
+        if (!backupsDir.exists()) {
+            backupsDir.mkdirs();
+        }
+        return backupsDir;
+    }
+
+    private void applyLoadedRoot(JsonObject root) {
+        if (root.has("lastSeenChangelogVersion")) {
+            ChangelogManager.getInstance().setLastSeenVersion(root.get("lastSeenChangelogVersion").getAsString());
+        }
+
+        // First apply top-level state as baseline
+        applyStateJson(root);
+
+        // Load profiles and apply active profile's snapshot if present
+        ProfileManager pm = StarClient.getInstance().getProfileManager();
+        if (pm != null) {
+            JsonObject baselineSnapshot = captureStateJson();
+            pm.loadFromJson(root, baselineSnapshot);
+            ClientProfile active = pm.getActiveProfile();
+            if (active != null && active.getData() != null && !active.getData().entrySet().isEmpty()) {
+                applyStateJson(active.getData());
+            } else if (active != null) {
+                active.setData(baselineSnapshot);
+            }
+        }
+    }
+
+    private File writeBackupInternal(String kind, String content, boolean deduplicate) throws IOException {
+        if (!backupsDir.exists()) {
+            backupsDir.mkdirs();
+        }
+        String newHash = hashContent(content);
+        if (deduplicate) {
+            File newest = findNewestNonCorruptBackupFile();
+            if (newest != null && newest.isFile()) {
+                try {
+                    String existing = Files.readString(newest.toPath(), StandardCharsets.UTF_8);
+                    if (newHash.equals(hashContent(existing))) {
+                        return newest;
+                    }
+                } catch (IOException ignored) {
+                }
+            }
+        }
+
+        String ts = BACKUP_TS_FMT.format(Instant.now());
+        String baseName = kind + "_" + ts;
+        File outFile = new File(backupsDir, baseName + ".json");
+        int seq = 2;
+        while (outFile.exists() && seq < 100) {
+            outFile = new File(backupsDir, baseName + "_" + seq + ".json");
+            seq++;
+        }
+
+        writeFileAtomically(outFile, content);
+        pruneBackups();
+        backupListVersion++;
+        return outFile;
+    }
+
+    private File findNewestNonCorruptBackupFile() {
+        if (!backupsDir.isDirectory()) return null;
+        File[] files = backupsDir.listFiles(file ->
+                file.isFile()
+                        && file.getName().endsWith(".json")
+                        && !file.getName().startsWith("corrupted_"));
+        if (files == null || files.length == 0) return null;
+        File newest = files[0];
+        for (int i = 1; i < files.length; i++) {
+            if (files[i].lastModified() > newest.lastModified()) {
+                newest = files[i];
+            }
+        }
+        return newest;
+    }
+
+    private List<File> collectRecoveryCandidates() {
+        List<File> candidates = new ArrayList<>();
+        if (lastGoodBakFile.isFile() && lastGoodBakFile.length() > 0L) {
+            candidates.add(lastGoodBakFile);
+        }
+        if (backupsDir.isDirectory()) {
+            File[] files = backupsDir.listFiles(file ->
+                    file.isFile()
+                            && file.getName().endsWith(".json")
+                            && !file.getName().startsWith("corrupted_"));
+            if (files != null && files.length > 0) {
+                List<File> rolling = new ArrayList<>(List.of(files));
+                rolling.sort(Comparator.comparingLong(File::lastModified).reversed());
+                candidates.addAll(rolling);
+            }
+        }
+        return candidates;
+    }
+
+    private void pruneBackups() {
+        if (!backupsDir.isDirectory()) return;
+        File[] files = backupsDir.listFiles(file ->
+                file.isFile()
+                        && file.getName().endsWith(".json")
+                        && !file.getName().startsWith("corrupted_"));
+        if (files == null) return;
+
+        List<File> manuals = new ArrayList<>();
+        List<File> autos = new ArrayList<>();
+        for (File f : files) {
+            if (f.getName().startsWith("manual_")) {
+                manuals.add(f);
+            } else {
+                autos.add(f);
+            }
+        }
+
+        Comparator<File> newestFirst = Comparator.comparingLong(File::lastModified).reversed();
+        manuals.sort(newestFirst);
+        autos.sort(newestFirst);
+
+        for (int i = MAX_MANUAL_BACKUPS; i < manuals.size(); i++) {
+            manuals.get(i).delete();
+        }
+        for (int i = MAX_AUTO_BACKUPS; i < autos.size(); i++) {
+            autos.get(i).delete();
+        }
+    }
+
+    private BackupEntry inspectBackupFile(File file, boolean isLastGoodBak) {
+        JsonObject root = tryReadValidConfig(file);
+        if (root == null) {
+            return null;
+        }
+        int enabledModules = 0;
+        if (root.has("modules") && root.get("modules").isJsonObject()) {
+            JsonObject modulesObj = root.getAsJsonObject("modules");
+            for (Map.Entry<String, JsonElement> entry : modulesObj.entrySet()) {
+                if (entry.getValue().isJsonObject()) {
+                    JsonObject modObj = entry.getValue().getAsJsonObject();
+                    if (modObj.has("enabled") && modObj.get("enabled").getAsBoolean()) {
+                        enabledModules++;
+                    }
+                }
+            }
+        }
+        int profileCount = 1;
+        if (root.has("profiles") && root.get("profiles").isJsonArray()) {
+            profileCount = Math.max(1, root.getAsJsonArray("profiles").size());
+        }
+        String name = file.getName();
+        String kind;
+        if (isLastGoodBak) {
+            kind = "LAST GOOD";
+        } else if (name.startsWith("manual_")) {
+            kind = "MANUAL";
+        } else if (name.startsWith("startup_")) {
+            kind = "STARTUP";
+        } else if (name.startsWith("pre_restore_")) {
+            kind = "PRE-RESTORE";
+        } else {
+            kind = "AUTO";
+        }
+        return new BackupEntry(
+                name,
+                kind,
+                file.lastModified(),
+                file.length(),
+                enabledModules,
+                profileCount,
+                isLastGoodBak
+        );
+    }
+
+    private File resolveSafeBackupFile(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return null;
+        }
+        if (LAST_GOOD_BAK_NAME.equals(fileName)) {
+            return lastGoodBakFile;
+        }
+        try {
+            Path base = backupsDir.toPath().toAbsolutePath().normalize();
+            Path resolved = base.resolve(fileName).normalize();
+            if (!resolved.startsWith(base) || !resolved.getFileName().toString().endsWith(".json")) {
+                return null;
+            }
+            return resolved.toFile();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private JsonObject tryReadValidConfig(File file) {
+        if (file == null || !file.isFile() || file.length() == 0L) {
+            return null;
+        }
+        try {
+            String raw = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            if (raw.isBlank()) {
+                return null;
+            }
+            JsonElement el = JsonParser.parseString(raw);
+            if (el == null || !el.isJsonObject()) {
+                return null;
+            }
+            JsonObject obj = el.getAsJsonObject();
+            return isValidConfigRoot(obj) ? obj : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean isValidConfigRoot(JsonObject root) {
+        return root != null
+                && root.has("modules")
+                && root.get("modules").isJsonObject()
+                && !root.getAsJsonObject("modules").entrySet().isEmpty();
+    }
+
+    private static void writeFileAtomically(File target, String content) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        File tmpFile = new File(parent, target.getName() + ".tmp");
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
+            fos.write(bytes);
+            fos.flush();
+            fos.getFD().sync();
+        }
+        try {
+            Files.move(tmpFile.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmpFile.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static String hashContent(String text) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(text.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (Exception e) {
+            return Integer.toHexString(text.hashCode()) + ":" + text.length();
+        }
+    }
+
+    private static String sanitizeKind(String kind) {
+        if (kind == null || kind.isBlank()) return "manual";
+        String clean = kind.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_");
+        return clean.isBlank() ? "manual" : clean;
     }
 }

@@ -7,15 +7,26 @@ import net.minecraft.client.input.KeyEvent;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.config.ClientProfile;
+import net.starclient.config.ConfigManager;
 import net.starclient.config.ProfileManager;
 import org.lwjgl.glfw.GLFW;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.List;
 
 public class ProfilesViewRenderer {
     private static final int CREATE_BAR_HEIGHT = 36;
     private static final int CARD_BASE_HEIGHT = 54;
     private static final int CARD_GAP = 8;
+    private static final int BACKUPS_HEADER_H = 36;
+    private static final int BACKUP_ROW_H = 24;
+    private static final int BACKUP_ROW_GAP = 4;
+    private static final int MAX_VISIBLE_BACKUPS = 6;
+    private static final DateTimeFormatter UI_BACKUP_TIME_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
 
     public enum FocusedInput {
         NONE,
@@ -37,6 +48,9 @@ public class ProfilesViewRenderer {
     private String statusMessage = "";
     private int statusColor = 0xFF34D399;
     private long statusTimestamp = 0L;
+    private List<ConfigManager.BackupEntry> cachedBackups = Collections.emptyList();
+    private long lastCachedBackupVersion = -1L;
+    private long lastBackupRefreshMs = 0L;
 
     public boolean hasFocusedInput() {
         return focusedInput != FocusedInput.NONE;
@@ -54,6 +68,26 @@ public class ProfilesViewRenderer {
         this.statusTimestamp = System.currentTimeMillis();
     }
 
+    private List<ConfigManager.BackupEntry> getCachedBackups(boolean forceRefresh) {
+        ConfigManager cm = StarClient.getInstance() != null ? StarClient.getInstance().getConfigManager() : null;
+        if (cm == null) {
+            return Collections.emptyList();
+        }
+        long now = System.currentTimeMillis();
+        long ver = cm.getBackupListVersion();
+        if (forceRefresh || ver != lastCachedBackupVersion || (now - lastBackupRefreshMs) >= 2000L) {
+            cachedBackups = cm.listBackups();
+            lastCachedBackupVersion = ver;
+            lastBackupRefreshMs = now;
+        }
+        return cachedBackups;
+    }
+
+    private int getBackupsCardHeight(List<ConfigManager.BackupEntry> backups) {
+        int visibleRows = Math.min(MAX_VISIBLE_BACKUPS, Math.max(1, backups.size()));
+        return BACKUPS_HEADER_H + 8 + visibleRows * (BACKUP_ROW_H + BACKUP_ROW_GAP) + 4;
+    }
+
     public double computeMaxScroll(int contentWidth, int viewportHeight) {
         ProfileManager pm = StarClient.getInstance().getProfileManager();
         if (pm == null) return 0;
@@ -62,7 +96,8 @@ public class ProfilesViewRenderer {
         for (ClientProfile profile : pm.getProfiles()) {
             totalH += getCardHeight(profile) + CARD_GAP;
         }
-        totalH += 12;
+        List<ConfigManager.BackupEntry> backups = getCachedBackups(false);
+        totalH += 4 + getBackupsCardHeight(backups) + 12;
         return Math.max(0, totalH - viewportHeight);
     }
 
@@ -176,6 +211,134 @@ public class ProfilesViewRenderer {
             }
             curY += cardH + CARD_GAP;
         }
+
+        // 3. Config Backups & Crash Recovery Card
+        List<ConfigManager.BackupEntry> backups = getCachedBackups(false);
+        int backupsCardH = getBackupsCardHeight(backups);
+        curY += 2;
+        if (curY + backupsCardH >= panelTop && curY <= panelBottom) {
+            drawBackupsCard(extractor, font, backups, contentLeft, curY, contentWidth, backupsCardH,
+                    mouseX, mouseY, accent, accentDark, surface, surfaceHover, bgDark, border);
+        }
+    }
+
+    private void drawBackupsCard(GuiGraphicsExtractor extractor, Font font, List<ConfigManager.BackupEntry> backups,
+                                 int x, int y, int width, int cardH, int mouseX, int mouseY,
+                                 int accent, int accentDark, int surface, int surfaceHover, int bgDark, int border) {
+        GuiRenderUtils.fillRoundedRect(extractor, x, y, width, cardH, 7, surface);
+        GuiRenderUtils.drawRoundedOutline(extractor, x, y, width, cardH, 7, border);
+
+        GuiRenderUtils.drawText(extractor, font, "🛡 Config Backups & Crash Recovery", x + 10, y + 7, 0xFFF8FAFC, true);
+        String sub = backups.size() + " backup" + (backups.size() == 1 ? "" : "s")
+                + " • Auto-save + crash recovery active";
+        GuiRenderUtils.drawText(extractor, font, GuiRenderUtils.truncateWithEllipsis(font, sub, width - 178),
+                x + 10, y + 20, 0xFF94A3B8);
+
+        int btnH = 20;
+        int btnY = y + 8;
+        int btnFolderW = 62;
+        int btnNowW = 86;
+        int btnFolderX = x + width - 8 - btnFolderW;
+        int btnNowX = btnFolderX - 5 - btnNowW;
+
+        boolean nowHover = isHovered(mouseX, mouseY, btnNowX, btnY, btnNowW, btnH);
+        GuiRenderUtils.fillRoundedRect(extractor, btnNowX, btnY, btnNowW, btnH, 5, nowHover ? accent : accentDark);
+        GuiRenderUtils.drawRoundedOutline(extractor, btnNowX, btnY, btnNowW, btnH, 5, accent);
+        GuiRenderUtils.drawCenteredText(extractor, font, "+ Backup Now", btnNowX + btnNowW / 2, btnY + 6, 0xFFFFFFFF);
+
+        boolean folderHover = isHovered(mouseX, mouseY, btnFolderX, btnY, btnFolderW, btnH);
+        GuiRenderUtils.fillRoundedRect(extractor, btnFolderX, btnY, btnFolderW, btnH, 5,
+                folderHover ? surfaceHover : bgDark);
+        GuiRenderUtils.drawRoundedOutline(extractor, btnFolderX, btnY, btnFolderW, btnH, 5,
+                folderHover ? accent : border);
+        GuiRenderUtils.drawCenteredText(extractor, font, "📂 Folder", btnFolderX + btnFolderW / 2, btnY + 6,
+                folderHover ? 0xFFFFFFFF : 0xFFCBD5E1);
+
+        extractor.fill(x + 8, y + BACKUPS_HEADER_H - 1, x + width - 8, y + BACKUPS_HEADER_H, border);
+
+        int rowY = y + BACKUPS_HEADER_H + 6;
+        if (backups.isEmpty()) {
+            GuiRenderUtils.fillRoundedRect(extractor, x + 8, rowY, width - 16, BACKUP_ROW_H, 5, bgDark);
+            GuiRenderUtils.drawText(extractor, font,
+                    "No backups saved yet — click + Backup Now to create a snapshot.",
+                    x + 16, rowY + 8, 0xFF64748B);
+            return;
+        }
+
+        int visible = Math.min(MAX_VISIBLE_BACKUPS, backups.size());
+        for (int i = 0; i < visible; i++) {
+            ConfigManager.BackupEntry entry = backups.get(i);
+            int rx = x + 8;
+            int rw = width - 16;
+            boolean rowHover = isHovered(mouseX, mouseY, rx, rowY, rw, BACKUP_ROW_H);
+
+            GuiRenderUtils.fillRoundedRect(extractor, rx, rowY, rw, BACKUP_ROW_H, 5,
+                    rowHover ? GuiRenderUtils.lerpColor(bgDark, surfaceHover, 0.35F) : bgDark);
+            GuiRenderUtils.drawRoundedOutline(extractor, rx, rowY, rw, BACKUP_ROW_H, 5, border);
+
+            int kindColor = switch (entry.kind()) {
+                case "LAST GOOD" -> 0xFF34D399;
+                case "MANUAL" -> 0xFF38BDF8;
+                case "PRE-RESTORE" -> 0xFFFACC15;
+                case "STARTUP" -> 0xFFA78BFA;
+                default -> 0xFF94A3B8;
+            };
+            String kindLabel = entry.kind();
+            int kindW = Math.max(54, GuiRenderUtils.textWidth(font, kindLabel) + 10);
+            GuiRenderUtils.fillRoundedRect(extractor, rx + 5, rowY + 4, kindW, 16, 4,
+                    GuiRenderUtils.withAlpha(kindColor, 36));
+            GuiRenderUtils.drawRoundedOutline(extractor, rx + 5, rowY + 4, kindW, 16, 4,
+                    GuiRenderUtils.withAlpha(kindColor, 140));
+            GuiRenderUtils.drawCenteredText(extractor, font, kindLabel, rx + 5 + kindW / 2, rowY + 8, kindColor);
+
+            int rightEdge = rx + rw - 5;
+            if (!entry.isLastGoodBak()) {
+                int delW = 18;
+                int delX = rightEdge - delW;
+                boolean delHover = isHovered(mouseX, mouseY, delX, rowY + 3, delW, 18);
+                GuiRenderUtils.fillRoundedRect(extractor, delX, rowY + 3, delW, 18, 4,
+                        delHover ? 0x66EF4444 : surface);
+                GuiRenderUtils.drawRoundedOutline(extractor, delX, rowY + 3, delW, 18, 4,
+                        delHover ? 0xFFF87171 : border);
+                GuiRenderUtils.drawCenteredText(extractor, font, "✕", delX + delW / 2, rowY + 8,
+                        delHover ? 0xFFF87171 : 0xFF94A3B8);
+                rightEdge = delX - 4;
+            }
+
+            int resW = 52;
+            int resX = rightEdge - resW;
+            boolean resHover = isHovered(mouseX, mouseY, resX, rowY + 3, resW, 18);
+            GuiRenderUtils.fillRoundedRect(extractor, resX, rowY + 3, resW, 18, 4,
+                    resHover ? accentDark : surface);
+            GuiRenderUtils.drawRoundedOutline(extractor, resX, rowY + 3, resW, 18, 4,
+                    resHover ? accent : border);
+            GuiRenderUtils.drawCenteredText(extractor, font, "Restore", resX + resW / 2, rowY + 8,
+                    resHover ? 0xFFFFFFFF : 0xFFE2E8F0);
+
+            String tsStr = UI_BACKUP_TIME_FMT.format(Instant.ofEpochMilli(entry.lastModifiedMs()));
+            String meta = entry.enabledModules() + " mods • " + entry.profileCount() + " prof • "
+                    + formatBackupSize(entry.sizeBytes());
+            int infoX = rx + 12 + kindW;
+            int maxInfoW = Math.max(40, resX - infoX - 6);
+            String fullLine = tsStr + "  " + meta;
+            if (GuiRenderUtils.textWidth(font, fullLine) <= maxInfoW) {
+                GuiRenderUtils.drawText(extractor, font, tsStr, infoX, rowY + 8, 0xFFF8FAFC);
+                int tsW = GuiRenderUtils.textWidth(font, tsStr + "  ");
+                GuiRenderUtils.drawText(extractor, font, meta, infoX + tsW, rowY + 8, 0xFF94A3B8);
+            } else {
+                GuiRenderUtils.drawText(extractor, font, GuiRenderUtils.truncateWithEllipsis(font, fullLine, maxInfoW),
+                        infoX, rowY + 8, 0xFFE2E8F0);
+            }
+
+            rowY += BACKUP_ROW_H + BACKUP_ROW_GAP;
+        }
+    }
+
+    private static String formatBackupSize(long bytes) {
+        if (bytes < 1024L) {
+            return bytes + " B";
+        }
+        return Math.max(1L, (bytes + 512L) / 1024L) + " KB";
     }
 
     private void drawProfileCard(GuiGraphicsExtractor extractor, Font font, ProfileManager pm,
@@ -556,8 +719,90 @@ public class ProfilesViewRenderer {
             curY += cardH + CARD_GAP;
         }
 
+        // 3. Check Config Backups Card
+        List<ConfigManager.BackupEntry> backups = getCachedBackups(false);
+        int backupsCardH = getBackupsCardHeight(backups);
+        curY += 2;
+        if (isHovered(mouseX, mouseY, contentLeft, curY, contentWidth, backupsCardH)) {
+            clearFocus();
+            return handleBackupsCardClick(backups, contentLeft, curY, contentWidth, mouseX, mouseY);
+        }
+
         clearFocus();
         return false;
+    }
+
+    private boolean handleBackupsCardClick(List<ConfigManager.BackupEntry> backups,
+                                           int x, int y, int width, double mouseX, double mouseY) {
+        ConfigManager cm = StarClient.getInstance() != null ? StarClient.getInstance().getConfigManager() : null;
+        if (cm == null) return false;
+
+        int btnH = 20;
+        int btnY = y + 8;
+        int btnFolderW = 62;
+        int btnNowW = 86;
+        int btnFolderX = x + width - 8 - btnFolderW;
+        int btnNowX = btnFolderX - 5 - btnNowW;
+
+        if (isHovered(mouseX, mouseY, btnNowX, btnY, btnNowW, btnH)) {
+            ConfigManager.BackupEntry created = cm.createBackup("manual");
+            getCachedBackups(true);
+            if (created != null) {
+                showStatus("Created manual backup (" + created.enabledModules() + " active mods)", 0xFF34D399);
+                ToastNotificationManager.pushToast(
+                        "config:manualbackup",
+                        "Manual Backup Saved",
+                        created.fileName(),
+                        "BACKUP",
+                        0xFF38BDF8,
+                        3000L
+                );
+            } else {
+                showStatus("⚠ Could not create backup.", 0xFFF59E0B);
+            }
+            return true;
+        }
+        if (isHovered(mouseX, mouseY, btnFolderX, btnY, btnFolderW, btnH)) {
+            cm.openBackupsFolder();
+            return true;
+        }
+
+        int rowY = y + BACKUPS_HEADER_H + 6;
+        int visible = Math.min(MAX_VISIBLE_BACKUPS, backups.size());
+        for (int i = 0; i < visible; i++) {
+            ConfigManager.BackupEntry entry = backups.get(i);
+            int rx = x + 8;
+            int rw = width - 16;
+            int rightEdge = rx + rw - 5;
+
+            if (!entry.isLastGoodBak()) {
+                int delW = 18;
+                int delX = rightEdge - delW;
+                if (isHovered(mouseX, mouseY, delX, rowY + 3, delW, 18)) {
+                    if (cm.deleteBackup(entry.fileName())) {
+                        getCachedBackups(true);
+                        showStatus("Deleted backup " + entry.fileName(), 0xFFF87171);
+                    }
+                    return true;
+                }
+                rightEdge = delX - 4;
+            }
+
+            int resW = 52;
+            int resX = rightEdge - resW;
+            if (isHovered(mouseX, mouseY, resX, rowY + 3, resW, 18)) {
+                if (cm.restoreBackup(entry.fileName())) {
+                    getCachedBackups(true);
+                    showStatus("Restored backup: " + entry.fileName(), 0xFF34D399);
+                } else {
+                    showStatus("⚠ Failed to restore " + entry.fileName(), 0xFFF87171);
+                }
+                return true;
+            }
+
+            rowY += BACKUP_ROW_H + BACKUP_ROW_GAP;
+        }
+        return true;
     }
 
     private boolean handleCardClick(Font font, ProfileManager pm, ClientProfile profile,

@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ServerData;
 import net.starclient.StarClient;
 import net.starclient.module.Module;
+import net.starclient.module.PerformanceState;
 import net.starclient.module.ServerSessionTracker;
 import net.starclient.setting.BooleanSetting;
 
@@ -15,17 +16,43 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ServerInfoRenderer {
+    private static long lastCacheMs = 0L;
+    private static int cachedFlags = -1;
+    private static boolean cachedHasPlayer = false;
+    private static Module cachedMod = null;
+    private static Font cachedFont = null;
+    private static List<String> cachedLines = List.of();
+    private static int cachedWidth = HudLayout.STAT_WIDTH;
+    private static double cachedTps = 20.0;
 
     private ServerInfoRenderer() {
     }
 
     public static List<String> buildLines(Minecraft client, Module module) {
+        return getLinesSnapshot(client, module, client != null ? client.font : null);
+    }
+
+    private static List<String> getLinesSnapshot(Minecraft client, Module module, Font font) {
         boolean showIp = module == null || !(module.getSetting("Show IP / World") instanceof BooleanSetting bs) || bs.getValue();
         boolean showBrand = module == null || !(module.getSetting("Show Server Brand") instanceof BooleanSetting bs) || bs.getValue();
         boolean showVersion = module == null || !(module.getSetting("Show Version") instanceof BooleanSetting bs) || bs.getValue();
         boolean showTps = module == null || !(module.getSetting("Show TPS") instanceof BooleanSetting bs) || bs.getValue();
         boolean showSession = module == null || !(module.getSetting("Show Session Time") instanceof BooleanSetting bs) || bs.getValue();
         boolean compact = module != null && module.getSetting("Compact Mode") instanceof BooleanSetting bs && bs.getValue();
+        int flags = (showIp ? 1 : 0) | (showBrand ? 2 : 0) | (showVersion ? 4 : 0)
+                | (showTps ? 8 : 0) | (showSession ? 16 : 0) | (compact ? 32 : 0);
+        boolean hasPlayer = client != null && client.player != null;
+        long now = System.currentTimeMillis();
+
+        if (PerformanceState.isSmartHudCaching()
+                && module == cachedMod
+                && font == cachedFont
+                && flags == cachedFlags
+                && hasPlayer == cachedHasPlayer
+                && !cachedLines.isEmpty()
+                && (now - lastCacheMs) < 100L) {
+            return cachedLines;
+        }
 
         String ipOrWorld = "Singleplayer";
         String version = SharedConstants.getCurrentVersion().name();
@@ -68,25 +95,31 @@ public final class ServerInfoRenderer {
             parts.add("Server: " + ipOrWorld);
         }
 
-        if (compact) {
-            return List.of(String.join(" • ", parts));
-        }
-        return parts;
-    }
-
-    public static int getWidth(Font font, Minecraft client, Module module) {
-        List<String> lines = buildLines(client, module);
+        List<String> result = compact ? List.of(String.join(" • ", parts)) : List.copyOf(parts);
         int maxW = HudLayout.STAT_WIDTH;
         if (font != null) {
-            for (String line : lines) {
+            for (String line : result) {
                 maxW = Math.max(maxW, font.width(line) + 14);
             }
         }
-        return maxW;
+        cachedLines = result;
+        cachedWidth = maxW;
+        cachedTps = tps;
+        cachedFlags = flags;
+        cachedHasPlayer = hasPlayer;
+        cachedMod = module;
+        cachedFont = font;
+        lastCacheMs = now;
+        return result;
+    }
+
+    public static int getWidth(Font font, Minecraft client, Module module) {
+        getLinesSnapshot(client, module, font);
+        return cachedWidth;
     }
 
     public static int getHeight(Minecraft client, Module module) {
-        List<String> lines = buildLines(client, module);
+        List<String> lines = getLinesSnapshot(client, module, client != null ? client.font : null);
         if (lines.size() <= 1) {
             return HudLayout.ELEMENT_HEIGHT;
         }
@@ -97,9 +130,9 @@ public final class ServerInfoRenderer {
         if (module == null || !module.isEnabled()) {
             return;
         }
-        List<String> lines = buildLines(client, module);
-        int w = getWidth(client.font, client, module);
-        int h = getHeight(client, module);
+        List<String> lines = getLinesSnapshot(client, module, client.font);
+        int w = cachedWidth;
+        int h = lines.size() <= 1 ? HudLayout.ELEMENT_HEIGHT : (8 + lines.size() * 11);
         int x = layout.effectiveX(HudLayout.SERVER_INFO, screenW, w);
         int y = layout.effectiveY(HudLayout.SERVER_INFO, screenH);
 
@@ -109,7 +142,7 @@ public final class ServerInfoRenderer {
             GuiRenderUtils.drawRoundedOutline(extractor, x, y, w, h, 4, 0x28FFFFFF);
         }
 
-        double tps = ServerSessionTracker.getEstimatedTps(client);
+        double tps = PerformanceState.isSmartHudCaching() ? cachedTps : ServerSessionTracker.getEstimatedTps(client);
         int textColor = module.getTextColor();
         boolean textShadow = StarClient.getInstance().getClientSettings().isHudTextShadow();
         int ty = y + 5;

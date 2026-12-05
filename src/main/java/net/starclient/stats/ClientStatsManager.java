@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.starclient.StarClient;
+import net.starclient.StartupOptimizer;
 import net.starclient.module.CombatStatsTracker;
 
 import java.io.File;
@@ -98,7 +99,11 @@ public class ClientStatsManager {
         }
 
         this.lastLoginDate = todayStr;
-        saveStats();
+        if (StartupOptimizer.isDeferNonEssentialClientInit()) {
+            StartupOptimizer.submitBackgroundTask("stats-init-save", this::saveStats);
+        } else {
+            saveStats();
+        }
 
         Runtime.getRuntime().addShutdownHook(new Thread(this::saveStats));
     }

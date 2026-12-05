@@ -13,6 +13,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.starclient.StarClient;
 import net.starclient.module.Module;
+import net.starclient.module.PerformanceState;
 import net.starclient.module.WaypointsState;
 import net.starclient.setting.Setting;
 
@@ -33,6 +34,16 @@ public final class WorldInfoRenderer {
 
     private static final Map<String, String> CACHED_SERVER_SEEDS = new ConcurrentHashMap<>();
     private static final Pattern BRACKET_SEED_PATTERN = Pattern.compile("\\[(-?\\d{4,20})]");
+
+    // 10 Hz snapshot cache (when Smart HUD Caching is active)
+    private static long lastCacheMs = 0L;
+    private static int cachedFlags = -1;
+    private static long cachedPosKey = Long.MIN_VALUE;
+    private static boolean cachedInWorld = false;
+    private static Module cachedMod = null;
+    private static Font cachedFont = null;
+    private static List<InfoLine> cachedLines = List.of();
+    private static int cachedWidth = 140;
 
     private WorldInfoRenderer() {
     }
@@ -132,13 +143,29 @@ public final class WorldInfoRenderer {
         return "Hidden (/seed)";
     }
 
-    private static List<InfoLine> collectLines(Minecraft client, Module mod) {
+    private static List<InfoLine> collectLines(Minecraft client, Module mod, Font font) {
         boolean showBiome = getBool(mod, "Show Biome", true);
         boolean showDay = getBool(mod, "Show Day", true);
         boolean showLight = getBool(mod, "Show Light Level", true);
         boolean showChunk = getBool(mod, "Show Chunk", false);
         boolean showSeed = getBool(mod, "Show Seed", false);
         boolean compact = getBool(mod, "Compact Mode", false);
+        int flags = (showBiome ? 1 : 0) | (showDay ? 2 : 0) | (showLight ? 4 : 0)
+                | (showChunk ? 8 : 0) | (showSeed ? 16 : 0) | (compact ? 32 : 0);
+        boolean inWorld = client != null && client.level != null && client.player != null;
+        long posKey = inWorld ? client.player.blockPosition().asLong() : Long.MIN_VALUE;
+        long now = System.currentTimeMillis();
+
+        if (PerformanceState.isSmartHudCaching()
+                && mod == cachedMod
+                && font == cachedFont
+                && flags == cachedFlags
+                && inWorld == cachedInWorld
+                && posKey == cachedPosKey
+                && !cachedLines.isEmpty()
+                && (now - lastCacheMs) < 100L) {
+            return cachedLines;
+        }
 
         String biomeStr = "Plains";
         long day = 42L;
@@ -150,7 +177,7 @@ public final class WorldInfoRenderer {
         int relZ = 11;
         String seedStr = showSeed ? resolveSeedText(client) : "";
 
-        if (client != null && client.level != null && client.player != null) {
+        if (inWorld) {
             BlockPos pos = client.player.blockPosition();
             Holder<Biome> biomeHolder = client.level.getBiome(pos);
             biomeStr = biomeHolder.unwrapKey()
@@ -182,46 +209,58 @@ public final class WorldInfoRenderer {
             }
             int warnCol = (showLight && blockLight == 0) ? 0xFFFBBF24 : 0;
             lines.add(new InfoLine(String.join(" • ", parts), warnCol));
-            return lines;
+        } else {
+            if (showBiome) {
+                lines.add(new InfoLine("Biome: " + biomeStr, 0));
+            }
+            if (showDay) {
+                lines.add(new InfoLine("Day: " + day, 0));
+            }
+            if (showLight) {
+                int maxLight = Math.max(blockLight, skyLight);
+                String lightText = "Light: " + maxLight + " (B:" + blockLight + " S:" + skyLight + ")";
+                int color = blockLight == 0 ? 0xFFF87171 : (blockLight <= 7 ? 0xFFFBBF24 : 0);
+                lines.add(new InfoLine(lightText, color));
+            }
+            if (showChunk) {
+                lines.add(new InfoLine("Chunk: " + chunkX + ", " + chunkZ + " [" + relX + ", " + relZ + "]", 0));
+            }
+            if (showSeed) {
+                lines.add(new InfoLine("Seed: " + seedStr, 0));
+            }
+            if (lines.isEmpty()) {
+                lines.add(new InfoLine("World Info (No lines enabled)", 0));
+            }
         }
 
-        if (showBiome) {
-            lines.add(new InfoLine("Biome: " + biomeStr, 0));
+        int maxW = 0;
+        if (font != null) {
+            for (InfoLine line : lines) {
+                int w = font.width(line.text());
+                if (w > maxW) maxW = w;
+            }
+            cachedWidth = Math.max(88, maxW + 14);
+        } else {
+            cachedWidth = 140;
         }
-        if (showDay) {
-            lines.add(new InfoLine("Day: " + day, 0));
-        }
-        if (showLight) {
-            int maxLight = Math.max(blockLight, skyLight);
-            String lightText = "Light: " + maxLight + " (B:" + blockLight + " S:" + skyLight + ")";
-            int color = blockLight == 0 ? 0xFFF87171 : (blockLight <= 7 ? 0xFFFBBF24 : 0);
-            lines.add(new InfoLine(lightText, color));
-        }
-        if (showChunk) {
-            lines.add(new InfoLine("Chunk: " + chunkX + ", " + chunkZ + " [" + relX + ", " + relZ + "]", 0));
-        }
-        if (showSeed) {
-            lines.add(new InfoLine("Seed: " + seedStr, 0));
-        }
-        if (lines.isEmpty()) {
-            lines.add(new InfoLine("World Info (No lines enabled)", 0));
-        }
-        return lines;
+        cachedLines = List.copyOf(lines);
+        cachedFlags = flags;
+        cachedPosKey = posKey;
+        cachedInWorld = inWorld;
+        cachedMod = mod;
+        cachedFont = font;
+        lastCacheMs = now;
+        return cachedLines;
     }
 
     public static int getWidth(Font font, Minecraft client, Module mod) {
         if (font == null) return 140;
-        List<InfoLine> lines = collectLines(client, mod);
-        int maxW = 0;
-        for (InfoLine line : lines) {
-            int w = font.width(line.text());
-            if (w > maxW) maxW = w;
-        }
-        return Math.max(88, maxW + 14);
+        collectLines(client, mod, font);
+        return cachedWidth;
     }
 
     public static int getHeight(Minecraft client, Module mod) {
-        List<InfoLine> lines = collectLines(client, mod);
+        List<InfoLine> lines = collectLines(client, mod, client != null ? client.font : null);
         if (lines.size() <= 1) {
             return HudLayout.ELEMENT_HEIGHT;
         }
@@ -231,9 +270,9 @@ public final class WorldInfoRenderer {
     public static void render(GuiGraphicsExtractor extractor, Minecraft client, Module mod,
                               HudLayout layout, int screenWidth, int screenHeight) {
         if (mod == null) return;
-        List<InfoLine> lines = collectLines(client, mod);
-        int width = getWidth(client.font, client, mod);
-        int height = getHeight(client, mod);
+        List<InfoLine> lines = collectLines(client, mod, client.font);
+        int width = cachedWidth;
+        int height = lines.size() <= 1 ? HudLayout.ELEMENT_HEIGHT : (8 + lines.size() * 11);
 
         int x = layout.effectiveX(HudLayout.WORLD_INFO, screenWidth, width);
         int y = layout.effectiveY(HudLayout.WORLD_INFO, screenHeight);

@@ -22,10 +22,14 @@ public final class OcclusionCuller {
     private static final int BE_CACHE_SIZE = 4096; // power of 2
     private static final int BE_CACHE_MASK = BE_CACHE_SIZE - 1;
 
+    private static final int PARTICLE_CACHE_SIZE = 2048; // power of 2
+    private static final int PARTICLE_CACHE_MASK = PARTICLE_CACHE_SIZE - 1;
+
     private static final int CLUSTER_TABLE_SIZE = 1024; // power of 2
     private static final int CLUSTER_TABLE_MASK = CLUSTER_TABLE_SIZE - 1;
 
     private static final int MAX_FRESH_RAYCASTS_PER_FRAME = 72;
+    private static final int MAX_PARTICLE_RAYCASTS_PER_FRAME = 96;
     private static final long CACHE_TTL_MS = 100L;
     private static final int MAX_DDA_STEPS = 96;
 
@@ -41,6 +45,12 @@ public final class OcclusionCuller {
     private static final long[] beTime = new long[BE_CACHE_SIZE];
     private static final boolean[] beOccluded = new boolean[BE_CACHE_SIZE];
 
+    // Quantized 1x1x1 block occlusion cache for particles (zero-alloc across dense particle clouds)
+    private static final long[] particleKeys = new long[PARTICLE_CACHE_SIZE];
+    private static final int[] particleGen = new int[PARTICLE_CACHE_SIZE];
+    private static final long[] particleTime = new long[PARTICLE_CACHE_SIZE];
+    private static final boolean[] particleOccluded = new boolean[PARTICLE_CACHE_SIZE];
+
     // Per-frame spatial cluster counter (O(1) reset via clusterFrameGen++)
     private static final long[] clusterKeys = new long[CLUSTER_TABLE_SIZE];
     private static final int[] clusterGen = new int[CLUSTER_TABLE_SIZE];
@@ -52,6 +62,7 @@ public final class OcclusionCuller {
     private static int cacheGeneration = 1;
     private static int clusterFrameGen = 1;
     private static int freshRaycastsThisFrame = 0;
+    private static int freshParticleRaycastsThisFrame = 0;
     private static long frameNowMs = 0L;
     private static boolean cameraInsideSolidBlock = false;
 
@@ -68,6 +79,7 @@ public final class OcclusionCuller {
     public static void beginFrame(ClientLevel level, double camX, double camY, double camZ) {
         frameNowMs = System.currentTimeMillis();
         freshRaycastsThisFrame = 0;
+        freshParticleRaycastsThisFrame = 0;
 
         // O(1) reset of per-frame item/XP spatial clusters
         clusterFrameGen++;
@@ -118,7 +130,54 @@ public final class OcclusionCuller {
             cacheGeneration = 1;
             java.util.Arrays.fill(entGen, 0);
             java.util.Arrays.fill(beGen, 0);
+            java.util.Arrays.fill(particleGen, 0);
         }
+    }
+
+    /**
+     * Checks whether a world-space particle position is hidden behind solid opaque blocks,
+     * caching results per 1x1x1 block cell with a strict per-frame raycast budget.
+     */
+    public static boolean isPointOccluded(ClientLevel level, double camX, double camY, double camZ,
+                                          double px, double py, double pz) {
+        if (level == null || cameraInsideSolidBlock) {
+            return false;
+        }
+        int bx = Mth.floor(px);
+        int by = Mth.floor(py);
+        int bz = Mth.floor(pz);
+        long key = BlockPos.asLong(bx, by, bz);
+        int slot = mix64(key) & PARTICLE_CACHE_MASK;
+        int curGen = cacheGeneration;
+        long now = frameNowMs;
+
+        int emptyIdx = -1;
+        for (int probe = 0; probe < 4; probe++) {
+            int idx = (slot + probe) & PARTICLE_CACHE_MASK;
+            if (particleGen[idx] == curGen && particleKeys[idx] == key) {
+                if (now - particleTime[idx] <= CACHE_TTL_MS) {
+                    return particleOccluded[idx];
+                }
+                emptyIdx = idx;
+                break;
+            }
+            if (emptyIdx < 0 && particleGen[idx] != curGen) {
+                emptyIdx = idx;
+            }
+        }
+
+        if (freshParticleRaycastsThisFrame >= MAX_PARTICLE_RAYCASTS_PER_FRAME) {
+            return false;
+        }
+        freshParticleRaycastsThisFrame++;
+
+        boolean occluded = isRayBlocked(level, camX, camY, camZ, bx + 0.5, by + 0.5, bz + 0.5);
+        int storeIdx = emptyIdx >= 0 ? emptyIdx : slot;
+        particleGen[storeIdx] = curGen;
+        particleKeys[storeIdx] = key;
+        particleTime[storeIdx] = now;
+        particleOccluded[storeIdx] = occluded;
+        return occluded;
     }
 
     /**

@@ -289,10 +289,11 @@ public final class MobCapState {
             return MobCapSnapshot.EMPTY;
         }
         long now = System.currentTimeMillis();
-        if (now - lastScanMs < 200L) {
+        if (now - lastScanMs < 200L || !ScannerBudget.hasBudget(35_000L)) {
             return cachedSnapshot;
         }
         lastScanMs = now;
+        long scanStartNs = System.nanoTime();
 
         Vec3 center = getActiveCenter(client);
         if (center == null) {
@@ -353,6 +354,7 @@ public final class MobCapState {
         }
 
         cachedSnapshot = new MobCapSnapshot(hostile, passive, water, ambient, hostileIn24, hostileIn24To128, ignored);
+        ScannerBudget.consumeNs(System.nanoTime() - scanStartNs);
         return cachedSnapshot;
     }
 

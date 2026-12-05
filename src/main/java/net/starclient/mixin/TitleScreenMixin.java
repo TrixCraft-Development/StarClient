@@ -9,6 +9,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.starclient.CrashGuardManager;
 import net.starclient.StarClient;
+import net.starclient.StartupOptimizer;
 import net.starclient.changelog.ChangelogManager;
 import net.starclient.gui.AccountSwitcherOverlay;
 import net.starclient.gui.ChangelogScreen;
@@ -69,6 +70,7 @@ public abstract class TitleScreenMixin {
                 color = starClient.getClientSettings().getMenuAccentColor();
             }
         }
+        StartupOptimizer.markTitleScreenReached();
 
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();

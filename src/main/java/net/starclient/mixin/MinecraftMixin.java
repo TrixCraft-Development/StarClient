@@ -4,9 +4,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.main.GameConfig;
 import net.minecraft.world.entity.player.Inventory;
 import net.starclient.CrashGuardManager;
 import net.starclient.StarClient;
+import net.starclient.StartupOptimizer;
+import net.starclient.module.ClientProfiler;
 import net.starclient.module.SlotLockState;
 import net.starclient.module.ZoomState;
 import net.starclient.stats.ClientStatsManager;
@@ -39,6 +42,18 @@ public abstract class MinecraftMixin {
     @Unique
     private int starclient$stableTitleFrames = 0;
 
+    @Inject(
+            method = "<init>",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/blaze3d/platform/Window;setWindowCloseCallback(Ljava/lang/Runnable;)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void starclient$onWindowOpened(GameConfig gameConfig, CallbackInfo ci) {
+        StartupOptimizer.markWindowOpened();
+    }
+
     @Inject(method = "createTitle", at = @At("HEAD"), cancellable = true)
     private void customWindowTitle(CallbackInfoReturnable<String> cir) {
         cir.setReturnValue(StarClient.CLIENT_NAME);
@@ -46,7 +61,13 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "runTick", at = @At("HEAD"))
     private void onRunTick(boolean advanceGameTime, CallbackInfo ci) {
+        ClientProfiler.onFrameStart();
         ClientStatsManager.getInstance().updatePlaytime((Minecraft) (Object) this);
+    }
+
+    @Inject(method = "runTick", at = @At("RETURN"))
+    private void onRunTickEnd(boolean advanceGameTime, CallbackInfo ci) {
+        ClientProfiler.onFrameEnd();
     }
 
     @Inject(method = "handleKeybinds", at = @At("HEAD"))

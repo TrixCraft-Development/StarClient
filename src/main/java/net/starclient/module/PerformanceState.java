@@ -16,12 +16,17 @@ import net.minecraft.client.renderer.blockentity.state.EnchantTableRenderState;
 import net.minecraft.client.renderer.blockentity.state.SignRenderState;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -33,6 +38,7 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
@@ -42,10 +48,13 @@ import net.minecraft.world.level.block.entity.EnchantingTableBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.TheEndGatewayBlockEntity;
 import net.minecraft.world.level.block.entity.TheEndPortalBlockEntity;
+import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.starclient.gui.ToastNotificationManager;
 import net.starclient.setting.BooleanSetting;
+import net.starclient.setting.ModeSetting;
 import net.starclient.setting.NumberSetting;
 
 import java.util.concurrent.ThreadLocalRandom;
@@ -120,9 +129,47 @@ public final class PerformanceState {
     private static NumberSetting sAfkDelaySeconds;
     private static NumberSetting sAfkMaxFps;
 
+    // Performance Engine 3.0 Settings
+    private static BooleanSetting sSmartAnimatedTextures;
+    private static NumberSetting sAnimTickDivider;
+    private static BooleanSetting sExpandedFaceCulling;
+    private static BooleanSetting sCullOccludedParticles;
+    private static BooleanSetting sThrottleEntityTicks;
+    private static BooleanSetting sThrottleBlockTicks;
+    private static BooleanSetting sSoundDistanceBudgetCull;
+    private static NumberSetting sMaxConcurrentSounds;
+
+    private static BooleanSetting sDynamicRenderDist;
+    private static NumberSetting sMinDynamicRenderDist;
+    private static NumberSetting sMaxDynamicRenderDist;
+    private static BooleanSetting sSeamlessRenderDist;
+    private static NumberSetting sChunkCacheGraceSec;
+    private static BooleanSetting sFastClouds;
+    private static BooleanSetting sSimplifyDistantMobs;
+    private static NumberSetting sSimplifiedMobDist;
+    private static BooleanSetting sReduceBiomeBlend;
+    private static BooleanSetting sHideShelteredWeather;
+    private static BooleanSetting sDisableDistantGlint;
+    private static NumberSetting sGlintMaxDist;
+
+    // Performance Engine 3.5 Settings
+    private static BooleanSetting sSmartHudCaching;
+    private static BooleanSetting sPlayerCosmeticLod;
+    private static NumberSetting sPlayerLodDist;
+    private static BooleanSetting sHideDistantPlayerArmor;
+    private static BooleanSetting sAdaptiveDh;
+    private static NumberSetting sMinDhDist;
+    private static NumberSetting sMaxDhDist;
+    private static BooleanSetting sPauseDhGenUnderLoad;
+    private static BooleanSetting sGcDiagnostics;
+
+    private static ModeSetting sPerformancePreset;
+
     // Volatile flags read from chunk-meshing worker threads & frame loop
     private static volatile boolean smartLeafCullingActive = false;
+    private static volatile boolean expandedFaceCullingActive = false;
     private static boolean lastAppliedLeafCulling = false;
+    private static boolean lastAppliedExpandedFaceCulling = false;
 
     // Per-frame cached primitives (refreshed once per frame in beginFrame)
     private static boolean frameEnabled = false;
@@ -171,6 +218,30 @@ public final class PerformanceState {
     private static ClientLevel frameLevel;
     private static Entity framePlayer;
     private static Entity frameCameraEntity;
+
+    // Per-frame Performance Engine 3.0 flags
+    private static boolean frameCullOccludedParticles = true;
+    private static boolean frameFastClouds = false;
+    private static boolean frameSimplifyDistantMobs = false;
+    private static double frameSimplifiedMobDistSq = 28.0 * 28.0;
+    private static boolean frameDisableDistantGlint = false;
+    private static double frameGlintMaxDistSq = 20.0 * 20.0;
+    private static boolean framePlayerCosmeticLod = true;
+    private static double framePlayerLodDistSq = 32.0 * 32.0;
+    private static boolean frameHideDistantPlayerArmor = false;
+    private static final ThreadLocal<Boolean> SUPPRESS_GLINT = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    private static int atlasBlockCycleCount = 0;
+    private static int atlasOtherCycleCount = 0;
+
+    // Dynamic Render Distance & Biome Blend restoration state
+    private static int baselineRenderDistance = -1;
+    private static long lastDynamicRdStepMs = 0L;
+    private static int baselineBiomeBlend = -1;
+
+    // Preset sync & auto-Custom detection
+    private static String lastSeenPreset = "Balanced";
+    private static long lastSettingsSignature = Long.MIN_VALUE;
 
     // Adaptive FPS protection state (1.0 = full quality, down to 0.45 under heavy lag)
     private static double adaptiveScale = 1.0;
@@ -251,7 +322,61 @@ public final class PerformanceState {
         sAfkDelaySeconds = numSetting("AFK Delay (s)");
         sAfkMaxFps = numSetting("AFK Max FPS");
 
+        sSmartAnimatedTextures = boolSetting("Smart Animated Textures");
+        sAnimTickDivider = numSetting("Animation Tick Divider");
+        sExpandedFaceCulling = boolSetting("Expanded Face Culling");
+        sCullOccludedParticles = boolSetting("Cull Occluded Particles");
+        sThrottleEntityTicks = boolSetting("Throttle Distant Entity Ticks");
+        sThrottleBlockTicks = boolSetting("Throttle Distant Block Ticks");
+        sSoundDistanceBudgetCull = boolSetting("Sound Distance & Budget Culling");
+        sMaxConcurrentSounds = numSetting("Max Concurrent Sounds");
+
+        sDynamicRenderDist = boolSetting("Dynamic Render Distance");
+        sMinDynamicRenderDist = numSetting("Min Dynamic Render Distance");
+        sMaxDynamicRenderDist = numSetting("Max Dynamic Render Distance");
+        sSeamlessRenderDist = boolSetting("Seamless Render Distance");
+        sChunkCacheGraceSec = numSetting("Chunk Cache Grace (s)");
+        sFastClouds = boolSetting("Fast Clouds");
+        sSimplifyDistantMobs = boolSetting("Simplified Distant Mobs");
+        sSimplifiedMobDist = numSetting("Simplified Mob Distance");
+        sReduceBiomeBlend = boolSetting("Reduce Biome Blend");
+        sHideShelteredWeather = boolSetting("Hide Sheltered Weather");
+        sDisableDistantGlint = boolSetting("Disable Distant Glint");
+        sGlintMaxDist = numSetting("Glint Max Distance");
+
+        sSmartHudCaching = boolSetting("Smart HUD Caching");
+        sPlayerCosmeticLod = boolSetting("Player Cosmetic Layer LOD");
+        sPlayerLodDist = numSetting("Player LOD Distance");
+        sHideDistantPlayerArmor = boolSetting("Hide Distant Player Armor");
+        sAdaptiveDh = boolSetting("Adaptive Distant Horizons");
+        sMinDhDist = numSetting("Min DH LOD Distance");
+        sMaxDhDist = numSetting("Max DH LOD Distance");
+        sPauseDhGenUnderLoad = boolSetting("Pause DH Gen Under Load");
+        sGcDiagnostics = boolSetting("GC & Stutter Diagnostics");
+
+        sPerformancePreset = modeSetting("Performance Preset");
+
+        if (sPerformancePreset != null) {
+            lastSeenPreset = sPerformancePreset.getValue();
+        }
+        lastSettingsSignature = computeSettingsSignature();
         refreshLeafCullingFlag();
+        lastAppliedLeafCulling = smartLeafCullingActive;
+        lastAppliedExpandedFaceCulling = expandedFaceCullingActive;
+    }
+
+    /**
+     * Resynchronizes preset tracking after {@code ConfigManager} loads or switches profiles so
+     * startup/profile loads never falsely trigger a preset toast or flip to {@code Custom}.
+     */
+    public static void onConfigLoaded() {
+        if (sPerformancePreset != null) {
+            lastSeenPreset = sPerformancePreset.getValue();
+        }
+        lastSettingsSignature = computeSettingsSignature();
+        refreshLeafCullingFlag();
+        lastAppliedLeafCulling = smartLeafCullingActive;
+        lastAppliedExpandedFaceCulling = expandedFaceCullingActive;
     }
 
     public static boolean isEnabled() {
@@ -263,16 +388,13 @@ public final class PerformanceState {
      * if Smart Leaf Culling was toggled.
      */
     public static void onClientTick(Minecraft client) {
-        boolean leafNow = refreshLeafCullingFlag();
-        if (leafNow != lastAppliedLeafCulling) {
-            lastAppliedLeafCulling = leafNow;
-            if (client != null && client.level != null && client.levelRenderer != null && client.gameRenderer != null) {
-                client.levelRenderer.invalidateCompiledGeometry(
-                        client.level, client.options, client.gameRenderer.mainCamera(), client.getBlockColors());
-            }
-        }
+        syncPresetIfChanged(true);
 
+        boolean leafNow = refreshLeafCullingFlag();
+        boolean expFacesNow = expandedFaceCullingActive;
         if (client == null || client.level == null) {
+            lastAppliedLeafCulling = leafNow;
+            lastAppliedExpandedFaceCulling = expFacesNow;
             frameLevel = null;
             framePlayer = null;
             frameCameraEntity = null;
@@ -280,16 +402,58 @@ public final class PerformanceState {
             OcclusionCuller.clearWorld();
             adaptiveScale = 1.0;
             adaptiveParticleBoost = 0.0;
+            SeamlessRenderDistanceState.onClientTick(client);
+            restoreDynamicRenderDistance(client);
+            DistantHorizonsBridge.restore();
             return;
         }
 
+        SeamlessRenderDistanceState.onClientTick(client);
+
+        boolean geometryDirty = (leafNow != lastAppliedLeafCulling) || (expFacesNow != lastAppliedExpandedFaceCulling);
+        if (leafNow != lastAppliedLeafCulling) {
+            lastAppliedLeafCulling = leafNow;
+        }
+        if (expFacesNow != lastAppliedExpandedFaceCulling) {
+            lastAppliedExpandedFaceCulling = expFacesNow;
+        }
+        if (syncBiomeBlendOption(client)) {
+            geometryDirty = true;
+        }
+        if (geometryDirty) {
+            if (client.levelRenderer != null && client.gameRenderer != null) {
+                client.levelRenderer.invalidateCompiledGeometry(
+                        client.level, client.options, client.gameRenderer.mainCamera(), client.getBlockColors());
+            }
+        }
+
         boolean enabled = isEnabled();
-        if (!enabled || !readBool(sAdaptiveFps, true)
+        boolean adaptiveOn = readBool(sAdaptiveFps, true);
+        boolean dynRdOn = readBool(sDynamicRenderDist, false);
+        boolean dhOn = readBool(sAdaptiveDh, false);
+        if (!enabled || (!adaptiveOn && !dynRdOn && !dhOn)
                 || !client.isWindowActive() || client.gui.screen() != null) {
             // Smoothly reset adaptive scaling when inactive, paused, or unfocused so AFK/menu caps never distort it
             adaptiveScale = 1.0;
             adaptiveParticleBoost = 0.0;
+            if (!enabled || !dynRdOn) {
+                restoreDynamicRenderDistance(client);
+            }
+            if (!enabled || !dhOn) {
+                DistantHorizonsBridge.restore();
+            }
             return;
+        }
+
+        if (!adaptiveOn) {
+            adaptiveScale = 1.0;
+            adaptiveParticleBoost = 0.0;
+        }
+        if (!dynRdOn) {
+            restoreDynamicRenderDistance(client);
+        }
+        if (!dhOn) {
+            DistantHorizonsBridge.restore();
         }
 
         tickCounter++;
@@ -304,14 +468,26 @@ public final class PerformanceState {
         smoothedFps = smoothedFps * 0.65 + currentFps * 0.35;
         double target = readNum(sTargetFps, 60.0);
 
-        if (smoothedFps < target * 0.92) {
-            double deficit = (target - smoothedFps) / Math.max(1.0, target);
-            double stepDown = Math.min(0.08, 0.02 + deficit * 0.12);
-            adaptiveScale = Math.max(0.45, adaptiveScale - stepDown);
-            adaptiveParticleBoost = Math.min(60.0, (1.0 - adaptiveScale) * 100.0);
-        } else if (smoothedFps > target * 1.06) {
-            adaptiveScale = Math.min(1.0, adaptiveScale + 0.03);
-            adaptiveParticleBoost = Math.max(0.0, (1.0 - adaptiveScale) * 100.0);
+        if (adaptiveOn) {
+            if (smoothedFps < target * 0.92) {
+                double deficit = (target - smoothedFps) / Math.max(1.0, target);
+                double stepDown = Math.min(0.08, 0.02 + deficit * 0.12);
+                adaptiveScale = Math.max(0.45, adaptiveScale - stepDown);
+                adaptiveParticleBoost = Math.min(60.0, (1.0 - adaptiveScale) * 100.0);
+            } else if (smoothedFps > target * 1.06) {
+                adaptiveScale = Math.min(1.0, adaptiveScale + 0.03);
+                adaptiveParticleBoost = Math.max(0.0, (1.0 - adaptiveScale) * 100.0);
+            }
+        }
+
+        if (dynRdOn) {
+            updateDynamicRenderDistance(client, target);
+        }
+        if (dhOn) {
+            int minDh = (int) Math.round(readNum(sMinDhDist, 64.0));
+            int maxDh = (int) Math.round(readNum(sMaxDhDist, 256.0));
+            boolean pauseGen = readBool(sPauseDhGenUnderLoad, true);
+            DistantHorizonsBridge.update(client, true, smoothedFps, target, minDh, maxDh, pauseGen);
         }
     }
 
@@ -370,10 +546,24 @@ public final class PerformanceState {
         double maxEntDist = Math.max(12.0, readNum(sMaxEntityDistance, 64.0) * scale);
         frameMaxEntityDistSq = maxEntDist * maxEntDist;
 
-        frameOcclusion = readBool(sOcclusionCulling, true);
+        frameOcclusion = !PerformanceModCompat.HAS_ENTITYCULLING && readBool(sOcclusionCulling, true);
         frameOcclusionPlayers = readBool(sOcclusionCullPlayers, false);
         double occMin = Math.max(2.0, readNum(sOcclusionMinDistance, 6.0));
         frameOcclusionMinDistSq = occMin * occMin;
+
+        frameCullOccludedParticles = readBool(sCullOccludedParticles, true);
+        frameFastClouds = readBool(sFastClouds, false);
+        frameSimplifyDistantMobs = readBool(sSimplifyDistantMobs, false);
+        double simpDist = Math.max(8.0, readNum(sSimplifiedMobDist, 28.0) * scale);
+        frameSimplifiedMobDistSq = simpDist * simpDist;
+        frameDisableDistantGlint = readBool(sDisableDistantGlint, false);
+        double glintDist = Math.max(6.0, readNum(sGlintMaxDist, 20.0) * scale);
+        frameGlintMaxDistSq = glintDist * glintDist;
+
+        framePlayerCosmeticLod = readBool(sPlayerCosmeticLod, true);
+        double playerLodDist = Math.max(12.0, readNum(sPlayerLodDist, 32.0) * scale);
+        framePlayerLodDistSq = playerLodDist * playerLodDist;
+        frameHideDistantPlayerArmor = readBool(sHideDistantPlayerArmor, false);
 
         frameCullArmorStands = readBool(sCullArmorStands, true);
         frameKeepHolograms = readBool(sKeepNamedHolograms, true);
@@ -441,31 +631,40 @@ public final class PerformanceState {
 
         // 0. Fog-Aware Auto-Cull (never render entities completely invisible inside dense fog)
         if (frameFogAutoCull && distSq > frameEffectiveFogDistSq && (!isPlayer || frameCullPlayers)) {
+            ClientProfiler.incEntityCulledDistance();
             return true;
         }
 
         // 1. Dropped Items & XP Orbs (distance + visual cluster limiter)
         if (entity instanceof ItemEntity) {
             if (frameCullDroppedItems && distSq > frameDroppedItemDistSq) {
+                ClientProfiler.incEntityCulledDistance();
                 return true;
             }
             if (frameClusterItems && OcclusionCuller.exceedClusterLimit(ex, ey, ez, false, frameMaxItemsPerCell)) {
+                ClientProfiler.incEntityCulledCluster();
                 return true;
             }
-            if (frameOcclusion && distSq > frameOcclusionMinDistSq && !entity.isCurrentlyGlowing()) {
-                return OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ);
+            if (frameOcclusion && distSq > frameOcclusionMinDistSq && !entity.isCurrentlyGlowing()
+                    && OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ)) {
+                ClientProfiler.incEntityCulledOcclusion();
+                return true;
             }
             return false;
         }
         if (entity instanceof ExperienceOrb) {
             if (frameCullDroppedItems && distSq > frameDroppedItemDistSq) {
+                ClientProfiler.incEntityCulledDistance();
                 return true;
             }
             if (frameClusterXp && OcclusionCuller.exceedClusterLimit(ex, ey, ez, true, frameMaxXpPerCell)) {
+                ClientProfiler.incEntityCulledCluster();
                 return true;
             }
-            if (frameOcclusion && distSq > frameOcclusionMinDistSq) {
-                return OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ);
+            if (frameOcclusion && distSq > frameOcclusionMinDistSq
+                    && OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ)) {
+                ClientProfiler.incEntityCulledOcclusion();
+                return true;
             }
             return false;
         }
@@ -474,12 +673,14 @@ public final class PerformanceState {
         if (entity instanceof ArmorStand) {
             if (frameCullArmorStands) {
                 if (!(frameKeepHolograms && entity.hasCustomName()) && distSq > frameArmorStandDistSq) {
+                    ClientProfiler.incEntityCulledDistance();
                     return true;
                 }
             }
             if (frameOcclusion && distSq > frameOcclusionMinDistSq && !entity.isCurrentlyGlowing()) {
                 if (!(frameKeepHolograms && entity.hasCustomName())
                         && OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ)) {
+                    ClientProfiler.incEntityCulledOcclusion();
                     return true;
                 }
             }
@@ -489,33 +690,42 @@ public final class PerformanceState {
         // 3. Item Frames & Paintings (distance + hidden back-face + occlusion)
         if (entity instanceof ItemFrame itemFrame) {
             if (frameCullItemFrames && distSq > frameItemFrameDistSq) {
+                ClientProfiler.incEntityCulledDistance();
                 return true;
             }
             if (frameCullBackFaces && isHangingBackFaceHidden(frameLevel, itemFrame.getPos(), itemFrame.getDirection(),
                     ex, ey, ez, camX, camY, camZ, null)) {
+                ClientProfiler.incEntityCulledOcclusion();
                 return true;
             }
-            if (frameOcclusion && distSq > frameOcclusionMinDistSq) {
-                return OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ);
+            if (frameOcclusion && distSq > frameOcclusionMinDistSq
+                    && OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ)) {
+                ClientProfiler.incEntityCulledOcclusion();
+                return true;
             }
             return false;
         }
         if (entity instanceof Painting painting) {
             if (frameCullEntities && distSq > frameMaxEntityDistSq) {
+                ClientProfiler.incEntityCulledDistance();
                 return true;
             }
             if (frameCullBackFaces && isHangingBackFaceHidden(frameLevel, painting.getPos(), painting.getDirection(),
                     ex, ey, ez, camX, camY, camZ, painting.getBoundingBox())) {
+                ClientProfiler.incEntityCulledOcclusion();
                 return true;
             }
-            if (frameOcclusion && distSq > frameOcclusionMinDistSq) {
-                return OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ);
+            if (frameOcclusion && distSq > frameOcclusionMinDistSq
+                    && OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ)) {
+                ClientProfiler.incEntityCulledOcclusion();
+                return true;
             }
             return false;
         }
 
         // 4. General Entity Distance Culling
         if (frameCullEntities && (!isPlayer || frameCullPlayers) && distSq > frameMaxEntityDistSq) {
+            ClientProfiler.incEntityCulledDistance();
             return true;
         }
 
@@ -530,7 +740,10 @@ public final class PerformanceState {
             if (entity instanceof Leashable leashable && leashable.isLeashed()) {
                 return false;
             }
-            return OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ);
+            if (OcclusionCuller.isEntityOccluded(frameLevel, entity, camX, camY, camZ)) {
+                ClientProfiler.incEntityCulledOcclusion();
+                return true;
+            }
         }
 
         return false;
@@ -563,16 +776,19 @@ public final class PerformanceState {
 
         // 0. Fog-Aware Auto-Cull
         if (frameFogAutoCull && distSq > frameEffectiveFogDistSq) {
+            ClientProfiler.incBlockEntityCulled();
             return true;
         }
 
         // 1. Block Entity Distance Culling
         if (frameCullBlockEntities && distSq > frameMaxBlockEntityDistSq) {
+            ClientProfiler.incBlockEntityCulled();
             return true;
         }
 
         // 2. Distant Enchanting Table Floating Book LOD (obsidian table block stays rendered by chunk mesh)
         if (frameFreezeBlockAnims && blockEntity instanceof EnchantingTableBlockEntity && distSq > frameBlockAnimDistSq) {
+            ClientProfiler.incBlockEntityCulled();
             return true;
         }
 
@@ -584,6 +800,7 @@ public final class PerformanceState {
                     Direction facing = bs.getValue(WallSignBlock.FACING);
                     if (isWallMountedBackFaceHidden(frameLevel, pos, facing, bx, by, bz,
                             cameraPos.x, cameraPos.y, cameraPos.z, false)) {
+                        ClientProfiler.incBlockEntityCulled();
                         return true;
                     }
                 }
@@ -593,6 +810,7 @@ public final class PerformanceState {
                     Direction facing = bs.getValue(WallBannerBlock.FACING);
                     if (isWallMountedBackFaceHidden(frameLevel, pos, facing, bx, by, bz,
                             cameraPos.x, cameraPos.y, cameraPos.z, true)) {
+                        ClientProfiler.incBlockEntityCulled();
                         return true;
                     }
                 }
@@ -600,8 +818,10 @@ public final class PerformanceState {
         }
 
         // 4. Behind-Walls Occlusion Culling
-        if (frameOcclusion && distSq > frameOcclusionMinDistSq && frameLevel != null) {
-            return OcclusionCuller.isBlockEntityOccluded(frameLevel, blockEntity, cameraPos.x, cameraPos.y, cameraPos.z);
+        if (frameOcclusion && distSq > frameOcclusionMinDistSq && frameLevel != null
+                && OcclusionCuller.isBlockEntityOccluded(frameLevel, blockEntity, cameraPos.x, cameraPos.y, cameraPos.z)) {
+            ClientProfiler.incBlockEntityCulled();
+            return true;
         }
 
         return false;
@@ -646,17 +866,41 @@ public final class PerformanceState {
     }
 
     /**
-     * Returns {@code true} if distant non-player mob armor / held-item layer submission should be skipped.
+     * Returns {@code true} if distant non-player mob armor / held-item layer submission should be skipped,
+     * or if {@code Hide Distant Player Armor} is enabled for distant non-local players.
      */
     public static boolean shouldSkipMobEquipmentLayer(EntityRenderState state) {
-        if (!frameEnabled || !frameCullMobEquipment || state == null) {
+        if (!frameEnabled || state == null) {
             return false;
         }
-        // Always keep player armor & weapons visible in PvP
-        if (state instanceof AvatarRenderState) {
+        if (state instanceof AvatarRenderState avatar) {
+            if (!frameHideDistantPlayerArmor || avatar.id == 0) {
+                return false;
+            }
+            if (framePlayer != null && avatar.id == framePlayer.getId()) {
+                return false;
+            }
+            return avatar.distanceToCameraSq > framePlayerLodDistSq;
+        }
+        return frameCullMobEquipment && state.distanceToCameraSq > frameMobEquipmentDistSq;
+    }
+
+    public static boolean shouldApplyPlayerCosmeticLod(AvatarRenderState state) {
+        if (!frameEnabled || !framePlayerCosmeticLod || state == null || state.id == 0) {
             return false;
         }
-        return state.distanceToCameraSq > frameMobEquipmentDistSq;
+        if (framePlayer != null && state.id == framePlayer.getId()) {
+            return false;
+        }
+        return state.distanceToCameraSq > framePlayerLodDistSq;
+    }
+
+    public static boolean isSmartHudCaching() {
+        return isEnabled() && readBool(sSmartHudCaching, true);
+    }
+
+    public static boolean isGcDiagnosticsEnabled() {
+        return isEnabled() && readBool(sGcDiagnostics, true);
     }
 
     /**
@@ -791,10 +1035,653 @@ public final class PerformanceState {
         return smartLeafCullingActive;
     }
 
+    /**
+     * Fast volatile check called from chunk-meshing worker threads in translucent/fluid face culling.
+     */
+    public static boolean isExpandedFaceCulling() {
+        return expandedFaceCullingActive;
+    }
+
     private static boolean refreshLeafCullingFlag() {
-        boolean active = isEnabled() && readBool(sSmartLeafCulling, true);
+        boolean on = isEnabled();
+        boolean active = on && readBool(sSmartLeafCulling, true);
         smartLeafCullingActive = active;
+        expandedFaceCullingActive = !PerformanceModCompat.HAS_SODIUM && on && readBool(sExpandedFaceCulling, true);
         return active;
+    }
+
+    // --- PERFORMANCE ENGINE 3.0 HOOKS ---
+
+    public static boolean shouldSkipAtlasAnimationTick(Identifier atlasLocation) {
+        if (PerformanceModCompat.HAS_SODIUM || !isEnabled() || !readBool(sSmartAnimatedTextures, true)) {
+            return false;
+        }
+        int div = Math.clamp((int) Math.round(readNum(sAnimTickDivider, 2.0)), 1, 8);
+        if (div <= 1) {
+            return false;
+        }
+        if (atlasLocation != null && "textures/atlas/blocks.png".equals(atlasLocation.getPath())) {
+            atlasBlockCycleCount++;
+            return (atlasBlockCycleCount % div) != 0;
+        }
+        atlasOtherCycleCount++;
+        return (atlasOtherCycleCount % div) != 0;
+    }
+
+    public static boolean shouldCullRenderedParticle(double px, double py, double pz) {
+        if (!frameEnabled) {
+            return false;
+        }
+        double dx = px - frameCamX;
+        double dy = py - frameCamY;
+        double dz = pz - frameCamZ;
+        double distSq = dx * dx + dy * dy + dz * dz;
+        if (frameFogAutoCull && distSq > frameEffectiveFogDistSq) {
+            return true;
+        }
+        if (frameCullOccludedParticles && frameOcclusion && distSq > 16.0 && frameLevel != null) {
+            return OcclusionCuller.isPointOccluded(frameLevel, frameCamX, frameCamY, frameCamZ, px, py, pz);
+        }
+        return false;
+    }
+
+    public static boolean shouldThrottleEntityTick(Entity entity) {
+        if (!frameEnabled || entity == null || !readBool(sThrottleEntityTicks, true)) {
+            return false;
+        }
+        if (entity == framePlayer || entity == frameCameraEntity
+                || entity instanceof Player
+                || entity instanceof EnderDragon
+                || entity instanceof WitherBoss
+                || entity instanceof Projectile
+                || entity.isVehicle()
+                || entity.isPassenger()) {
+            return false;
+        }
+        double dx = entity.getX() - frameCamX;
+        double dy = entity.getY() - frameCamY;
+        double dz = entity.getZ() - frameCamZ;
+        double distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq <= 24.0 * 24.0) {
+            if (frameOcclusion && distSq > 10.0 * 10.0 && frameLevel != null && entity.level() == frameLevel
+                    && OcclusionCuller.isEntityOccluded(frameLevel, entity, frameCamX, frameCamY, frameCamZ)) {
+                return ((entity.getId() + tickCounter) & 1) != 0;
+            }
+            return false;
+        }
+        int mask = distSq > 48.0 * 48.0 ? 3 : 1;
+        return ((entity.getId() + tickCounter) & mask) != 0;
+    }
+
+    public static boolean shouldThrottleBlockEntityTick(TickingBlockEntity ticker) {
+        if (!frameEnabled || ticker == null || !readBool(sThrottleBlockTicks, true)) {
+            return false;
+        }
+        BlockPos pos = ticker.getPos();
+        if (pos == null) {
+            return false;
+        }
+        double dx = (pos.getX() + 0.5) - frameCamX;
+        double dy = (pos.getY() + 0.5) - frameCamY;
+        double dz = (pos.getZ() + 0.5) - frameCamZ;
+        double distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq <= 20.0 * 20.0) {
+            return false;
+        }
+        int hash = (pos.getX() * 31) ^ (pos.getY() * 17) ^ pos.getZ();
+        int mask = distSq > 44.0 * 44.0 ? 3 : 1;
+        return ((hash + tickCounter) & mask) != 0;
+    }
+
+    public static boolean shouldCullSound(SoundInstance sound, int activeChannelCount) {
+        if (!isEnabled() || sound == null || !readBool(sSoundDistanceBudgetCull, true)) {
+            return false;
+        }
+        SoundSource src = sound.getSource();
+        if (src == SoundSource.MASTER || src == SoundSource.UI
+                || src == SoundSource.MUSIC || src == SoundSource.RECORDS || src == SoundSource.VOICE) {
+            return false;
+        }
+        if (sound.isRelative() || sound.getAttenuation() == SoundInstance.Attenuation.NONE) {
+            return false;
+        }
+
+        int maxSounds = Math.clamp((int) Math.round(readNum(sMaxConcurrentSounds, 48.0)), 8, 256);
+        if (activeChannelCount >= maxSounds) {
+            return true;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.player != null) {
+            Sound resolved = sound.getSound();
+            int atten = resolved != null ? Math.max(16, resolved.getAttenuationDistance()) : 16;
+            float vol = 1.0F;
+            if (resolved != null) {
+                try {
+                    vol = sound.getVolume();
+                } catch (Throwable ignored) {
+                    vol = 1.0F;
+                }
+            }
+            double maxDist = Math.max(18.0, atten * Math.max(1.0, vol) + 8.0);
+            double dx = sound.getX() - mc.player.getX();
+            double dy = sound.getY() - mc.player.getY();
+            double dz = sound.getZ() - mc.player.getZ();
+            if ((dx * dx + dy * dy + dz * dz) > (maxDist * maxDist)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isFastClouds() {
+        return frameEnabled && frameFastClouds;
+    }
+
+    public static boolean shouldSimplifyDistantMob(LivingEntityRenderState state) {
+        if (!frameEnabled || !frameSimplifyDistantMobs || state == null || state instanceof AvatarRenderState) {
+            return false;
+        }
+        return state.distanceToCameraSq > frameSimplifiedMobDistSq;
+    }
+
+    public static boolean isHideShelteredWeather() {
+        if (!isEnabled() || !readBool(sHideShelteredWeather, false)) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.level != null && mc.player != null) {
+            BlockPos pos = mc.player.blockPosition();
+            if (!mc.level.canSeeSky(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean shouldDisableGlintByDistSq(double distSq) {
+        return frameEnabled && frameDisableDistantGlint && distSq > frameGlintMaxDistSq;
+    }
+
+    public static void setSuppressGlint(boolean suppress) {
+        SUPPRESS_GLINT.set(suppress ? Boolean.TRUE : Boolean.FALSE);
+    }
+
+    public static boolean isSuppressGlint() {
+        return Boolean.TRUE.equals(SUPPRESS_GLINT.get());
+    }
+
+    public static String getActivePresetName() {
+        return sPerformancePreset != null ? sPerformancePreset.getValue() : "Balanced";
+    }
+
+    public static double getAdaptiveScale() {
+        return adaptiveScale;
+    }
+
+    private static void updateDynamicRenderDistance(Minecraft client, double targetFps) {
+        if (client == null || client.options == null) return;
+        boolean dynOn = readBool(sDynamicRenderDist, false);
+        if (!dynOn) {
+            restoreDynamicRenderDistance(client);
+            return;
+        }
+        int curRd = client.options.renderDistance().get();
+        if (baselineRenderDistance < 0) {
+            baselineRenderDistance = curRd;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastDynamicRdStepMs < 3000L) {
+            return;
+        }
+        int minRd = Math.clamp((int) Math.round(readNum(sMinDynamicRenderDist, 6.0)), 2, 32);
+        int maxRd = Math.clamp((int) Math.round(readNum(sMaxDynamicRenderDist, 16.0)), minRd, 32);
+
+        if (curRd > maxRd) {
+            client.options.renderDistance().set(curRd - 1);
+            lastDynamicRdStepMs = now;
+        } else if (curRd < minRd) {
+            client.options.renderDistance().set(curRd + 1);
+            lastDynamicRdStepMs = now;
+        } else if (smoothedFps < targetFps * 0.85 && curRd > minRd) {
+            client.options.renderDistance().set(curRd - 1);
+            lastDynamicRdStepMs = now;
+        } else if (smoothedFps > targetFps * 1.12 && curRd < maxRd) {
+            client.options.renderDistance().set(curRd + 1);
+            lastDynamicRdStepMs = now;
+        }
+    }
+
+    private static void restoreDynamicRenderDistance(Minecraft client) {
+        if (baselineRenderDistance >= 0 && client != null && client.options != null) {
+            int cur = client.options.renderDistance().get();
+            if (cur != baselineRenderDistance) {
+                client.options.renderDistance().set(baselineRenderDistance);
+            }
+            baselineRenderDistance = -1;
+        }
+    }
+
+    private static boolean syncBiomeBlendOption(Minecraft client) {
+        if (client == null || client.options == null) return false;
+        boolean reduce = isEnabled() && readBool(sReduceBiomeBlend, false);
+        if (reduce) {
+            int cur = client.options.biomeBlendRadius().get();
+            if (baselineBiomeBlend < 0) {
+                baselineBiomeBlend = cur;
+            }
+            if (cur != 0) {
+                client.options.biomeBlendRadius().set(0);
+                return true;
+            }
+        } else if (baselineBiomeBlend >= 0) {
+            int restore = baselineBiomeBlend;
+            baselineBiomeBlend = -1;
+            if (client.options.biomeBlendRadius().get() != restore) {
+                client.options.biomeBlendRadius().set(restore);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether the user selected a new preset in ClickGUI (and applies it immediately),
+     * or manually edited a toggle/slider (switching the selector cleanly to {@code Custom}).
+     */
+    public static void syncPresetIfChanged(boolean notify) {
+        if (sPerformancePreset == null) return;
+        String current = sPerformancePreset.getValue();
+        if (!current.equals(lastSeenPreset)) {
+            lastSeenPreset = current;
+            if (!"Custom".equals(current)) {
+                applyPreset(current);
+                lastSettingsSignature = computeSettingsSignature();
+                refreshLeafCullingFlag();
+                if (notify) {
+                    ToastNotificationManager.pushToast("perf:preset", "Performance Preset",
+                            "Applied " + current + " profile", "FPS", 0xFF38BDF8, 2800L);
+                }
+            }
+            return;
+        }
+        long sig = computeSettingsSignature();
+        if (sig != lastSettingsSignature) {
+            lastSettingsSignature = sig;
+            if (!"Custom".equals(current)) {
+                lastSeenPreset = "Custom";
+                sPerformancePreset.setValue("Custom");
+            }
+        }
+    }
+
+    public static void applyPreset(String name) {
+        switch (name) {
+            case "Vanilla+" -> {
+                setBool(sCullDistantEntities, false);
+                setNum(sMaxEntityDistance, 96.0);
+                setBool(sCullDistantPlayers, false);
+                setBool(sOcclusionCulling, true);
+                setBool(sOcclusionCullPlayers, false);
+                setNum(sOcclusionMinDistance, 8.0);
+                setBool(sCullArmorStands, false);
+                setBool(sCullItemFrames, false);
+                setBool(sCullHiddenBackFaces, true);
+                setBool(sCullDroppedItems, false);
+                setBool(sClusterDroppedItems, true);
+                setNum(sMaxItemsPerCell, 12.0);
+                setBool(sClusterXpOrbs, true);
+                setNum(sMaxXpOrbsPerCell, 10.0);
+                setBool(sCullBlockEntities, false);
+                setBool(sHideDistantSignText, true);
+                setNum(sSignTextDistance, 24.0);
+                setBool(sFreezeDistantBlockAnims, true);
+                setNum(sBlockAnimDistance, 32.0);
+                setBool(sCullEntityShadows, false);
+                setBool(sCullDistantMobEquipment, false);
+                setBool(sSmartLeafCulling, true);
+                setBool(sFogAwareAutoCull, true);
+                setBool(sDisableBeaconBeams, false);
+                setBool(sDisableWeatherRender, false);
+                setBool(sDisableClouds, false);
+                setNum(sParticleReduction, 0.0);
+                setBool(sHardParticleCap, true);
+                setNum(sMaxActiveParticles, 1500.0);
+                setBool(sDisableExplosionParticles, false);
+                setBool(sDisableFireworkParticles, false);
+                setBool(sDisableBlockBreakParticles, false);
+                setBool(sDisablePotionParticles, false);
+                setBool(sDisableWeatherParticles, false);
+                setBool(sSmartAnimatedTextures, true);
+                setNum(sAnimTickDivider, 2.0);
+                setBool(sExpandedFaceCulling, true);
+                setBool(sCullOccludedParticles, true);
+                setBool(sThrottleEntityTicks, true);
+                setBool(sThrottleBlockTicks, true);
+                setBool(sSoundDistanceBudgetCull, true);
+                setNum(sMaxConcurrentSounds, 64.0);
+                setBool(sDynamicRenderDist, false);
+                setBool(sFastClouds, false);
+                setBool(sSimplifyDistantMobs, false);
+                setBool(sReduceBiomeBlend, false);
+                setBool(sHideShelteredWeather, false);
+                setBool(sDisableDistantGlint, false);
+                setBool(sSmartHudCaching, true);
+                setBool(sPlayerCosmeticLod, false);
+                setNum(sPlayerLodDist, 32.0);
+                setBool(sHideDistantPlayerArmor, false);
+                setBool(sAdaptiveDh, false);
+                setNum(sMinDhDist, 64.0);
+                setNum(sMaxDhDist, 256.0);
+                setBool(sPauseDhGenUnderLoad, true);
+                setBool(sGcDiagnostics, true);
+                setBool(sAdaptiveFps, false);
+            }
+            case "Esports" -> {
+                setBool(sCullDistantEntities, true);
+                setNum(sMaxEntityDistance, 48.0);
+                setBool(sCullDistantPlayers, false);
+                setBool(sOcclusionCulling, true);
+                setBool(sOcclusionCullPlayers, false);
+                setNum(sOcclusionMinDistance, 4.0);
+                setBool(sCullArmorStands, true);
+                setNum(sArmorStandDistance, 20.0);
+                setBool(sKeepNamedHolograms, true);
+                setBool(sCullItemFrames, true);
+                setNum(sItemFrameDistance, 16.0);
+                setBool(sCullHiddenBackFaces, true);
+                setBool(sCullDroppedItems, true);
+                setNum(sDroppedItemDistance, 20.0);
+                setBool(sClusterDroppedItems, true);
+                setNum(sMaxItemsPerCell, 4.0);
+                setBool(sClusterXpOrbs, true);
+                setNum(sMaxXpOrbsPerCell, 4.0);
+                setBool(sCullBlockEntities, true);
+                setNum(sMaxBlockEntityDistance, 32.0);
+                setBool(sHideDistantSignText, true);
+                setNum(sSignTextDistance, 12.0);
+                setBool(sFreezeDistantBlockAnims, true);
+                setNum(sBlockAnimDistance, 16.0);
+                setBool(sCullEntityShadows, true);
+                setNum(sShadowMaxDistance, 14.0);
+                setBool(sCullDistantMobEquipment, true);
+                setNum(sMobEquipmentDistance, 18.0);
+                setBool(sSmartLeafCulling, true);
+                setBool(sFogAwareAutoCull, true);
+                setBool(sDisableBeaconBeams, false);
+                setBool(sDisableWeatherRender, false);
+                setBool(sDisableClouds, false);
+                setNum(sParticleReduction, 65.0);
+                setBool(sHardParticleCap, true);
+                setNum(sMaxActiveParticles, 350.0);
+                setBool(sDisableWeatherParticles, true);
+                setBool(sSmartAnimatedTextures, true);
+                setNum(sAnimTickDivider, 3.0);
+                setBool(sExpandedFaceCulling, true);
+                setBool(sCullOccludedParticles, true);
+                setBool(sThrottleEntityTicks, true);
+                setBool(sThrottleBlockTicks, true);
+                setBool(sSoundDistanceBudgetCull, true);
+                setNum(sMaxConcurrentSounds, 36.0);
+                setBool(sDynamicRenderDist, true);
+                setNum(sMinDynamicRenderDist, 8.0);
+                setNum(sMaxDynamicRenderDist, 12.0);
+                setBool(sFastClouds, true);
+                setBool(sSimplifyDistantMobs, true);
+                setNum(sSimplifiedMobDist, 24.0);
+                setBool(sReduceBiomeBlend, false);
+                setBool(sHideShelteredWeather, true);
+                setBool(sDisableDistantGlint, true);
+                setNum(sGlintMaxDist, 16.0);
+                setBool(sSmartHudCaching, true);
+                setBool(sPlayerCosmeticLod, true);
+                setNum(sPlayerLodDist, 24.0);
+                setBool(sHideDistantPlayerArmor, false);
+                setBool(sAdaptiveDh, true);
+                setNum(sMinDhDist, 64.0);
+                setNum(sMaxDhDist, 192.0);
+                setBool(sPauseDhGenUnderLoad, true);
+                setBool(sGcDiagnostics, true);
+                setBool(sAdaptiveFps, true);
+                setNum(sTargetFps, 120.0);
+            }
+            case "Potato" -> {
+                setBool(sCullDistantEntities, true);
+                setNum(sMaxEntityDistance, 28.0);
+                setBool(sCullDistantPlayers, false);
+                setBool(sOcclusionCulling, true);
+                setBool(sOcclusionCullPlayers, false);
+                setNum(sOcclusionMinDistance, 4.0);
+                setBool(sCullArmorStands, true);
+                setNum(sArmorStandDistance, 16.0);
+                setBool(sKeepNamedHolograms, true);
+                setBool(sCullItemFrames, true);
+                setNum(sItemFrameDistance, 12.0);
+                setBool(sCullHiddenBackFaces, true);
+                setBool(sCullDroppedItems, true);
+                setNum(sDroppedItemDistance, 16.0);
+                setBool(sClusterDroppedItems, true);
+                setNum(sMaxItemsPerCell, 3.0);
+                setBool(sClusterXpOrbs, true);
+                setNum(sMaxXpOrbsPerCell, 2.0);
+                setBool(sCullBlockEntities, true);
+                setNum(sMaxBlockEntityDistance, 20.0);
+                setBool(sHideDistantSignText, true);
+                setNum(sSignTextDistance, 8.0);
+                setBool(sFreezeDistantBlockAnims, true);
+                setNum(sBlockAnimDistance, 12.0);
+                setBool(sCullEntityShadows, true);
+                setNum(sShadowMaxDistance, 0.0);
+                setBool(sCullDistantMobEquipment, true);
+                setNum(sMobEquipmentDistance, 12.0);
+                setBool(sSmartLeafCulling, true);
+                setBool(sFogAwareAutoCull, true);
+                setBool(sDisableBeaconBeams, true);
+                setBool(sDisableWeatherRender, true);
+                setBool(sDisableClouds, true);
+                setNum(sParticleReduction, 85.0);
+                setBool(sHardParticleCap, true);
+                setNum(sMaxActiveParticles, 120.0);
+                setBool(sDisableExplosionParticles, true);
+                setBool(sDisableFireworkParticles, true);
+                setBool(sDisableBlockBreakParticles, true);
+                setBool(sDisablePotionParticles, true);
+                setBool(sDisableWeatherParticles, true);
+                setBool(sSmartAnimatedTextures, true);
+                setNum(sAnimTickDivider, 5.0);
+                setBool(sExpandedFaceCulling, true);
+                setBool(sCullOccludedParticles, true);
+                setBool(sThrottleEntityTicks, true);
+                setBool(sThrottleBlockTicks, true);
+                setBool(sSoundDistanceBudgetCull, true);
+                setNum(sMaxConcurrentSounds, 24.0);
+                setBool(sDynamicRenderDist, true);
+                setNum(sMinDynamicRenderDist, 4.0);
+                setNum(sMaxDynamicRenderDist, 10.0);
+                setBool(sFastClouds, true);
+                setBool(sSimplifyDistantMobs, true);
+                setNum(sSimplifiedMobDist, 16.0);
+                setBool(sReduceBiomeBlend, true);
+                setBool(sHideShelteredWeather, true);
+                setBool(sDisableDistantGlint, true);
+                setNum(sGlintMaxDist, 10.0);
+                setBool(sSmartHudCaching, true);
+                setBool(sPlayerCosmeticLod, true);
+                setNum(sPlayerLodDist, 16.0);
+                setBool(sHideDistantPlayerArmor, true);
+                setBool(sAdaptiveDh, true);
+                setNum(sMinDhDist, 32.0);
+                setNum(sMaxDhDist, 128.0);
+                setBool(sPauseDhGenUnderLoad, true);
+                setBool(sGcDiagnostics, true);
+                setBool(sAdaptiveFps, true);
+                setNum(sTargetFps, 60.0);
+            }
+            default -> { // Balanced
+                setBool(sCullDistantEntities, true);
+                setNum(sMaxEntityDistance, 64.0);
+                setBool(sCullDistantPlayers, false);
+                setBool(sOcclusionCulling, true);
+                setBool(sOcclusionCullPlayers, false);
+                setNum(sOcclusionMinDistance, 6.0);
+                setBool(sCullArmorStands, true);
+                setNum(sArmorStandDistance, 32.0);
+                setBool(sKeepNamedHolograms, true);
+                setBool(sCullItemFrames, true);
+                setNum(sItemFrameDistance, 24.0);
+                setBool(sCullHiddenBackFaces, true);
+                setBool(sCullDroppedItems, true);
+                setNum(sDroppedItemDistance, 32.0);
+                setBool(sClusterDroppedItems, true);
+                setNum(sMaxItemsPerCell, 8.0);
+                setBool(sClusterXpOrbs, true);
+                setNum(sMaxXpOrbsPerCell, 6.0);
+                setBool(sCullBlockEntities, true);
+                setNum(sMaxBlockEntityDistance, 48.0);
+                setBool(sHideDistantSignText, true);
+                setNum(sSignTextDistance, 16.0);
+                setBool(sFreezeDistantBlockAnims, true);
+                setNum(sBlockAnimDistance, 24.0);
+                setBool(sCullEntityShadows, true);
+                setNum(sShadowMaxDistance, 24.0);
+                setBool(sCullDistantMobEquipment, true);
+                setNum(sMobEquipmentDistance, 28.0);
+                setBool(sSmartLeafCulling, true);
+                setBool(sFogAwareAutoCull, true);
+                setBool(sDisableBeaconBeams, false);
+                setBool(sDisableWeatherRender, false);
+                setBool(sDisableClouds, false);
+                setNum(sParticleReduction, 25.0);
+                setBool(sHardParticleCap, true);
+                setNum(sMaxActiveParticles, 1000.0);
+                setBool(sDisableExplosionParticles, false);
+                setBool(sDisableFireworkParticles, false);
+                setBool(sDisableBlockBreakParticles, false);
+                setBool(sDisablePotionParticles, false);
+                setBool(sDisableWeatherParticles, true);
+                setBool(sSmartAnimatedTextures, true);
+                setNum(sAnimTickDivider, 2.0);
+                setBool(sExpandedFaceCulling, true);
+                setBool(sCullOccludedParticles, true);
+                setBool(sThrottleEntityTicks, true);
+                setBool(sThrottleBlockTicks, true);
+                setBool(sSoundDistanceBudgetCull, true);
+                setNum(sMaxConcurrentSounds, 48.0);
+                setBool(sDynamicRenderDist, false);
+                setNum(sMinDynamicRenderDist, 6.0);
+                setNum(sMaxDynamicRenderDist, 16.0);
+                setBool(sFastClouds, false);
+                setBool(sSimplifyDistantMobs, false);
+                setNum(sSimplifiedMobDist, 28.0);
+                setBool(sReduceBiomeBlend, false);
+                setBool(sHideShelteredWeather, false);
+                setBool(sDisableDistantGlint, false);
+                setNum(sGlintMaxDist, 20.0);
+                setBool(sSmartHudCaching, true);
+                setBool(sPlayerCosmeticLod, true);
+                setNum(sPlayerLodDist, 32.0);
+                setBool(sHideDistantPlayerArmor, false);
+                setBool(sAdaptiveDh, false);
+                setNum(sMinDhDist, 64.0);
+                setNum(sMaxDhDist, 256.0);
+                setBool(sPauseDhGenUnderLoad, true);
+                setBool(sGcDiagnostics, true);
+                setBool(sAdaptiveFps, true);
+                setNum(sTargetFps, 60.0);
+            }
+        }
+    }
+
+    private static long computeSettingsSignature() {
+        long h = 1469598103934665603L;
+        h = mixSig(h, sCullDistantEntities);
+        h = mixSig(h, sMaxEntityDistance);
+        h = mixSig(h, sCullDistantPlayers);
+        h = mixSig(h, sOcclusionCulling);
+        h = mixSig(h, sOcclusionCullPlayers);
+        h = mixSig(h, sOcclusionMinDistance);
+        h = mixSig(h, sCullArmorStands);
+        h = mixSig(h, sArmorStandDistance);
+        h = mixSig(h, sKeepNamedHolograms);
+        h = mixSig(h, sCullItemFrames);
+        h = mixSig(h, sItemFrameDistance);
+        h = mixSig(h, sCullHiddenBackFaces);
+        h = mixSig(h, sCullDroppedItems);
+        h = mixSig(h, sDroppedItemDistance);
+        h = mixSig(h, sClusterDroppedItems);
+        h = mixSig(h, sMaxItemsPerCell);
+        h = mixSig(h, sClusterXpOrbs);
+        h = mixSig(h, sMaxXpOrbsPerCell);
+        h = mixSig(h, sCullBlockEntities);
+        h = mixSig(h, sMaxBlockEntityDistance);
+        h = mixSig(h, sHideDistantSignText);
+        h = mixSig(h, sSignTextDistance);
+        h = mixSig(h, sFreezeDistantBlockAnims);
+        h = mixSig(h, sBlockAnimDistance);
+        h = mixSig(h, sCullEntityShadows);
+        h = mixSig(h, sShadowMaxDistance);
+        h = mixSig(h, sCullDistantMobEquipment);
+        h = mixSig(h, sMobEquipmentDistance);
+        h = mixSig(h, sSmartLeafCulling);
+        h = mixSig(h, sFogAwareAutoCull);
+        h = mixSig(h, sDisableBeaconBeams);
+        h = mixSig(h, sDisableWeatherRender);
+        h = mixSig(h, sDisableClouds);
+        h = mixSig(h, sParticleReduction);
+        h = mixSig(h, sHardParticleCap);
+        h = mixSig(h, sMaxActiveParticles);
+        h = mixSig(h, sDisableExplosionParticles);
+        h = mixSig(h, sDisableFireworkParticles);
+        h = mixSig(h, sDisableBlockBreakParticles);
+        h = mixSig(h, sDisablePotionParticles);
+        h = mixSig(h, sDisableWeatherParticles);
+        h = mixSig(h, sAdaptiveFps);
+        h = mixSig(h, sTargetFps);
+        h = mixSig(h, sSmartAnimatedTextures);
+        h = mixSig(h, sAnimTickDivider);
+        h = mixSig(h, sExpandedFaceCulling);
+        h = mixSig(h, sCullOccludedParticles);
+        h = mixSig(h, sThrottleEntityTicks);
+        h = mixSig(h, sThrottleBlockTicks);
+        h = mixSig(h, sSoundDistanceBudgetCull);
+        h = mixSig(h, sMaxConcurrentSounds);
+        h = mixSig(h, sDynamicRenderDist);
+        h = mixSig(h, sMinDynamicRenderDist);
+        h = mixSig(h, sMaxDynamicRenderDist);
+        h = mixSig(h, sFastClouds);
+        h = mixSig(h, sSimplifyDistantMobs);
+        h = mixSig(h, sSimplifiedMobDist);
+        h = mixSig(h, sReduceBiomeBlend);
+        h = mixSig(h, sHideShelteredWeather);
+        h = mixSig(h, sDisableDistantGlint);
+        h = mixSig(h, sGlintMaxDist);
+        h = mixSig(h, sSmartHudCaching);
+        h = mixSig(h, sPlayerCosmeticLod);
+        h = mixSig(h, sPlayerLodDist);
+        h = mixSig(h, sHideDistantPlayerArmor);
+        h = mixSig(h, sAdaptiveDh);
+        h = mixSig(h, sMinDhDist);
+        h = mixSig(h, sMaxDhDist);
+        h = mixSig(h, sPauseDhGenUnderLoad);
+        h = mixSig(h, sGcDiagnostics);
+        return h;
+    }
+
+    private static long mixSig(long h, BooleanSetting s) {
+        return (h ^ (s != null && s.getValue() ? 1L : 0L)) * 1099511628211L;
+    }
+
+    private static long mixSig(long h, NumberSetting s) {
+        long bits = s != null ? Double.doubleToLongBits(s.getValue()) : 0L;
+        return (h ^ bits) * 1099511628211L;
+    }
+
+    private static void setBool(BooleanSetting s, boolean v) {
+        if (s != null && s.getValue() != v) s.setValue(v);
+    }
+
+    private static void setNum(NumberSetting s, double v) {
+        if (s != null && s.getValue() != v) s.setValue(v);
     }
 
     public static boolean isDisableBeaconBeams() {
@@ -835,6 +1722,14 @@ public final class PerformanceState {
 
     public static int getAfkFpsLimit() {
         return (int) Math.round(readNum(sAfkMaxFps, 20.0));
+    }
+
+    public static boolean isSeamlessRenderDistanceEnabled() {
+        return isEnabled() && readBool(sSeamlessRenderDist, true);
+    }
+
+    public static int getChunkCacheGraceSeconds() {
+        return Math.clamp((int) Math.round(readNum(sChunkCacheGraceSec, 15.0)), 0, 60);
     }
 
     /**
@@ -914,6 +1809,10 @@ public final class PerformanceState {
 
     private static NumberSetting numSetting(String name) {
         return module != null && module.getSetting(name) instanceof NumberSetting ns ? ns : null;
+    }
+
+    private static ModeSetting modeSetting(String name) {
+        return module != null && module.getSetting(name) instanceof ModeSetting ms ? ms : null;
     }
 
     private static boolean readBool(BooleanSetting s, boolean fallback) {

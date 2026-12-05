@@ -233,7 +233,10 @@ public abstract class Module {
     }
 
     public void setKeyBind(int keyBind) {
-        this.keyBind = keyBind;
+        if (this.keyBind != keyBind) {
+            this.keyBind = keyBind;
+            ModuleManager.markKeyBindModulesDirty();
+        }
     }
 
     public boolean isFavorite() {
@@ -310,7 +313,10 @@ public abstract class Module {
     }
 
     public void resetSettingsToDefault() {
-        this.keyBind = this.defaultKeyBind;
+        if (this.keyBind != this.defaultKeyBind) {
+            this.keyBind = this.defaultKeyBind;
+            ModuleManager.markKeyBindModulesDirty();
+        }
         for (Setting<?> setting : settings) {
             if (!(setting instanceof NickEntryListSetting)
                     && !(setting instanceof MacroListSetting)

@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,6 +26,13 @@ public class RankManager {
 
     private final Map<String, Rank> ranksByUuid = new ConcurrentHashMap<>();
     private final Map<String, Rank> ranksByName = new ConcurrentHashMap<>();
+
+    // Cached local rank so Module.canUse() does zero UUID/String allocations in hot tick/render loops
+    private volatile Rank cachedSelfRank = null;
+    private volatile UUID cachedUserUuid = null;
+    private volatile String cachedUserName = null;
+    private volatile UUID cachedPlayerUuid = null;
+    private volatile String cachedPlayerName = null;
 
     public RankManager() {
         loadRanks();
@@ -51,6 +59,11 @@ public class RankManager {
         } catch (Exception e) {
             StarClient.LOGGER.error("Failed to load shipped ranks config from {}", RANKS_RESOURCE_PATH, e);
         }
+        invalidateSelfRankCache();
+    }
+
+    public void invalidateSelfRankCache() {
+        cachedSelfRank = null;
     }
 
     /**
@@ -62,6 +75,7 @@ public class RankManager {
             return;
         }
         mergeRankJson(root);
+        invalidateSelfRankCache();
     }
 
     /**
@@ -82,6 +96,7 @@ public class RankManager {
         if (username != null && !username.isBlank()) {
             registerIdentifier(username, rank);
         }
+        invalidateSelfRankCache();
         return rank.ordinal() > previous.ordinal();
     }
 
@@ -191,15 +206,32 @@ public class RankManager {
      */
     public Rank getSelfRank() {
         Minecraft client = Minecraft.getInstance();
-
-        Rank best;
         User user = client.getUser();
-        best = maxRank(null, getConfiguredRank(user.getProfileId(), user.getName()));
-        if (client.player != null) {
-            String profileName = client.player.getGameProfile().name();
-            best = maxRank(best, getConfiguredRank(client.player.getUUID(), profileName));
+        UUID uId = user != null ? user.getProfileId() : null;
+        String uName = user != null ? user.getName() : null;
+        UUID pId = client.player != null ? client.player.getUUID() : null;
+        String pName = client.player != null ? client.player.getGameProfile().name() : null;
+
+        Rank cached = cachedSelfRank;
+        if (cached != null
+                && Objects.equals(uId, cachedUserUuid)
+                && Objects.equals(uName, cachedUserName)
+                && Objects.equals(pId, cachedPlayerUuid)
+                && Objects.equals(pName, cachedPlayerName)) {
+            return cached;
         }
-        return best != null ? best : Rank.USER;
+
+        Rank best = uId != null || uName != null ? maxRank(null, getConfiguredRank(uId, uName)) : null;
+        if (pId != null || pName != null) {
+            best = maxRank(best, getConfiguredRank(pId, pName));
+        }
+        Rank resolved = best != null ? best : Rank.USER;
+        cachedUserUuid = uId;
+        cachedUserName = uName;
+        cachedPlayerUuid = pId;
+        cachedPlayerName = pName;
+        cachedSelfRank = resolved;
+        return resolved;
     }
 
     /**

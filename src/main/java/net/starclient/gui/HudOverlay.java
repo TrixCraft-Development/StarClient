@@ -14,10 +14,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import net.starclient.StarClient;
 import net.starclient.module.ChestEspState;
+import net.starclient.module.ClientProfiler;
 import net.starclient.module.CombatStatsTracker;
 import net.starclient.module.DurabilityGuardState;
 import net.starclient.module.Module;
+import net.starclient.module.ModuleManager;
 import net.starclient.module.OreEspState;
+import net.starclient.module.PerformanceState;
 import net.starclient.setting.Setting;
 import org.joml.Matrix3x2fStack;
 
@@ -59,6 +62,123 @@ public class HudOverlay {
     private static int cachedClockFlags = -1;
     private static String cachedClockText = "00:00:00";
 
+    // 10 Hz HUD refresh & Arraylist width cache (active when Smart HUD Caching is enabled)
+    private static long lastHudTextRefreshMs = 0L;
+    private static List<Module> cachedArrayModulesRef = null;
+    private static Object cachedArrayFontRef = null;
+    private static int cachedArrayMaxWidth = 0;
+    private static int[] cachedArrayModWidths = new int[0];
+
+    // Directly bound Module & Setting references (eliminates 51+ Map lookups per frame)
+    private static boolean modulesBound = false;
+    private static Module mFps, mPing, mCoords, mCps, mReach, mSpeed, mCombo, mClock, mCompass;
+    private static Module mServerInfo, mMemory, mMinimap, mWorldInfo, mItemCounter, mBlockInfo;
+    private static Module mPinnedNotes, mStopwatch, mSoundRadar, mTeamHealth, mBwTimers, mBwUpgrades;
+    private static Module mLootFeed, mMediaHud, mPotions, mTargetHud, mActiveMods, mKeystrokes, mArmor, mInv;
+    private static Module mEsp, mItemEsp, mChestEsp, mOreEsp, mLevelHead, mHitboxes, mTrajectories;
+    private static Module mLightOverlay, mChunkBorders, mSpawnerOverlay, mBeaconHelper, mRedstoneInspector;
+    private static Module mMobCap, mStorageFinder, mLagInspector, mBedDefense, mFireballAlert, mBaseAlert;
+    private static Module mLowBlocks, mTntBlast, mTacticalPing, mLowHealth;
+
+    private static Setting<?> sCpsShowRight, sReachReset, sSpeedUnit, sComboReset;
+    private static Setting<?> sClockFormat, sClockSeconds, sClockOnlyTime, sClockIcon, sClockText;
+    private static Setting<?> sChestBoxes, sChestTracers, sChestLabels;
+    private static Setting<?> sOreBoxes, sOreTracers, sOreLabels;
+    private static Setting<?> sLhType, sLhColor, sLhPrefix, sLhBg, sLhDistScale, sLhSelf, sLhHypixel, sLhRange, sLhYOffset;
+
+    private static void ensureModulesBound() {
+        if (modulesBound) return;
+        StarClient star = StarClient.getInstance();
+        ModuleManager mm = star != null ? star.getModuleManager() : null;
+        if (mm == null) return;
+
+        mFps = mm.getModuleByName("FPS Display");
+        mPing = mm.getModuleByName("Ping Display");
+        mCoords = mm.getModuleByName("Coordinates");
+        mCps = mm.getModuleByName("CPS Display");
+        mReach = mm.getModuleByName("Reach Display");
+        mSpeed = mm.getModuleByName("Speedometer");
+        mCombo = mm.getModuleByName("Combo Counter");
+        mClock = mm.getModuleByName("Clock Display");
+        mCompass = mm.getModuleByName("Compass Display");
+        mServerInfo = mm.getModuleByName("Server Info");
+        mMemory = mm.getModuleByName("Memory Display");
+        mMinimap = mm.getModuleByName("Minimap");
+        mWorldInfo = mm.getModuleByName("World Info");
+        mItemCounter = mm.getModuleByName("Item Counter");
+        mBlockInfo = mm.getModuleByName("Block Info");
+        mPinnedNotes = mm.getModuleByName("Pinned Notes");
+        mStopwatch = mm.getModuleByName("Stopwatch & Timer");
+        mSoundRadar = mm.getModuleByName("Sound Radar");
+        mTeamHealth = mm.getModuleByName("Team Health");
+        mBwTimers = mm.getModuleByName("Bedwars Timers");
+        mBwUpgrades = mm.getModuleByName("Bedwars Upgrades");
+        mLootFeed = mm.getModuleByName("Loot Feed");
+        mMediaHud = mm.getModuleByName("Now Playing");
+        mPotions = mm.getModuleByName("Potion Effects");
+        mTargetHud = mm.getModuleByName("Target HUD");
+        mActiveMods = mm.getModuleByName("Active Modules");
+        mKeystrokes = mm.getModuleByName("Keystrokes");
+        mArmor = mm.getModuleByName("Armor HUD");
+        mInv = mm.getModuleByName("Inventory HUD");
+        mEsp = mm.getModuleByName("Entity ESP");
+        mItemEsp = mm.getModuleByName("Item ESP");
+        mChestEsp = mm.getModuleByName("Chest ESP");
+        mOreEsp = mm.getModuleByName("Ore ESP");
+        mLevelHead = mm.getModuleByName("Hypixel Level Head");
+        mHitboxes = mm.getModuleByName("Hitboxes");
+        mTrajectories = mm.getModuleByName("Trajectories");
+        mLightOverlay = mm.getModuleByName("Light Overlay");
+        mChunkBorders = mm.getModuleByName("Chunk Borders");
+        mSpawnerOverlay = mm.getModuleByName("Spawner Overlay");
+        mBeaconHelper = mm.getModuleByName("Beacon Helper");
+        mRedstoneInspector = mm.getModuleByName("Redstone Inspector");
+        mMobCap = mm.getModuleByName("Mob Cap & Spheres");
+        mStorageFinder = mm.getModuleByName("Storage Finder");
+        mLagInspector = mm.getModuleByName("Lag Inspector");
+        mBedDefense = mm.getModuleByName("Bed Defense");
+        mFireballAlert = mm.getModuleByName("Fireball Alert");
+        mBaseAlert = mm.getModuleByName("Base Alert");
+        mLowBlocks = mm.getModuleByName("Low Blocks");
+        mTntBlast = mm.getModuleByName("TNT Blast Radius");
+        mTacticalPing = mm.getModuleByName("Tactical Ping");
+        mLowHealth = mm.getModuleByName("Low Health Vignette");
+
+        if (mCps != null) sCpsShowRight = mCps.getSetting("Show Right Click");
+        if (mReach != null) sReachReset = mReach.getSetting("Reset Time");
+        if (mSpeed != null) sSpeedUnit = mSpeed.getSetting("Unit");
+        if (mCombo != null) sComboReset = mCombo.getSetting("Reset Time");
+        if (mClock != null) {
+            sClockFormat = mClock.getSetting("Format");
+            sClockSeconds = mClock.getSetting("Show Seconds");
+            sClockOnlyTime = mClock.getSetting("Only Time");
+            sClockIcon = mClock.getSetting("Show Icon");
+            sClockText = mClock.getSetting("Show Text");
+        }
+        if (mChestEsp != null) {
+            sChestBoxes = mChestEsp.getSetting("Boxes");
+            sChestTracers = mChestEsp.getSetting("Tracers");
+            sChestLabels = mChestEsp.getSetting("Labels");
+        }
+        if (mOreEsp != null) {
+            sOreBoxes = mOreEsp.getSetting("Boxes");
+            sOreTracers = mOreEsp.getSetting("Tracers");
+            sOreLabels = mOreEsp.getSetting("Labels");
+        }
+        if (mLevelHead != null) {
+            sLhType = mLevelHead.getSetting("Level Type");
+            sLhColor = mLevelHead.getSetting("Level Color");
+            sLhPrefix = mLevelHead.getSetting("Show Prefix");
+            sLhBg = mLevelHead.getSetting("Background");
+            sLhDistScale = mLevelHead.getSetting("Distance Scale");
+            sLhSelf = mLevelHead.getSetting("Show Self");
+            sLhHypixel = mLevelHead.getSetting("Hypixel Only");
+            sLhRange = mLevelHead.getSetting("Range");
+            sLhYOffset = mLevelHead.getSetting("Y Offset");
+        }
+        modulesBound = true;
+    }
+
     private static void hudText(GuiGraphicsExtractor extractor, Minecraft client, String text, int x, int y, int color) {
         extractor.text(client.font, text, x, y, color, StarClient.getInstance().getClientSettings().isHudTextShadow());
     }
@@ -75,19 +195,30 @@ public class HudOverlay {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
 
+        long hudStartNs = System.nanoTime();
+        ensureModulesBound();
         updateClickCps();
+
+        boolean smartHudCache = PerformanceState.isSmartHudCaching();
+        long nowMs = System.currentTimeMillis();
+        boolean refreshHudStrings = !smartHudCache || (nowMs - lastHudTextRefreshMs >= 100L);
+        if (refreshHudStrings) {
+            lastHudTextRefreshMs = nowMs;
+        }
 
         HudLayout layout = StarClient.getInstance().getHudLayout();
         int screenWidth = extractor.guiWidth();
         int screenHeight = extractor.guiHeight();
 
         // 1. FPS Display (Bottom Left, toggled by "FPS Display" module)
-        Module fpsMod = StarClient.getInstance().getModuleManager().getModuleByName("FPS Display");
+        Module fpsMod = mFps;
         if (fpsMod != null && fpsMod.isEnabled()) {
-            int fps = client.getFps();
-            if (fps != cachedFps) {
-                cachedFps = fps;
-                cachedFpsText = "FPS: " + fps;
+            if (refreshHudStrings || cachedFps == Integer.MIN_VALUE) {
+                int fps = client.getFps();
+                if (fps != cachedFps) {
+                    cachedFps = fps;
+                    cachedFpsText = "FPS: " + fps;
+                }
             }
             String stats = cachedFpsText;
 
@@ -103,16 +234,18 @@ public class HudOverlay {
         }
 
         // 2. Ping Display (Bottom Left, toggled by "Ping Display" module)
-        Module pingMod = StarClient.getInstance().getModuleManager().getModuleByName("Ping Display");
+        Module pingMod = mPing;
         if (pingMod != null && pingMod.isEnabled()) {
-            int ping = 0;
-            var playerInfo = client.player.connection.getPlayerInfo(client.player.getUUID());
-            if (playerInfo != null) {
-                ping = playerInfo.getLatency();
-            }
-            if (ping != cachedPing) {
-                cachedPing = ping;
-                cachedPingText = "Ping: " + ping + "ms";
+            if (refreshHudStrings || cachedPing == Integer.MIN_VALUE) {
+                int ping = 0;
+                var playerInfo = client.player.connection.getPlayerInfo(client.player.getUUID());
+                if (playerInfo != null) {
+                    ping = playerInfo.getLatency();
+                }
+                if (ping != cachedPing) {
+                    cachedPing = ping;
+                    cachedPingText = "Ping: " + ping + "ms";
+                }
             }
             String stats = cachedPingText;
 
@@ -128,16 +261,18 @@ public class HudOverlay {
         }
 
         // 3. Coordinates Display (Bottom Left, toggled by "Coordinates" module)
-        Module coordsMod = StarClient.getInstance().getModuleManager().getModuleByName("Coordinates");
+        Module coordsMod = mCoords;
         if (coordsMod != null && coordsMod.isEnabled()) {
-            int x = (int) client.player.getX();
-            int y = (int) client.player.getY();
-            int z = (int) client.player.getZ();
-            if (x != cachedCoordX || y != cachedCoordY || z != cachedCoordZ) {
-                cachedCoordX = x;
-                cachedCoordY = y;
-                cachedCoordZ = z;
-                cachedCoordsText = "XYZ: " + x + ", " + y + ", " + z;
+            if (refreshHudStrings || cachedCoordX == Integer.MIN_VALUE) {
+                int x = (int) client.player.getX();
+                int y = (int) client.player.getY();
+                int z = (int) client.player.getZ();
+                if (x != cachedCoordX || y != cachedCoordY || z != cachedCoordZ) {
+                    cachedCoordX = x;
+                    cachedCoordY = y;
+                    cachedCoordZ = z;
+                    cachedCoordsText = "XYZ: " + x + ", " + y + ", " + z;
+                }
             }
             String stats = cachedCoordsText;
 
@@ -153,10 +288,9 @@ public class HudOverlay {
         }
 
         // 3b. CPS Display
-        Module cpsMod = StarClient.getInstance().getModuleManager().getModuleByName("CPS Display");
+        Module cpsMod = mCps;
         if (cpsMod != null && cpsMod.isEnabled()) {
-            Setting<?> showRightSetting = cpsMod.getSetting("Show Right Click");
-            boolean showRight = showRightSetting == null || (boolean) showRightSetting.getValue();
+            boolean showRight = sCpsShowRight == null || (boolean) sCpsShowRight.getValue();
             int lCps = leftClickTimes.size();
             int rCps = rightClickTimes.size();
             if (lCps != cachedLeftCps || rCps != cachedRightCps || showRight != cachedCpsShowRight) {
@@ -181,10 +315,9 @@ public class HudOverlay {
         }
 
         // 3c. Reach Display
-        Module reachMod = StarClient.getInstance().getModuleManager().getModuleByName("Reach Display");
+        Module reachMod = mReach;
         if (reachMod != null && reachMod.isEnabled()) {
-            Setting<?> resetSetting = reachMod.getSetting("Reset Time");
-            double resetSec = resetSetting == null ? 5.0 : (double) resetSetting.getValue();
+            double resetSec = sReachReset == null ? 5.0 : (double) sReachReset.getValue();
             double dist = CombatStatsTracker.getLastReachDistance(resetSec);
             int reachHundredths = (int) Math.round(dist * 100.0);
             if (reachHundredths != cachedReachHundredths) {
@@ -205,19 +338,20 @@ public class HudOverlay {
         }
 
         // 3d. Speedometer
-        Module speedMod = StarClient.getInstance().getModuleManager().getModuleByName("Speedometer");
+        Module speedMod = mSpeed;
         if (speedMod != null && speedMod.isEnabled()) {
-            Setting<?> unitSetting = speedMod.getSetting("Unit");
-            String unit = unitSetting == null ? "m/s" : (String) unitSetting.getValue();
-            double dx = client.player.getX() - client.player.xo;
-            double dz = client.player.getZ() - client.player.zo;
-            double bps = Math.hypot(dx, dz) * 20.0;
-            double value = "km/h".equals(unit) ? bps * 3.6 : bps;
-            int speedHundredths = (int) Math.round(value * 100.0);
-            if (speedHundredths != cachedSpeedHundredths || !unit.equals(cachedSpeedUnit)) {
-                cachedSpeedHundredths = speedHundredths;
-                cachedSpeedUnit = unit;
-                cachedSpeedText = String.format(Locale.US, "Speed: %.2f %s", speedHundredths / 100.0, unit);
+            String unit = sSpeedUnit == null ? "m/s" : (String) sSpeedUnit.getValue();
+            if (refreshHudStrings || cachedSpeedHundredths == Integer.MIN_VALUE || !unit.equals(cachedSpeedUnit)) {
+                double dx = client.player.getX() - client.player.xo;
+                double dz = client.player.getZ() - client.player.zo;
+                double bps = Math.hypot(dx, dz) * 20.0;
+                double value = "km/h".equals(unit) ? bps * 3.6 : bps;
+                int speedHundredths = (int) Math.round(value * 100.0);
+                if (speedHundredths != cachedSpeedHundredths || !unit.equals(cachedSpeedUnit)) {
+                    cachedSpeedHundredths = speedHundredths;
+                    cachedSpeedUnit = unit;
+                    cachedSpeedText = String.format(Locale.US, "Speed: %.2f %s", speedHundredths / 100.0, unit);
+                }
             }
             String stats = cachedSpeedText;
 
@@ -233,10 +367,9 @@ public class HudOverlay {
         }
 
         // 3d2. Combo Counter
-        Module comboMod = StarClient.getInstance().getModuleManager().getModuleByName("Combo Counter");
+        Module comboMod = mCombo;
         if (comboMod != null && comboMod.isEnabled()) {
-            Setting<?> resetSetting = comboMod.getSetting("Reset Time");
-            double resetSec = resetSetting == null ? 4.0 : (double) resetSetting.getValue();
+            double resetSec = sComboReset == null ? 4.0 : (double) sComboReset.getValue();
             int combo = CombatStatsTracker.getComboCount(resetSec);
             if (combo != cachedCombo) {
                 cachedCombo = combo;
@@ -256,18 +389,13 @@ public class HudOverlay {
         }
 
         // 3d3. Real-Time Clock Display
-        Module clockMod = StarClient.getInstance().getModuleManager().getModuleByName("Clock Display");
+        Module clockMod = mClock;
         if (clockMod != null && clockMod.isEnabled()) {
-            Setting<?> fmtSetting = clockMod.getSetting("Format");
-            boolean is12h = fmtSetting != null && "12-Hour".equals(fmtSetting.getValue());
-            Setting<?> secSetting = clockMod.getSetting("Show Seconds");
-            boolean showSeconds = secSetting == null || (boolean) secSetting.getValue();
-            Setting<?> onlyTimeSetting = clockMod.getSetting("Only Time");
-            boolean onlyTime = onlyTimeSetting != null && (boolean) onlyTimeSetting.getValue();
-            Setting<?> iconSetting = clockMod.getSetting("Show Icon");
-            boolean showIcon = iconSetting == null || (boolean) iconSetting.getValue();
-            Setting<?> textSetting = clockMod.getSetting("Show Text");
-            boolean showText = textSetting != null && (boolean) textSetting.getValue();
+            boolean is12h = sClockFormat != null && "12-Hour".equals(sClockFormat.getValue());
+            boolean showSeconds = sClockSeconds == null || (boolean) sClockSeconds.getValue();
+            boolean onlyTime = sClockOnlyTime != null && (boolean) sClockOnlyTime.getValue();
+            boolean showIcon = sClockIcon == null || (boolean) sClockIcon.getValue();
+            boolean showText = sClockText != null && (boolean) sClockText.getValue();
 
             long epochSec = System.currentTimeMillis() / 1000L;
             int flags = (is12h ? 1 : 0) | (showSeconds ? 2 : 0) | (onlyTime ? 4 : 0) | (showIcon ? 8 : 0) | (showText ? 16 : 0);
@@ -304,7 +432,7 @@ public class HudOverlay {
         }
 
         // 3d4. Compass Display
-        Module compassMod = StarClient.getInstance().getModuleManager().getModuleByName("Compass Display");
+        Module compassMod = mCompass;
         if (compassMod != null && compassMod.isEnabled()) {
             int compW = CompassRenderer.getWidth(compassMod);
             int compX = layout.effectiveX(HudLayout.COMPASS, screenWidth, compW);
@@ -315,7 +443,7 @@ public class HudOverlay {
         }
 
         // 3d5. Server Info
-        Module serverInfoMod = StarClient.getInstance().getModuleManager().getModuleByName("Server Info");
+        Module serverInfoMod = mServerInfo;
         if (serverInfoMod != null && serverInfoMod.isEnabled()) {
             int srvW = ServerInfoRenderer.getWidth(client.font, client, serverInfoMod);
             int srvX = layout.effectiveX(HudLayout.SERVER_INFO, screenWidth, srvW);
@@ -326,7 +454,7 @@ public class HudOverlay {
         }
 
         // 3d6. Memory Display
-        Module memoryMod = StarClient.getInstance().getModuleManager().getModuleByName("Memory Display");
+        Module memoryMod = mMemory;
         if (memoryMod != null && memoryMod.isEnabled()) {
             int memW = MemoryHudRenderer.getWidth(client.font, memoryMod);
             int memX = layout.effectiveX(HudLayout.MEMORY, screenWidth, memW);
@@ -337,7 +465,7 @@ public class HudOverlay {
         }
 
         // 3d7. Minimap
-        Module minimapMod = StarClient.getInstance().getModuleManager().getModuleByName("Minimap");
+        Module minimapMod = mMinimap;
         if (minimapMod != null && minimapMod.isEnabled()) {
             int mapW = MinimapRenderer.getWidth(minimapMod);
             int mapX = layout.effectiveX(HudLayout.MINIMAP, screenWidth, mapW);
@@ -348,7 +476,7 @@ public class HudOverlay {
         }
 
         // 3d8. World Info
-        Module worldInfoMod = StarClient.getInstance().getModuleManager().getModuleByName("World Info");
+        Module worldInfoMod = mWorldInfo;
         if (worldInfoMod != null && worldInfoMod.isEnabled()) {
             int wiW = WorldInfoRenderer.getWidth(client.font, client, worldInfoMod);
             int wiX = layout.effectiveX(HudLayout.WORLD_INFO, screenWidth, wiW);
@@ -359,7 +487,7 @@ public class HudOverlay {
         }
 
         // 3d9. Item Counter
-        Module itemCounterMod = StarClient.getInstance().getModuleManager().getModuleByName("Item Counter");
+        Module itemCounterMod = mItemCounter;
         if (itemCounterMod != null && itemCounterMod.isEnabled()) {
             int icW = ItemCounterRenderer.getWidth(client.font, client, itemCounterMod);
             int icX = layout.effectiveX(HudLayout.ITEM_COUNTER, screenWidth, icW);
@@ -370,7 +498,7 @@ public class HudOverlay {
         }
 
         // 3d10. Block Info (WAILA)
-        Module blockInfoMod = StarClient.getInstance().getModuleManager().getModuleByName("Block Info");
+        Module blockInfoMod = mBlockInfo;
         if (blockInfoMod != null && blockInfoMod.isEnabled()) {
             int biW = BlockInfoRenderer.getWidth(client.font, client, blockInfoMod);
             int biX = layout.effectiveX(HudLayout.BLOCK_INFO, screenWidth, biW);
@@ -381,7 +509,7 @@ public class HudOverlay {
         }
 
         // 3d11. Pinned Notes
-        Module pinnedNotesMod = StarClient.getInstance().getModuleManager().getModuleByName("Pinned Notes");
+        Module pinnedNotesMod = mPinnedNotes;
         if (pinnedNotesMod != null && pinnedNotesMod.isEnabled()) {
             int pnW = PinnedNotesRenderer.getWidth(client.font, client, pinnedNotesMod);
             int pnX = layout.effectiveX(HudLayout.PINNED_NOTES, screenWidth, pnW);
@@ -392,7 +520,7 @@ public class HudOverlay {
         }
 
         // 3d12. Stopwatch & Timer
-        Module stopwatchMod = StarClient.getInstance().getModuleManager().getModuleByName("Stopwatch & Timer");
+        Module stopwatchMod = mStopwatch;
         if (stopwatchMod != null && stopwatchMod.isEnabled()) {
             int swW = StopwatchRenderer.getWidth(client.font, stopwatchMod);
             int swX = layout.effectiveX(HudLayout.STOPWATCH, screenWidth, swW);
@@ -403,7 +531,7 @@ public class HudOverlay {
         }
 
         // 3d13. Sound Radar
-        Module soundRadarMod = StarClient.getInstance().getModuleManager().getModuleByName("Sound Radar");
+        Module soundRadarMod = mSoundRadar;
         if (soundRadarMod != null && soundRadarMod.isEnabled()) {
             int srW = SoundRadarRenderer.RADAR_SIZE;
             int srX = layout.effectiveX(HudLayout.SOUND_RADAR, screenWidth, srW);
@@ -414,7 +542,7 @@ public class HudOverlay {
         }
 
         // 3d14. Team Health
-        Module teamHealthMod = StarClient.getInstance().getModuleManager().getModuleByName("Team Health");
+        Module teamHealthMod = mTeamHealth;
         if (teamHealthMod != null && teamHealthMod.isEnabled()) {
             int thW = HudLayout.TEAM_HEALTH_WIDTH;
             int thX = layout.effectiveX(HudLayout.TEAM_HEALTH, screenWidth, thW);
@@ -425,7 +553,7 @@ public class HudOverlay {
         }
 
         // 3d15. Bedwars Generator Timers
-        Module bwTimersMod = StarClient.getInstance().getModuleManager().getModuleByName("Bedwars Timers");
+        Module bwTimersMod = mBwTimers;
         if (bwTimersMod != null && bwTimersMod.isEnabled()) {
             int bwW = BedwarsTimersRenderer.getWidth(bwTimersMod);
             int bwX = layout.effectiveX(HudLayout.BEDWARS_TIMERS, screenWidth, bwW);
@@ -436,7 +564,7 @@ public class HudOverlay {
         }
 
         // 3d15b. Bedwars Upgrades & Trap Tracker
-        Module bwUpgradesMod = StarClient.getInstance().getModuleManager().getModuleByName("Bedwars Upgrades");
+        Module bwUpgradesMod = mBwUpgrades;
         if (bwUpgradesMod != null && bwUpgradesMod.isEnabled()) {
             int bwuW = BedwarsUpgradesRenderer.getWidth(client.font, bwUpgradesMod);
             int bwuX = layout.effectiveX(HudLayout.BEDWARS_UPGRADES, screenWidth, bwuW);
@@ -447,7 +575,7 @@ public class HudOverlay {
         }
 
         // 3d16. Loot & Pickup Feed
-        Module lootFeedMod = StarClient.getInstance().getModuleManager().getModuleByName("Loot Feed");
+        Module lootFeedMod = mLootFeed;
         if (lootFeedMod != null && lootFeedMod.isEnabled()) {
             int lfW = LootFeedRenderer.getWidth(client.font, lootFeedMod);
             int lfX = layout.effectiveX(HudLayout.LOOT_FEED, screenWidth, lfW);
@@ -458,7 +586,7 @@ public class HudOverlay {
         }
 
         // 3d17. Now Playing Media HUD
-        Module mediaHudMod = StarClient.getInstance().getModuleManager().getModuleByName("Now Playing");
+        Module mediaHudMod = mMediaHud;
         if (mediaHudMod != null && mediaHudMod.isEnabled()) {
             int mhW = MediaHudRenderer.getWidth(mediaHudMod);
             int mhX = layout.effectiveX(HudLayout.MEDIA_HUD, screenWidth, mhW);
@@ -469,7 +597,7 @@ public class HudOverlay {
         }
 
         // 3e. Potion Effects HUD
-        Module potionsMod = StarClient.getInstance().getModuleManager().getModuleByName("Potion Effects");
+        Module potionsMod = mPotions;
         if (potionsMod != null && potionsMod.isEnabled()) {
             int potX = layout.effectiveX(HudLayout.POTIONS, screenWidth, 0);
             int potY = layout.effectiveY(HudLayout.POTIONS, screenHeight);
@@ -495,7 +623,7 @@ public class HudOverlay {
         }
 
         // 3f. Target HUD
-        Module targetHudMod = StarClient.getInstance().getModuleManager().getModuleByName("Target HUD");
+        Module targetHudMod = mTargetHud;
         if (targetHudMod != null && targetHudMod.isEnabled()) {
             int tX = layout.effectiveX(HudLayout.TARGET_HUD, screenWidth, 0);
             int tY = layout.effectiveY(HudLayout.TARGET_HUD, screenHeight);
@@ -505,28 +633,45 @@ public class HudOverlay {
         }
 
         // 4. Active Modules Arraylist (Top Right, toggled by "Active Modules" module)
-        Module activeModsMod = StarClient.getInstance().getModuleManager().getModuleByName("Active Modules");
+        Module activeModsMod = mActiveMods;
         if (activeModsMod != null && activeModsMod.isEnabled()) {
             List<Module> activeModules = StarClient.getInstance().getModuleManager().getSortedActiveModules();
 
             boolean transparentList = activeModsMod.isTransparentBackground();
             int listBgColor = translucentBoxColor(activeModsMod);
 
-            int maxModWidth = 0;
-            for (Module m : activeModules) {
-                int w = client.font.width(m.getName()) + 12;
-                if (w > maxModWidth) {
-                    maxModWidth = w;
+            int modCount = activeModules.size();
+            int maxModWidth;
+            int[] modWidths;
+            if (smartHudCache
+                    && activeModules == cachedArrayModulesRef
+                    && client.font == cachedArrayFontRef
+                    && cachedArrayModWidths.length == modCount) {
+                maxModWidth = cachedArrayMaxWidth;
+                modWidths = cachedArrayModWidths;
+            } else {
+                maxModWidth = 0;
+                modWidths = new int[modCount];
+                for (int i = 0; i < modCount; i++) {
+                    int w = client.font.width(activeModules.get(i).getName()) + 12;
+                    modWidths[i] = w;
+                    if (w > maxModWidth) {
+                        maxModWidth = w;
+                    }
                 }
+                cachedArrayModulesRef = activeModules;
+                cachedArrayFontRef = client.font;
+                cachedArrayMaxWidth = maxModWidth;
+                cachedArrayModWidths = modWidths;
             }
             boolean arrayAuto = layout.isAuto(HudLayout.ARRAYLIST);
             int arrayLeft = layout.effectiveX(HudLayout.ARRAYLIST, screenWidth, maxModWidth);
             int arrayY = layout.effectiveY(HudLayout.ARRAYLIST, screenHeight);
             boolean sc = layout.beginScale(extractor, arrayAuto ? screenWidth - 8 : arrayLeft, arrayY, HudLayout.ARRAYLIST);
             int listTextColor = activeModsMod.getTextColor();
-            for (Module module : activeModules) {
-                String name = module.getName();
-                int modWidth = client.font.width(name) + 12;
+            for (int i = 0; i < modCount; i++) {
+                String name = activeModules.get(i).getName();
+                int modWidth = modWidths[i];
                 int modX = arrayAuto ? screenWidth - modWidth - 8 : arrayLeft;
 
                 if (!transparentList) {
@@ -541,7 +686,7 @@ public class HudOverlay {
         }
 
         // 5. Keystrokes Overlay (Bottom Right if enabled)
-        Module keystrokesMod = StarClient.getInstance().getModuleManager().getModuleByName("Keystrokes");
+        Module keystrokesMod = mKeystrokes;
         if (keystrokesMod != null && keystrokesMod.isEnabled()) {
             int kX = layout.effectiveX(HudLayout.KEYSTROKES, screenWidth, 0);
             int kY = layout.effectiveY(HudLayout.KEYSTROKES, screenHeight);
@@ -551,7 +696,7 @@ public class HudOverlay {
         }
 
         // 6. Armor HUD (Bottom Center, toggled by "Armor HUD" module)
-        Module armorMod = StarClient.getInstance().getModuleManager().getModuleByName("Armor HUD");
+        Module armorMod = mArmor;
         if (armorMod != null && armorMod.isEnabled()) {
             int aX = layout.effectiveX(HudLayout.ARMOR, screenWidth, 0);
             int aY = layout.effectiveY(HudLayout.ARMOR, screenHeight);
@@ -561,83 +706,54 @@ public class HudOverlay {
         }
 
         // 6b. Inventory HUD (toggled by "Inventory HUD" module)
-        Module invMod = StarClient.getInstance().getModuleManager().getModuleByName("Inventory HUD");
+        Module invMod = mInv;
         if (invMod != null && invMod.isEnabled()) {
             InventoryHudRenderer.render(extractor, client, invMod);
         }
 
+        long overlays3dStartNs = System.nanoTime();
         // 7. Entity ESP (Tracer lines & highlights)
-        Module espMod = StarClient.getInstance().getModuleManager().getModuleByName("Entity ESP");
+        Module espMod = mEsp;
         if (espMod != null && espMod.isEnabled()) {
             EntityEsp.render(extractor, client, espMod);
         }
 
         // 7b. Item ESP (Dropped items highlighted with box/lines/labels)
-        Module itemEspMod = StarClient.getInstance().getModuleManager().getModuleByName("Item ESP");
+        Module itemEspMod = mItemEsp;
         if (itemEspMod != null && itemEspMod.isEnabled()) {
             ItemEsp.render(extractor, client, itemEspMod);
         }
 
         // 8. Chest ESP (storage blocks highlighted through walls)
-        Module chestEspMod = StarClient.getInstance().getModuleManager().getModuleByName("Chest ESP");
+        Module chestEspMod = mChestEsp;
         if (chestEspMod != null && chestEspMod.isEnabled()) {
-            boolean chestBoxes = true;
-            boolean chestTracers = true;
-            boolean chestLabels = true;
-            Setting<?> boxSetting = chestEspMod.getSetting("Boxes");
-            Setting<?> tracerSetting = chestEspMod.getSetting("Tracers");
-            Setting<?> labelSetting = chestEspMod.getSetting("Labels");
-            if (boxSetting != null) chestBoxes = (boolean) boxSetting.getValue();
-            if (tracerSetting != null) chestTracers = (boolean) tracerSetting.getValue();
-            if (labelSetting != null) chestLabels = (boolean) labelSetting.getValue();
+            boolean chestBoxes = sChestBoxes == null || (boolean) sChestBoxes.getValue();
+            boolean chestTracers = sChestTracers == null || (boolean) sChestTracers.getValue();
+            boolean chestLabels = sChestLabels == null || (boolean) sChestLabels.getValue();
             ChestEsp.render(extractor, client, ChestEspState.getEntries(), chestBoxes, chestTracers, chestLabels);
         }
 
         // 9. Ore ESP (ore blocks highlighted through walls)
-        Module oreEspMod = StarClient.getInstance().getModuleManager().getModuleByName("Ore ESP");
+        Module oreEspMod = mOreEsp;
         if (oreEspMod != null && oreEspMod.isEnabled()) {
-            boolean oreBoxes = true;
-            boolean oreTracers = true;
-            boolean oreLabels = true;
-            Setting<?> oreBoxSetting = oreEspMod.getSetting("Boxes");
-            Setting<?> oreTracerSetting = oreEspMod.getSetting("Tracers");
-            Setting<?> oreLabelSetting = oreEspMod.getSetting("Labels");
-            if (oreBoxSetting != null) oreBoxes = (boolean) oreBoxSetting.getValue();
-            if (oreTracerSetting != null) oreTracers = (boolean) oreTracerSetting.getValue();
-            if (oreLabelSetting != null) oreLabels = (boolean) oreLabelSetting.getValue();
+            boolean oreBoxes = sOreBoxes == null || (boolean) sOreBoxes.getValue();
+            boolean oreTracers = sOreTracers == null || (boolean) sOreTracers.getValue();
+            boolean oreLabels = sOreLabels == null || (boolean) sOreLabels.getValue();
             OreEsp.render(extractor, client, OreEspState.getEntries(), oreBoxes, oreTracers, oreLabels);
         }
 
         // 10. Hypixel Level Head (server module, drawn above players' heads)
-        Module levelHeadMod = StarClient.getInstance().getModuleManager().getModuleByName("Hypixel Level Head");
+        Module levelHeadMod = mLevelHead;
         if (levelHeadMod != null && levelHeadMod.isEnabled() && !(client.gui.screen() instanceof ClickGuiScreen)) {
-            String levelType = "Network";
-            String labelColor = "Gold";
-            boolean showPrefix = true;
-            boolean showSelf = false;
-            boolean hypixelOnly = true;
-            boolean showBackground = true;
-            boolean distanceScale = false;
-            double levelRange = 64.0;
-            int yOffset = -20;
-            Setting<?> typeSetting = levelHeadMod.getSetting("Level Type");
-            Setting<?> colorSetting = levelHeadMod.getSetting("Level Color");
-            Setting<?> prefixSetting = levelHeadMod.getSetting("Show Prefix");
-            Setting<?> backgroundSetting = levelHeadMod.getSetting("Background");
-            Setting<?> scaleSetting = levelHeadMod.getSetting("Distance Scale");
-            Setting<?> selfSetting = levelHeadMod.getSetting("Show Self");
-            Setting<?> hypixelSetting = levelHeadMod.getSetting("Hypixel Only");
-            Setting<?> levelRangeSetting = levelHeadMod.getSetting("Range");
-            Setting<?> offsetSetting = levelHeadMod.getSetting("Y Offset");
-            if (typeSetting != null) levelType = (String) typeSetting.getValue();
-            if (colorSetting != null) labelColor = (String) colorSetting.getValue();
-            if (prefixSetting != null) showPrefix = (boolean) prefixSetting.getValue();
-            if (backgroundSetting != null) showBackground = (boolean) backgroundSetting.getValue();
-            if (scaleSetting != null) distanceScale = (boolean) scaleSetting.getValue();
-            if (selfSetting != null) showSelf = (boolean) selfSetting.getValue();
-            if (hypixelSetting != null) hypixelOnly = (boolean) hypixelSetting.getValue();
-            if (levelRangeSetting != null) levelRange = (double) levelRangeSetting.getValue();
-            if (offsetSetting != null) yOffset = (int) (double) offsetSetting.getValue();
+            String levelType = sLhType != null ? (String) sLhType.getValue() : "Network";
+            String labelColor = sLhColor != null ? (String) sLhColor.getValue() : "Gold";
+            boolean showPrefix = sLhPrefix == null || (boolean) sLhPrefix.getValue();
+            boolean showSelf = sLhSelf != null && (boolean) sLhSelf.getValue();
+            boolean hypixelOnly = sLhHypixel == null || (boolean) sLhHypixel.getValue();
+            boolean showBackground = sLhBg == null || (boolean) sLhBg.getValue();
+            boolean distanceScale = sLhDistScale != null && (boolean) sLhDistScale.getValue();
+            double levelRange = sLhRange != null ? (double) sLhRange.getValue() : 64.0;
+            int yOffset = sLhYOffset != null ? (int) (double) sLhYOffset.getValue() : -20;
 
             int color = HypixelLevelHead.LEVEL_COLORS.getOrDefault(labelColor, 0xFFFACC15);
             HypixelLevelHead.render(extractor, client, levelType, showSelf, showPrefix, hypixelOnly, levelRange,
@@ -656,37 +772,37 @@ public class HudOverlay {
         DamageIndicatorManager.getInstance().render(extractor, client);
 
         // 12. Custom Entity Hitboxes
-        Module hitboxMod = StarClient.getInstance().getModuleManager().getModuleByName("Hitboxes");
+        Module hitboxMod = mHitboxes;
         if (hitboxMod != null && hitboxMod.isEnabled()) {
             HitboxRenderer.render(extractor, client, hitboxMod);
         }
 
         // 13. Projectile Trajectories
-        Module trajMod = StarClient.getInstance().getModuleManager().getModuleByName("Trajectories");
+        Module trajMod = mTrajectories;
         if (trajMod != null && trajMod.isEnabled()) {
             TrajectoryRenderer.render(extractor, client, trajMod);
         }
 
         // 13b. Light Overlay (Mob Spawn Grid)
-        Module lightOverlayMod = StarClient.getInstance().getModuleManager().getModuleByName("Light Overlay");
+        Module lightOverlayMod = mLightOverlay;
         if (lightOverlayMod != null && lightOverlayMod.isEnabled()) {
             LightOverlayRenderer.render(extractor, client, lightOverlayMod);
         }
 
         // 13c. Chunk Borders (16x16 Wireframe & Slime Chunk Detector)
-        Module chunkBordersMod = StarClient.getInstance().getModuleManager().getModuleByName("Chunk Borders");
+        Module chunkBordersMod = mChunkBorders;
         if (chunkBordersMod != null && chunkBordersMod.isEnabled()) {
             ChunkBordersRenderer.render(extractor, client, chunkBordersMod);
         }
 
         // 13d. Spawner Overlay (Mob Spawners, Trial Spawners & 16m Activation Radius)
-        Module spawnerOverlayMod = StarClient.getInstance().getModuleManager().getModuleByName("Spawner Overlay");
+        Module spawnerOverlayMod = mSpawnerOverlay;
         if (spawnerOverlayMod != null && spawnerOverlayMod.isEnabled()) {
             SpawnerOverlayRenderer.render(extractor, client, spawnerOverlayMod);
         }
 
         // 13d2. Beacon Helper (In-world 3D Beacon Coverage Boundary & Status Badges)
-        Module beaconHelperMod = StarClient.getInstance().getModuleManager().getModuleByName("Beacon Helper");
+        Module beaconHelperMod = mBeaconHelper;
         if (beaconHelperMod != null && beaconHelperMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -694,7 +810,7 @@ public class HudOverlay {
         }
 
         // 13d3. Redstone Inspector (Crosshair Signal Strength, Note Pitch & Comparator Inspector)
-        Module redstoneInspectorMod = StarClient.getInstance().getModuleManager().getModuleByName("Redstone Inspector");
+        Module redstoneInspectorMod = mRedstoneInspector;
         if (redstoneInspectorMod != null && redstoneInspectorMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -709,7 +825,7 @@ public class HudOverlay {
         }
 
         // 13d3c. Mob Cap & Despawn Sphere Visualizer (Live Mob Caps & 24m/32m/128m 3D Spheres)
-        Module mobCapMod = StarClient.getInstance().getModuleManager().getModuleByName("Mob Cap & Spheres");
+        Module mobCapMod = mMobCap;
         if (mobCapMod != null && mobCapMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -717,7 +833,7 @@ public class HudOverlay {
         }
 
         // 13d4. Storage Finder (3D Base Container Item Highlight & Search Banner)
-        Module storageFinderMod = StarClient.getInstance().getModuleManager().getModuleByName("Storage Finder");
+        Module storageFinderMod = mStorageFinder;
         if (storageFinderMod != null && storageFinderMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -725,7 +841,7 @@ public class HudOverlay {
         }
 
         // 13d5. Lag Inspector (3D Entity & Block-Entity Hotspot Highlight Overlay)
-        Module lagInspectorMod = StarClient.getInstance().getModuleManager().getModuleByName("Lag Inspector");
+        Module lagInspectorMod = mLagInspector;
         if (lagInspectorMod != null && lagInspectorMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -733,25 +849,25 @@ public class HudOverlay {
         }
 
         // 13e. Bed Defense Inspector (Bedwars defense layers above beds)
-        Module bedDefenseMod = StarClient.getInstance().getModuleManager().getModuleByName("Bed Defense");
+        Module bedDefenseMod = mBedDefense;
         if (bedDefenseMod != null && bedDefenseMod.isEnabled()) {
             BedDefenseRenderer.render(extractor, client, bedDefenseMod);
         }
 
         // 13f. Fireball Alert (Incoming fireball warnings, 3D tracers & chimes)
-        Module fireballAlertMod = StarClient.getInstance().getModuleManager().getModuleByName("Fireball Alert");
+        Module fireballAlertMod = mFireballAlert;
         if (fireballAlertMod != null && fireballAlertMod.isEnabled()) {
             FireballAlertRenderer.render(extractor, client, fireballAlertMod);
         }
 
         // 13g. Base Alert (Bedwars enemy proximity alerts around your team's bed)
-        Module baseAlertMod = StarClient.getInstance().getModuleManager().getModuleByName("Base Alert");
+        Module baseAlertMod = mBaseAlert;
         if (baseAlertMod != null && baseAlertMod.isEnabled()) {
             BaseAlertRenderer.render(extractor, client, baseAlertMod);
         }
 
         // 13h. Low Blocks Warning (Bridge block alerts & chimes)
-        Module lowBlocksMod = StarClient.getInstance().getModuleManager().getModuleByName("Low Blocks");
+        Module lowBlocksMod = mLowBlocks;
         if (lowBlocksMod != null && lowBlocksMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -759,7 +875,7 @@ public class HudOverlay {
         }
 
         // 13i. TNT Blast Radius Wireframe (3D blast radius sphere, ground danger ring & fuse timer)
-        Module tntBlastMod = StarClient.getInstance().getModuleManager().getModuleByName("TNT Blast Radius");
+        Module tntBlastMod = mTntBlast;
         if (tntBlastMod != null && tntBlastMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -769,14 +885,15 @@ public class HudOverlay {
         // 14. 3D In-World Waypoints & Tactical Pings
         if (!(client.gui.screen() instanceof ClickGuiScreen) && !(client.gui.screen() instanceof HudEditorScreen)) {
             WaypointRenderer.render(extractor, client);
-            Module tacticalPingMod = StarClient.getInstance().getModuleManager().getModuleByName("Tactical Ping");
+            Module tacticalPingMod = mTacticalPing;
             if (tacticalPingMod != null && tacticalPingMod.isEnabled()) {
                 TacticalPingRenderer.render(extractor, client, tacticalPingMod);
             }
         }
+        ClientProfiler.recordOverlays3dNs(System.nanoTime() - overlays3dStartNs);
 
         // 14b. Low Health Vignette
-        Module lowHealthMod = StarClient.getInstance().getModuleManager().getModuleByName("Low Health Vignette");
+        Module lowHealthMod = mLowHealth;
         if (lowHealthMod != null && lowHealthMod.isEnabled()
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
@@ -785,6 +902,7 @@ public class HudOverlay {
 
         // 15. Keybind & Client Corner Toast Notifications
         ToastNotificationManager.render(extractor, client, screenWidth, screenHeight);
+        ClientProfiler.recordHudNs(System.nanoTime() - hudStartNs);
     }
 
     private static void renderArmor(GuiGraphicsExtractor extractor, Minecraft client, Module module) {

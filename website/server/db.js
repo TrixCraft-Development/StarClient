@@ -308,6 +308,25 @@ function seedInitialData() {
     );
   }
 
+  db.prepare(`
+    INSERT INTO news_posts (slug, title, summary, content_md, category, author_name, author_rank, pinned, published_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(slug) DO UPDATE SET
+      title = excluded.title,
+      summary = excluded.summary,
+      content_md = excluded.content_md
+  `).run(
+    'performance-engine-v3-resolution-scale',
+    'Performance Engine 3.5, Dynamic 3D Resolution Scale & Live Client Profiler',
+    'Stacks on top of Sodium, Distant Horizons, Lithium & EntityCulling with Smart HUD Caching, Lobby Player LOD, Adaptive DH tuning, Resolution Scale, and GC Diagnostics.',
+    `Star Client **v0.18** delivers **Performance Engine 3.5** and **Dynamic 3D Resolution Scaling**!\n\n### ⚡ Performance Engine 3.5\n- **Stacks on Top of Your Modpack**: Adds toggleable **Smart HUD Caching** (\`~10 Hz\` string/width caching), **Player Cosmetic Layer LOD** & optional **Hide Distant Player Armor** for crowded hubs, and **Adaptive Distant Horizons** (\`DhApi\` dynamic LOD radius + load-aware background gen pause, cleanly restored on exit).\n- **Zero-GC Internal Overhaul**: Eliminated hot-path allocations across \`RankManager\`, \`ModuleManager\`, \`HudOverlay\`, and \`GuiRenderUtils\` alongside a shared \`0.6 ms\` \`ScannerBudget\`.\n- **Invisible Hooks & Presets**: Smart Animated Textures, Expanded Face Culling, Particle Frustum/Fog/Occlusion culling, Client-Side Tick & Sound throttling, plus **Vanilla+**, **Balanced**, **Esports**, **Potato**, and **Custom** presets.\n\n### 🖥 Dynamic 3D Resolution Scaling\nEnable **Resolution Scale** in \`Render\` to scale the 3D world (\`50%–100%\` in 5% steps, **Auto Dynamic** or **Fixed Scale**) on top of **Sodium** and **Distant Horizons** while keeping your HUD, chat, and ClickGUI at **100% native sharpness**.\n\n### 📊 Live Client Profiler & Stack Advisor\nOpen **Lag Inspector (\`;\`) → ⚡ Profiler** to monitor average frame time, **1% Low FPS**, allocation rate (MB/s), subsystem timings, **60s GC Pause & Stutter diagnostics**, companion mod pills, and **1-click Copy Java 25 ZGC Flags**.`,
+    'Update',
+    'GommeHDnetGD',
+    'DEVELOPER',
+    1,
+    '2026-12-05 13:30:00'
+  );
+
   // 6. Seed Changelogs
   const clCount = db.prepare('SELECT COUNT(*) AS cnt FROM changelogs').get().cnt;
   if (clCount === 0) {
@@ -363,6 +382,29 @@ function seedInitialData() {
     );
   }
 
+  db.prepare(`
+    INSERT INTO changelogs (version, title, mc_version, summary, entries_json, released_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(version) DO UPDATE SET
+      title = excluded.title,
+      summary = excluded.summary,
+      entries_json = excluded.entries_json
+  `).run(
+    'v0.18',
+    'Performance Engine 3.5, Resolution Scale & Client Profiler',
+    '26.2',
+    'Introduces Dynamic 3D Resolution Scaling, Performance Engine 3.5 (Smart HUD Caching, Lobby Player LOD, Adaptive Distant Horizons, GC & Stutter Diagnostics), one-click presets, and the live Client Profiler.',
+    JSON.stringify([
+      { tag: 'NEW', text: 'Resolution Scale (RENDER) — cross-backend Blaze3D FSR 1.0 (EASU+RCAS) & CAS Sharp on OpenGL/Vulkan plus backend-locked Vulkan DLSS Super Resolution & Experimental Frame Gen (RTX 40/50) with Iris auto-pause.' },
+      { tag: 'PERF', text: 'Performance Engine 3.5 — individually toggleable Smart HUD Caching (~10 Hz text/width cache), Player Cosmetic Layer LOD + Hide Distant Player Armor, and Adaptive Distant Horizons (DhApi radius stepping & load-aware gen pause).' },
+      { tag: 'PERF', text: 'Zero-GC hot paths, 9-slice procedural GPU drop shadow, shared 0.6ms ScannerBudget, Smart Animated Textures, Particle Frustum/Fog/Occlusion culling, Entity/BlockEntity tick throttling, Sound culling, and Expanded Face Culling.' },
+      { tag: 'NEW', text: 'One-click Performance Presets (Vanilla+, Balanced, Esports, Potato, Custom) plus opt-in Dynamic Render Distance (Min/Max sliders), Fast Clouds, Simplified Distant Mobs, Reduce Biome Blend, Hide Sheltered Weather, and Disable Distant Glint.' },
+      { tag: 'NEW', text: 'Client Profiler & Stack Advisor (⚡ Profiler tab in Lag Inspector ;) — 1% Low FPS, alloc rate, subsystem timings, 60s GC Pause & Stutter diagnostics, companion mod pills, and 1-click Copy Java 25 ZGC Flags.' },
+      { tag: 'FIXED', text: 'Fixed SoundEngineMixin resolving SoundInstance volume prior to Sound resolution and eliminated world-entry geometry invalidation stalls.' },
+    ]),
+    '2026-12-05'
+  );
+
   // 7. Seed Latest Client JAR Release pointing to ../build/libs/StarClient-0.13.jar
   syncJarRelease();
 }
@@ -378,13 +420,13 @@ export function syncJarRelease() {
     sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   }
 
-  const existing = db.prepare('SELECT id FROM releases WHERE version = ?').get('v0.15');
+  const existing = db.prepare('SELECT id FROM releases WHERE version = ?').get('v0.18');
   if (!existing) {
     db.prepare('UPDATE releases SET is_latest = 0').run();
     db.prepare(`
       INSERT INTO releases (version, mc_version, loader, java_version, file_name, file_path, file_size, sha256, is_latest, notes)
-      VALUES (?, '26.2', 'Fabric 0.19.5+', 'Java 25', 'StarClient-0.15-mc26.2.jar', ?, ?, ?, 1, 'Latest Star Client release featuring 129 modules, Star Coins cosmetics economy, and Performance Engine 2.0.')
-    `).run('v0.15', jarPath, fileSize, sha256);
+      VALUES (?, '26.2', 'Fabric 0.19.5+', 'Java 25', 'StarClient-0.18-mc26.2.jar', ?, ?, ?, 1, 'Latest Star Client release featuring 130 modules, Performance Engine 3.0, Dynamic 3D Resolution Scaling, Client Profiler, and Star Coins store sync.')
+    `).run('v0.18', jarPath, fileSize, sha256);
   } else if (fileSize > 0) {
     db.prepare('UPDATE releases SET file_path = ?, file_size = ?, sha256 = ? WHERE id = ?').run(jarPath, fileSize, sha256, existing.id);
   }

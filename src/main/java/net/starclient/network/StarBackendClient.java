@@ -45,10 +45,24 @@ public final class StarBackendClient {
     private static final String DEFAULT_API_BASE_URL = "http://localhost:3001";
     private static final Gson GSON = new GsonBuilder().create();
 
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(3))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private static volatile HttpClient httpClient;
+    private static final Object HTTP_LOCK = new Object();
+
+    private static HttpClient getHttpClient() {
+        HttpClient client = httpClient;
+        if (client != null) {
+            return client;
+        }
+        synchronized (HTTP_LOCK) {
+            if (httpClient == null) {
+                httpClient = HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(3))
+                        .followRedirects(HttpClient.Redirect.NORMAL)
+                        .build();
+            }
+            return httpClient;
+        }
+    }
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "starclient-web-sync");
@@ -179,7 +193,7 @@ public final class StarBackendClient {
                         .timeout(Duration.ofSeconds(3))
                         .GET()
                         .build();
-                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                HttpResponse<String> resp = getHttpClient().send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (resp.statusCode() != 200) {
                     return;
                 }
@@ -228,7 +242,7 @@ public final class StarBackendClient {
                         .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload), StandardCharsets.UTF_8))
                         .build();
 
-                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                HttpResponse<String> resp = getHttpClient().send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (resp.statusCode() != 200) {
                     lastSyncConnected = false;
                     dispatchFeedback(callback, new SyncFeedback(false, lastLinkedToWeb, 0L, 0, false, "USER",
@@ -337,7 +351,7 @@ public final class StarBackendClient {
                         .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload), StandardCharsets.UTF_8))
                         .build();
 
-                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                HttpResponse<String> resp = getHttpClient().send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (resp.statusCode() != 200) {
                     dispatchLinkResult(callback, new LinkCodeResult(false, null, 0, getAccountUrl(), getStoreUrl(),
                             "Server returned HTTP " + resp.statusCode()));

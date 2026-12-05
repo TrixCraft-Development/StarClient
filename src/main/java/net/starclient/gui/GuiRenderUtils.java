@@ -1,17 +1,50 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import net.starclient.StarClient;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Modern procedural UI rendering utilities for Star Client's ClickGUI and overlays.
- * Provides zero-overlap rounded rectangles, outlines, soft drop shadows, animated
- * pill switches, color swatches, and text helpers.
+ * Optimized with a precomputed corner-inset LUT, consecutive equal-span scanline merging,
+ * a cached 9-slice procedural shadow texture (8 quads vs 150+), and bounded text layout caches.
  */
 public final class GuiRenderUtils {
+    private static final int MAX_LUT_RADIUS = 24;
+    private static final int[][] CORNER_INSETS = new int[MAX_LUT_RADIUS + 1][];
+
+    private static final int MAX_TEXT_CACHE = 512;
+    private static final Map<String, String> TRUNCATE_CACHE = new HashMap<>(256);
+    private static final Map<String, List<String>> WRAP_CACHE = new HashMap<>(256);
+    private static Font lastCachedFont = null;
+
+    private static final int SHADOW_TEX_SIZE = 64;
+    private static final Identifier SHADOW_TEX_ID =
+            Identifier.fromNamespaceAndPath(StarClient.MOD_ID, "textures/gui/shadow_9slice");
+    private static boolean shadowTexAttempted = false;
+    private static boolean shadowTexReady = false;
+
+    static {
+        for (int r = 0; r <= MAX_LUT_RADIUS; r++) {
+            CORNER_INSETS[r] = new int[r];
+            for (int i = 0; i < r; i++) {
+                double dy = r - i - 0.5;
+                double dx = Math.sqrt(Math.max(0.0, (double) r * r - dy * dy));
+                CORNER_INSETS[r][i] = Math.max(0, r - (int) Math.round(dx));
+            }
+        }
+    }
+
     private GuiRenderUtils() {
     }
 
@@ -49,19 +82,39 @@ public final class GuiRenderUtils {
         if (text == null || text.isEmpty() || maxWidth <= 0) {
             return "";
         }
+        if (font != lastCachedFont) {
+            lastCachedFont = font;
+            TRUNCATE_CACHE.clear();
+            WRAP_CACHE.clear();
+        }
+        String cacheKey = maxWidth + "\u0000" + text;
+        String cached = TRUNCATE_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        String result;
         if (textWidth(font, text) <= maxWidth) {
-            return text;
+            result = text;
+        } else {
+            String ellipsis = "...";
+            int ellipsisW = textWidth(font, ellipsis);
+            if (ellipsisW >= maxWidth) {
+                result = "";
+            } else {
+                StringBuilder sb = new StringBuilder(text);
+                while (sb.length() > 1 && textWidth(font, sb.toString()) + ellipsisW > maxWidth) {
+                    sb.setLength(sb.length() - 1);
+                }
+                result = sb.append(ellipsis).toString();
+            }
         }
-        String ellipsis = "...";
-        int ellipsisW = textWidth(font, ellipsis);
-        if (ellipsisW >= maxWidth) {
-            return "";
+
+        if (TRUNCATE_CACHE.size() >= MAX_TEXT_CACHE) {
+            TRUNCATE_CACHE.clear();
         }
-        StringBuilder sb = new StringBuilder(text);
-        while (sb.length() > 1 && textWidth(font, sb.toString()) + ellipsisW > maxWidth) {
-            sb.setLength(sb.length() - 1);
-        }
-        return sb.append(ellipsis).toString();
+        TRUNCATE_CACHE.put(cacheKey, result);
+        return result;
     }
 
     public static String truncateWithEllipsis(Font font, String text, int maxWidth) {
@@ -69,10 +122,21 @@ public final class GuiRenderUtils {
     }
 
     public static List<String> wrapLines(Font font, String text, int maxWidth) {
-        List<String> lines = new ArrayList<>();
         if (text == null || text.isEmpty()) {
-            return lines;
+            return List.of();
         }
+        if (font != lastCachedFont) {
+            lastCachedFont = font;
+            TRUNCATE_CACHE.clear();
+            WRAP_CACHE.clear();
+        }
+        String cacheKey = maxWidth + "\u0000" + text;
+        List<String> cached = WRAP_CACHE.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        List<String> lines = new ArrayList<>();
         String[] words = text.split("\\s+");
         StringBuilder current = new StringBuilder();
         for (String word : words) {
@@ -92,7 +156,12 @@ public final class GuiRenderUtils {
         if (!current.isEmpty()) {
             lines.add(current.toString());
         }
-        return lines;
+        List<String> immutable = List.copyOf(lines);
+        if (WRAP_CACHE.size() >= MAX_TEXT_CACHE) {
+            WRAP_CACHE.clear();
+        }
+        WRAP_CACHE.put(cacheKey, immutable);
+        return immutable;
     }
 
     public static void fillGradient(GuiGraphicsExtractor extractor, int x1, int y1, int x2, int y2, int colorFrom, int colorTo) {
@@ -101,7 +170,7 @@ public final class GuiRenderUtils {
 
     /**
      * Fills a rounded rectangle without overlapping scanlines so semi-transparent colors
-     * blend uniformly with no seams.
+     * blend uniformly with no seams. Merges consecutive corner rows sharing equal inset.
      */
     public static void fillRoundedRect(GuiGraphicsExtractor extractor, int x, int y, int width, int height, int radius, int color) {
         if (width <= 0 || height <= 0 || (color >>> 24) == 0) {
@@ -117,22 +186,31 @@ public final class GuiRenderUtils {
             extractor.fill(x, y + r, x + width, y + height - r, color);
         }
 
-        for (int i = 0; i < r; i++) {
+        int i = 0;
+        while (i < r) {
             int dx = cornerInset(r, i);
+            int span = 1;
+            while (i + span < r && cornerInset(r, i + span) == dx) {
+                span++;
+            }
             int left = x + dx;
             int right = x + width - dx;
             if (right > left) {
-                extractor.fill(left, y + i, right, y + i + 1, color);
-                int bottomY = y + height - 1 - i;
-                if (bottomY >= y + r) {
-                    extractor.fill(left, bottomY, right, bottomY + 1, color);
+                // Top rounded strip
+                extractor.fill(left, y + i, right, y + i + span, color);
+                // Bottom mirrored strip (guard against overlapping the center/top when height == 2*r)
+                int botStart = Math.max(y + r, y + height - i - span);
+                int botEnd = y + height - i;
+                if (botEnd > botStart) {
+                    extractor.fill(left, botStart, right, botEnd, color);
                 }
             }
+            i += span;
         }
     }
 
     /**
-     * Draws a 1px crisp rounded outline matching {@link #fillRoundedRect}.
+     * Draws a 1px crisp rounded outline matching {@link #fillRoundedRect}, merging straight spans.
      */
     public static void drawRoundedOutline(GuiGraphicsExtractor extractor, int x, int y, int width, int height, int radius, int color) {
         if (width <= 1 || height <= 1 || (color >>> 24) == 0) {
@@ -159,34 +237,110 @@ public final class GuiRenderUtils {
             extractor.fill(x + width - 1, y + r, x + width, y + height - r, color);
         }
 
-        for (int i = 1; i < r; i++) {
+        int i = 1;
+        while (i < r) {
             int dx = cornerInset(r, i);
             int prevDx = cornerInset(r, i - 1);
-            int span = Math.max(1, prevDx - dx);
+            int spanX = Math.max(1, prevDx - dx);
+            int runY = 1;
+            if (spanX == 1) {
+                while (i + runY < r && cornerInset(r, i + runY) == dx && cornerInset(r, i + runY - 1) - dx <= 1) {
+                    runY++;
+                }
+            }
 
             int topY = y + i;
-            int botY = y + height - 1 - i;
+            int botEnd = y + height - i;
+            int botStart = botEnd - runY;
 
-            extractor.fill(x + dx, topY, x + dx + span, topY + 1, color);
-            extractor.fill(x + width - dx - span, topY, x + width - dx, topY + 1, color);
+            extractor.fill(x + dx, topY, x + dx + spanX, topY + runY, color);
+            extractor.fill(x + width - dx - spanX, topY, x + width - dx, topY + runY, color);
 
-            if (botY != topY) {
-                extractor.fill(x + dx, botY, x + dx + span, botY + 1, color);
-                extractor.fill(x + width - dx - span, botY, x + width - dx, botY + 1, color);
+            if (botStart >= topY + runY) {
+                extractor.fill(x + dx, botStart, x + dx + spanX, botEnd, color);
+                extractor.fill(x + width - dx - spanX, botStart, x + width - dx, botEnd, color);
             }
+            i += runY;
         }
     }
 
     /**
-     * Draws a soft multi-step outer drop shadow around a rounded rectangle.
+     * Draws a soft outer drop shadow around a rounded rectangle using a cached 8-quad
+     * 9-slice procedural shadow texture instead of 150+ layered outline scanlines.
      */
     public static void drawDropShadow(GuiGraphicsExtractor extractor, int x, int y, int width, int height, int radius, int layers, int maxAlpha) {
+        if (width <= 0 || height <= 0 || layers <= 0 || maxAlpha <= 0) {
+            return;
+        }
+        int pad = Math.max(1, layers);
+        int tuck = Math.max(1, pad / 2);
+        if (ensureShadowTexture() && width > tuck * 2 && height > tuck * 2) {
+            int cDest = pad + tuck;
+            int midW = width - tuck * 2;
+            int midH = height - tuck * 2;
+            int tintColor = Math.clamp(maxAlpha, 0, 255) << 24;
+
+            // Corners (24x24 texel corner patches mapped to cDest x cDest)
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x - pad, y - pad, 0.0F, 0.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + width - tuck, y - pad, 40.0F, 0.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x - pad, y + height - tuck, 0.0F, 40.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + width - tuck, y + height - tuck, 40.0F, 40.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+
+            // Edges (16px straight strips stretched between corners; interior tuck region is alpha=0)
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + tuck, y - pad, 24.0F, 0.0F, midW, cDest, 16, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + tuck, y + height - tuck, 24.0F, 40.0F, midW, cDest, 16, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x - pad, y + tuck, 0.0F, 24.0F, cDest, midH, 24, 16, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + width - tuck, y + tuck, 40.0F, 24.0F, cDest, midH, 24, 16, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            return;
+        }
+
+        // Fallback if texture manager unavailable
         for (int i = layers; i >= 1; i--) {
             float t = 1.0F - (float) i / (layers + 1);
             int alpha = Math.clamp(Math.round(maxAlpha * t * t), 0, 255);
             if (alpha <= 0) continue;
             int color = alpha << 24;
             drawRoundedOutline(extractor, x - i, y - i, width + i * 2, height + i * 2, radius + i, color);
+        }
+    }
+
+    private static boolean ensureShadowTexture() {
+        if (shadowTexReady) return true;
+        if (shadowTexAttempted) return false;
+        shadowTexAttempted = true;
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.getTextureManager() == null) {
+                return false;
+            }
+            NativeImage img = new NativeImage(SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, true);
+            // Outer margin = 16px, inner rounded box = [16..48) with corner radius = 8px
+            final double halfSize = 16.0;
+            final double cornerR = 8.0;
+            final double innerHalf = halfSize - cornerR;
+            for (int py = 0; py < SHADOW_TEX_SIZE; py++) {
+                double ay = Math.abs((py + 0.5) - 32.0);
+                double qy = ay - innerHalf;
+                for (int px = 0; px < SHADOW_TEX_SIZE; px++) {
+                    double ax = Math.abs((px + 0.5) - 32.0);
+                    double qx = ax - innerHalf;
+                    double dist = Math.hypot(Math.max(qx, 0.0), Math.max(qy, 0.0))
+                            + Math.min(Math.max(qx, qy), 0.0) - cornerR;
+                    int alpha = 0;
+                    if (dist > 0.0 && dist < 16.0) {
+                        double t = 1.0 - dist / 16.0;
+                        alpha = Math.clamp((int) Math.round(255.0 * t * t), 0, 255);
+                    }
+                    // Pure white RGB with falloff alpha so any tint color (alpha<<24) multiplies cleanly
+                    img.setPixel(px, py, (alpha << 24) | 0x00FFFFFF);
+                }
+            }
+            DynamicTexture tex = new DynamicTexture(() -> "starclient_shadow_9slice", img);
+            mc.getTextureManager().register(SHADOW_TEX_ID, tex);
+            shadowTexReady = true;
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -241,6 +395,9 @@ public final class GuiRenderUtils {
     }
 
     private static int cornerInset(int radius, int rowFromEdge) {
+        if (radius <= MAX_LUT_RADIUS && rowFromEdge >= 0 && rowFromEdge < radius) {
+            return CORNER_INSETS[radius][rowFromEdge];
+        }
         double dy = radius - rowFromEdge - 0.5;
         double dx = Math.sqrt(Math.max(0.0, (double) radius * radius - dy * dy));
         return Math.max(0, radius - (int) Math.round(dx));

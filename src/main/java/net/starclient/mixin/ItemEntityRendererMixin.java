@@ -2,6 +2,7 @@ package net.starclient.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -12,8 +13,10 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.starclient.module.ItemEntityRenderStateDuck;
 import net.starclient.module.ItemPhysicsState;
+import net.starclient.module.PerformanceState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -45,9 +48,24 @@ public abstract class ItemEntityRendererMixin extends EntityRenderer<ItemEntity,
 
     @Inject(
             method = "extractRenderState(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;F)V",
+            at = @At("HEAD")
+    )
+    private void starclient$suppressDistantGlintHead(ItemEntity entity, ItemEntityRenderState state, float partialTicks, CallbackInfo ci) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.gameRenderer != null) {
+            Vec3 c = mc.gameRenderer.mainCamera().position();
+            if (PerformanceState.shouldDisableGlintByDistSq(entity.distanceToSqr(c.x, c.y, c.z))) {
+                PerformanceState.setSuppressGlint(true);
+            }
+        }
+    }
+
+    @Inject(
+            method = "extractRenderState(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;F)V",
             at = @At("TAIL")
     )
     private void starclient$extractOnGround(ItemEntity entity, ItemEntityRenderState state, float partialTicks, CallbackInfo ci) {
+        PerformanceState.setSuppressGlint(false);
         ((ItemEntityRenderStateDuck) state).starclient$setOnGround(entity.onGround());
     }
 

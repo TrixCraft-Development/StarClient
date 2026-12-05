@@ -44,7 +44,15 @@ public final class OreEspState {
     }
 
     private static final int MAX_ENTRIES = 512;
-    private static final List<Entry> entries = new ArrayList<>();
+    private static List<Entry> entries = new ArrayList<>();
+    private static List<Entry> stagingEntries = new ArrayList<>();
+    private static boolean sweepActive = false;
+    private static int sweepR = 0;
+    private static int sweepCenterX = 0;
+    private static int sweepCenterY = 0;
+    private static int sweepCenterZ = 0;
+    private static int sweepDx = 0;
+    private static int sweepDz = 0;
 
     private OreEspState() {
     }
@@ -55,25 +63,78 @@ public final class OreEspState {
 
     public static void clear() {
         entries.clear();
+        stagingEntries.clear();
+        sweepActive = false;
     }
 
     public static void update(Minecraft client, double range, boolean[] enabled) {
-        entries.clear();
-        if (client.player == null || client.level == null) return;
+        if (client.player == null || client.level == null) {
+            clear();
+            return;
+        }
+        if (!ScannerBudget.hasBudget(40_000L)) {
+            return;
+        }
+
+        long startNs = System.nanoTime();
+        if (!sweepActive) {
+            stagingEntries.clear();
+            sweepR = (int) Math.ceil(range);
+            sweepCenterX = client.player.blockPosition().getX();
+            sweepCenterY = client.player.blockPosition().getY();
+            sweepCenterZ = client.player.blockPosition().getZ();
+            sweepDx = -sweepR;
+            sweepDz = -sweepR;
+            sweepActive = true;
+        }
 
         double rangeSqr = range * range;
-        BlockPos center = client.player.blockPosition();
-        int r = (int) Math.ceil(range);
-        BlockPos start = center.offset(-r, -r, -r);
-        BlockPos end = center.offset(r, r, r);
+        int minY = Math.max(client.level.getMinY(), sweepCenterY - sweepR);
+        int maxY = Math.min(client.level.getMaxY() - 1, sweepCenterY + sweepR);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int columns = 0;
 
-        for (BlockPos pos : BlockPos.betweenClosed(start, end)) {
-            if (!client.level.isLoaded(pos)) continue;
-            if (client.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > rangeSqr) continue;
-            Ore ore = Ore.forBlock(client.level.getBlockState(pos).getBlock());
-            if (ore == null || !enabled[ore.ordinal()]) continue;
-            entries.add(new Entry(pos.immutable(), ore.label, ore.color));
-            if (entries.size() >= MAX_ENTRIES) return;
+        while (sweepDx <= sweepR) {
+            while (sweepDz <= sweepR) {
+                int wx = sweepCenterX + sweepDx;
+                int wz = sweepCenterZ + sweepDz;
+                pos.set(wx, sweepCenterY, wz);
+                if (client.level.isLoaded(pos)) {
+                    for (int wy = minY; wy <= maxY; wy++) {
+                        double dx = (wx + 0.5) - client.player.getX();
+                        double dy = (wy + 0.5) - client.player.getY();
+                        double dz = (wz + 0.5) - client.player.getZ();
+                        if (dx * dx + dy * dy + dz * dz > rangeSqr) continue;
+                        pos.set(wx, wy, wz);
+                        Ore ore = Ore.forBlock(client.level.getBlockState(pos).getBlock());
+                        if (ore == null || !enabled[ore.ordinal()]) continue;
+                        stagingEntries.add(new Entry(pos.immutable(), ore.label, ore.color));
+                        if (stagingEntries.size() >= MAX_ENTRIES) {
+                            finishSweep(startNs);
+                            return;
+                        }
+                    }
+                }
+                columns++;
+                sweepDz++;
+                if ((columns & 15) == 0 && !ScannerBudget.hasBudget(System.nanoTime() - startNs + 30_000L)) {
+                    ScannerBudget.consumeNs(System.nanoTime() - startNs);
+                    return;
+                }
+            }
+            sweepDz = -sweepR;
+            sweepDx++;
         }
+
+        finishSweep(startNs);
+    }
+
+    private static void finishSweep(long startNs) {
+        List<Entry> old = entries;
+        entries = stagingEntries;
+        stagingEntries = old;
+        stagingEntries.clear();
+        sweepActive = false;
+        ScannerBudget.consumeNs(System.nanoTime() - startNs);
     }
 }
