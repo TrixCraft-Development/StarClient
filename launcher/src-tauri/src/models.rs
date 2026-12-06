@@ -1,0 +1,518 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum GcPreset {
+    Zgc,
+    G1gc,
+    Custom,
+}
+
+impl Default for GcPreset {
+    fn default() -> Self {
+        Self::Zgc
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+    pub mc_version: String,
+    pub fabric_version: String,
+    pub star_client_compatible: bool,
+    pub auto_sync_dev_jar: bool,
+    pub ram_mb: u32,
+    pub gc_preset: GcPreset,
+    pub custom_jvm_args: String,
+    pub java_path: Option<String>,
+    pub dlss_interposer_arg: bool,
+    pub imported_from: Option<String>,
+    pub last_played_at: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountType {
+    Microsoft,
+    Offline,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountStored {
+    pub id: String,
+    pub account_type: AccountType,
+    pub username: String,
+    pub uuid: String,
+    pub has_refresh_token: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountPublic {
+    pub id: String,
+    pub account_type: AccountType,
+    pub username: String,
+    pub uuid: String,
+    pub active: bool,
+    pub has_refresh_token: bool,
+    pub rank: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredSecrets {
+    pub access_token: String,
+    pub refresh_token: String,
+    pub client_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceCodeSession {
+    pub client_id: String,
+    pub device_code: String,
+    pub user_code: String,
+    pub verification_uri: String,
+    pub expires_in: u64,
+    pub interval_seconds: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaRuntime {
+    pub path: String,
+    pub version: String,
+    pub major_version: u32,
+    pub vendor: String,
+    pub managed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McVersionInfo {
+    pub id: String,
+    pub version_type: String,
+    pub url: String,
+    pub release_time: String,
+    pub star_client_compatible: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FabricLoaderInfo {
+    pub version: String,
+    pub stable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModrinthCandidate {
+    pub source_path: String,
+    pub name: String,
+    pub mc_version: String,
+    pub fabric_version: String,
+    pub mod_count: usize,
+    pub world_count: usize,
+    pub resourcepack_count: usize,
+    pub shader_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DlssDonorSource {
+    pub label: String,
+    pub path: String,
+    pub file_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DlssStatus {
+    pub dlss_dir: String,
+    pub has_interposer: bool,
+    pub has_dlss_sr: bool,
+    pub has_dlss_fg: bool,
+    pub has_pcl: bool,
+    pub has_reflex: bool,
+    pub interposer_jvm_arg_enabled: bool,
+    pub available_donor_sources: Vec<DlssDonorSource>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchProgressEvent {
+    pub profile_id: String,
+    pub stage: String,
+    pub message: String,
+    pub current: u64,
+    pub total: u64,
+    pub indeterminate: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLogEvent {
+    pub instance_id: String,
+    pub profile_id: String,
+    pub timestamp: String,
+    pub level: String,
+    pub stream: String,
+    pub line: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartupTiming {
+    pub instance_id: String,
+    pub profile_id: String,
+    pub pre_window_ms: f64,
+    pub datafixer_text: String,
+    pub datafixer_ms: Option<f64>,
+    pub streamline_text: String,
+    pub streamline_ms: Option<f64>,
+    pub starclient_init_ms: f64,
+    pub config_load_ms: f64,
+    pub total_ms: f64,
+    pub raw_line: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrashDiagnosis {
+    pub instance_id: String,
+    pub profile_id: String,
+    pub title: String,
+    pub explanation: String,
+    pub recommendation: String,
+    pub exit_code: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherSettings {
+    pub default_ram_mb: u32,
+    pub default_gc_preset: GcPreset,
+    pub download_concurrency: usize,
+    pub dev_build_libs_dir: Option<String>,
+    pub auto_sync_dev_starclient: bool,
+}
+
+impl Default for LauncherSettings {
+    fn default() -> Self {
+        Self {
+            default_ram_mb: 4096,
+            default_gc_preset: GcPreset::Zgc,
+            download_concurrency: 10,
+            dev_build_libs_dir: None,
+            auto_sync_dev_starclient: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherData {
+    pub profiles: Vec<Profile>,
+    pub accounts: Vec<AccountStored>,
+    pub active_profile_id: Option<String>,
+    pub active_account_uuid: Option<String>,
+    pub settings: LauncherSettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemInfo {
+    pub total_ram_mb: u32,
+    pub recommended_max_ram_mb: u32,
+    pub data_dir: String,
+    pub dev_jar_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunningInstanceState {
+    pub instance_id: String,
+    pub profile_id: String,
+    pub profile_name: String,
+    pub slot_number: u32,
+    pub account_uuid: String,
+    pub account_username: String,
+    pub ram_mb: u32,
+    pub pid: u32,
+    pub is_sandbox: bool,
+    pub sandbox_dir: Option<String>,
+    pub started_at_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameExitEvent {
+    pub instance_id: String,
+    pub profile_id: String,
+    pub exit_code: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DevJarInfo {
+    pub path: String,
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub modified_ms: u64,
+}
+
+// --- Milestone 2: Content, Star Client Config Center, Gallery, Servers ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledContentItem {
+    pub file_name: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModrinthSearchHit {
+    pub project_id: String,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub author: String,
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+    pub categories: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarClientBackupEntry {
+    pub file_name: String,
+    pub kind: String,
+    pub last_modified_ms: u64,
+    pub size_bytes: u64,
+    pub enabled_modules: usize,
+    pub profile_count: usize,
+    pub is_last_good_bak: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarClientModuleProfile {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub active: bool,
+    pub enabled_modules: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenshotItem {
+    pub profile_id: String,
+    pub file_name: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub modified_ms: u64,
+    pub data_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedServer {
+    pub name: String,
+    pub ip: String,
+    pub icon: Option<String>,
+}
+
+// --- Milestone 3: 3D Skin & Cosmetic Studio ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WardrobeSkin {
+    pub id: String,
+    pub name: String,
+    pub variant: String,
+    pub created_at: String,
+    pub data_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchedPlayerSkin {
+    pub username: String,
+    pub uuid: String,
+    pub variant: String,
+    pub skin_data_url: String,
+    pub cape_data_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MojangCape {
+    pub id: String,
+    pub state: String,
+    pub url: String,
+    pub alias: String,
+    pub data_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarCosmeticPreset {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub rarity: String,
+    pub description: String,
+    pub texture_data_url: Option<String>,
+    pub price: u64,
+    pub owned: bool,
+    pub animated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct StarWalletInfo {
+    pub star_coins: u64,
+    pub lifetime_earned: u64,
+    pub lifetime_spent: u64,
+    pub daily_streak: i32,
+    pub best_daily_streak: i32,
+    pub can_claim_daily: bool,
+    pub next_daily_reward: u64,
+    pub unlocked_ids: Vec<String>,
+    pub account_rank: String,
+    pub has_staff_free_unlock: bool,
+    pub has_premium_access: bool,
+    pub has_premium_discount: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct StarAccountCosmetics {
+    pub equipped_cape: Option<String>,
+    pub equipped_wings: Option<String>,
+    pub equipped_headwear: Option<String>,
+    pub equipped_trail: Option<String>,
+    pub trail_mode: String,
+    pub cape_wave_speed: f32,
+    pub cape_wave_amplitude: f32,
+    pub cape_wind_sway: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarCosmeticsBundle {
+    pub account_cosmetics: StarAccountCosmetics,
+    pub wallet: StarWalletInfo,
+    pub presets: Vec<StarCosmeticPreset>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyClaimResponse {
+    pub claimed: bool,
+    pub coins_awarded: u64,
+    pub new_streak: i32,
+    pub bundle: StarCosmeticsBundle,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StarCoinsBundlePurchaseResponse {
+    pub sku: String,
+    pub product_name: String,
+    pub coins_added: u64,
+    pub unlocked_cosmetics: Vec<String>,
+    pub order_number: String,
+    pub bundle: StarCosmeticsBundle,
+}
+
+// --- Milestone 4: World Editor & .mca Chunk Map ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldSummary {
+    pub folder_name: String,
+    pub level_name: String,
+    pub game_type: i32,
+    pub difficulty: i32,
+    pub hardcore: bool,
+    pub allow_commands: bool,
+    pub last_played_ms: i64,
+    pub size_bytes: u64,
+    pub icon_data_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InventorySlotItem {
+    pub slot: i32,
+    pub item_id: String,
+    pub count: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerEditData {
+    pub player_file: Option<String>,
+    pub pos_x: f64,
+    pub pos_y: f64,
+    pub pos_z: f64,
+    pub dimension: String,
+    pub health: f32,
+    pub food_level: i32,
+    pub xp_level: i32,
+    pub game_mode: Option<i32>,
+    pub inventory: Vec<InventorySlotItem>,
+    pub ender_items: Vec<InventorySlotItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldDetails {
+    pub folder_name: String,
+    pub level_name: String,
+    pub seed: String,
+    pub game_type: i32,
+    pub difficulty: i32,
+    pub difficulty_locked: bool,
+    pub hardcore: bool,
+    pub allow_commands: bool,
+    pub day_time: i64,
+    pub raining: bool,
+    pub thundering: bool,
+    pub border_size: f64,
+    pub spawn_x: i32,
+    pub spawn_y: i32,
+    pub spawn_z: i32,
+    pub game_rules: std::collections::BTreeMap<String, String>,
+    pub player: PlayerEditData,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegionFileInfo {
+    pub file_name: String,
+    pub rx: i32,
+    pub rz: i32,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegionMapData {
+    pub rx: i32,
+    pub rz: i32,
+    pub dimension: String,
+    pub image_data_url: String,
+    pub populated_chunks: Vec<bool>,
+    pub populated_count: usize,
+}
+

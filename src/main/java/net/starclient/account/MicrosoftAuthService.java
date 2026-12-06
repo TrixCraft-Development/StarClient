@@ -247,7 +247,7 @@ public final class MicrosoftAuthService {
 
         JsonObject body = new JsonObject();
         body.add("Properties", props);
-        body.addProperty("RelyingParty", "https://auth.xboxlive.com");
+        body.addProperty("RelyingParty", "http://auth.xboxlive.com");
         body.addProperty("TokenType", "JWT");
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(XBL_AUTH_URL))
