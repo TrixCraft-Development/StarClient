@@ -1,33 +1,33 @@
-# Star Client v0.18
+# Star Client v0.21
 
-> Welcome to Star Client **v0.18**! A high-performance, modular Fabric client for Minecraft 26.2 featuring **Performance Engine 3.0**, **Dynamic 3D Resolution Scaling**, a live **Client Profiler**, **Star Coins** cosmetic progression with **Website Store Sync**, and **130 customizable modules**.
+> Welcome to Star Client **v0.21**! Featuring the **Singleplayer Glassmorphic Overhaul**, **Multiplayer Experience Suite**, **Performance Engine 4.0 & Smart World Engine (4.5)**, **Dynamic 3D Resolution Scaling**, and **131 customizable modules**.
 
 ---
 
 ## What's New
 
-### Performance Engine 3.0, Dynamic Resolution Scaling & Live Profiler
-- [NEW] **Resolution Scale (`RENDER`) — Backend-Aware FSR 1.0, CAS & Vulkan DLSS**: Renders the 3D world (including **Sodium** and **Distant Horizons**) at a scaled resolution (`Auto Dynamic` 5%-stepped FPS target `50%–100%`, or locked `Fixed Scale`) while keeping your HUD, chat, and ClickGUI at **100% native resolution**. Features cross-backend Blaze3D **FSR 1.0 (EASU + RCAS)** and **CAS Sharp** upscaling on both **OpenGL & Vulkan**, plus backend-locked (`🔒`) **Vulkan DLSS Super Resolution** (Halton jitter + camera-reprojection Motion Vectors via Java 25 FFM) and **Experimental DLSS Frame Generation** (`RTX 40/50` + Streamline `sl.interposer.dll`), plus automatic **Iris Shaderpack** pause.
-- [PERF] **Performance Engine 3.5 (`RENDER`)**:
-  - **Every Engine Option Toggleable**: `Smart HUD Caching` (~10 Hz HUD text/width cache), `Player Cosmetic Layer LOD` + `Player LOD Distance` + `Hide Distant Player Armor`, `Adaptive Distant Horizons` (`Min`/`Max DH LOD Distance` & `Pause DH Gen Under Load` via `DhApi`, cleanly restored on exit), and `GC & Stutter Diagnostics` can each be toggled independently for full vanilla control.
-  - **Zero-GC Internal Overhaul**: Cached `RankManager` rank lookups, dirty-tracked active/bound/hold module arrays in `ModuleManager`, zero-lookup `HudOverlay` bindings, precomputed rounded-rect LUT + merged scanlines + 9-slice procedural GPU drop shadows in `GuiRenderUtils`, and a shared `0.6 ms` microsecond `ScannerBudget` across heavy world scanners (`World Map`, `Ore ESP`, `Chest ESP`, `Light Overlay`, `Mob Cap & Spheres`).
-  - **Invisible-by-Default Engine Hooks**: Behind-Walls 3D DDA Occlusion Culling (`OcclusionCuller`), Hidden Back-Face Culling, Dropped Item & XP Clustering, Smart Leaf Culling, Expanded Face Culling (ice, glass, fluids), Smart Animated Textures tick divider, Particle Frustum/Fog/Occlusion culling + Hard Particle Cap, Client-Side Distant Entity & BlockEntity tick throttling, and Sound Distance & Concurrency Budget culling.
-  - **Opt-In Aggressive Toggles & One-Click Presets**: Dynamic Render Distance (`Min` & `Max` sliders), Fast Clouds, Simplified Distant Mobs, Reduce Biome Blend, Hide Sheltered Weather, and Disable Distant Glint — paired with one-click **`Performance Preset`** profiles (`Vanilla+`, `Balanced`, `Esports`, `Potato`, `Custom`).
-  - **Automatic Mod Compatibility**: `StarMixinPlugin` + `PerformanceModCompat` detect **Sodium**, **Distant Horizons**, **Lithium**, **FerriteCore**, **ImmediatelyFast**, **EntityCulling**, and **Iris**, yielding overlapping hooks automatically.
-- [NEW] **Client Profiler & Stack Advisor in Lag Inspector (`WORLD` — Hotkey `;`)**: Added a 4th **`⚡ Profiler`** tab displaying 240-frame average frame time, **1% Low FPS**, heap usage & allocation rate (`MB/s`), subsystem EMA/peak timings, live per-second cull counters (including Player LOD), rolling 60s **GC Pause & Stutter (`>33ms` / `>50ms`) Diagnostics**, companion mod status pills, and 1-click **Copy Java 25 ZGC Flags**.
+### Singleplayer Glassmorphic Overhaul
+- [NEW] **Custom Singleplayer Browser (`StarSingleplayerScreen`)**: Collapsible **Folders** (drag worlds to organize), **★ Pins**, custom **Notes**, search/filters/sorting (`Last Played`, `Name A–Z`, `Disk Size`), **Last Played Quick-Continue**, **`⚡ Quick Test`** Creative Superflat worlds, async **Disk Size & Seed** badges, plus Copy Seed, `.zip` Backup, and Open Folder actions.
+- [NEW] **Custom Create World & Edit World**: Quick-Start presets (*Survival*, *Hardcore*, *Redstone Flat*, *Creative Day*), `🎲 Random` & **Saved Seed Bookmarks**, Folder/Note assignment at creation, async **Duplicate World**, **Optimize World**, **Reset Icon**, **Export Info (`world_export.json`)**, and a 1-click **`Vanilla View`** / **`✦ Star View`** switch (`Settings → Custom Singleplayer Browser`).
 
-### Star Coins Cosmetic Economy & Official Website Sync
-- [NEW] **Star Coins (`🪙`) Per-Account Progression**: Every Minecraft account now starts with the *Celestial Star* cape unlocked and maintains its own persistent **Star Coins (`🪙`)** wallet (`cosmetics_economy.json`) with **Daily Login & 7-Day Streak** rewards (`+100` to `+350 🪙/day`), rarity pricing (`Common` → `Mythic`), and live **3D Try-On** previews for locked capes, 3D wings, headwear, and trails.
-- [NEW] **Website & Store Sync (`StarBackendClient`)**: Link your Minecraft account to the Star Client Website (`News`, `Changelog`, `Download`, `Account`, `Store`) using a verified 6-character in-game code so web-purchased Star Coins, cosmetics, bundles, and Premium/Supporter ranks sync directly into your client.
+### Multiplayer Experience Suite
+- [NEW] **Custom Server Browser (`StarMultiplayerScreen`)**: Glassmorphic list synced natively with `servers.dat`, featuring collapsible **Folders**, **★ Pins**, **Notes**, mini ping sparklines, **Last Played Quick-Rejoin**, **Online Friend Badges (`♥`)**, drag-and-drop reordering, parallel async pinging (**ViaFabricPlus** multi-version ready), and 1-click **`Vanilla View`** / **`✦ Star View`** (`Settings → Custom Server Browser`).
+- [NEW] **Connection Health, Jitter & Freeze Guard**: `Ping Display` adds live Jitter (`±ms`) & sparkline; `Server Info` adds **Connection Health** (`Excellent` → `Frozen`) & TPS sparkline; pulsing **`⚠ Server Frozen: X.Xs`** top-center warning banner alerts after `>= 2.0s` of packet silence.
+- [NEW] **Smart `Auto Reconnect` & Smart `Tab`**: Exponential Backoff (`5s → 10s → 20s → 30s`), Smart Kick Filter, and post-reconnect **Rejoin Commands** (`/server ...`), plus `Tab` sorting (`Vanilla`, `Friends & Ranks First`, `Ping`, `A–Z`), **Highlight Friends**, **Top Stats Bar**, and **Compact Mode**.
 
-### Technical Survival & World Inspection
-- [NEW] **Mob Cap & Spheres (`WORLD` — Hotkey `'`)**: Live Hostile (`70`), Passive (`10`), Water (`25`), and Ambient (`15`) mob cap progress HUD with pinnable **3D `24m` No-Spawn**, **`32m` Random Despawn**, and **`128m` Instant Despawn** spheres (`Rings`, `Full Wireframe`, `Equatorial Only`) and client-color theming.
-- [NEW] **Mount Inspector (`WORLD`)**: Shows exact Speed (`b/s`), simulated Jump Height (blocks), Max Health, Chest Slots, Armor, and a `0–100%` quality tier badge for Horses, Donkeys, Mules, Camels, Llamas, Happy Ghasts, and pets (`Wolf`, `Cat`, `Parrot`) on the HUD, mount inventory side panel, and `★ BEST` herd markers.
+### Performance Engine 4.0, Smart World Engine & Startup Optimizer
+- [PERF] **Performance Engine 4.0 (`RENDER` & `Bottleneck HUD`)**: **Seamless Render Distance** + `Chunk Cache Grace (s)`, Unified **Frame-Time Governor**, **Chunk Upload Pacer**, **Micro-Stutter Shield**, **Smart Frame Pacer**, optional **`VRR Auto-Cap (Hz - 3)`**, and the new **`Bottleneck HUD`** widget.
+- [PERF] **Smart World Engine (v4.5)**: Toggleable **`Fast World-Entry`**, **`Join RD Ramp-In`**, **`Pre-Warm Create World`**, **`Adaptive Chunk-Gen Threads`**, **`Async Background World Save`**, and **`World-Load Timing Toast`**.
+- [PERF] **Startup Optimizer (`Settings`)**: Toggleable `Async DataFixer Startup`, `Skip Unused DLSS Pre-Init`, `Defer Non-Essential Client Init`, and `Startup Timing Diagnostics`.
+
+### Previous Highlights (v0.18)
+- **Performance Engine 3.0 & Resolution Scale**: Backend-aware **FSR 1.0**, **CAS Sharp**, Vulkan **DLSS**, 3D DDA occlusion culling, Player LOD, Adaptive Distant Horizons, and the **Client Profiler** (`;` → `⚡ Profiler`).
+- **Star Coins & Survival Tools**: Per-account **Star Coins (`🪙`)**, Website Store Sync, 82+ official capes, **Mob Cap & Spheres (`'`)**, **Mount Inspector**, **Death History (`]`)**, and **Loom Designer**.
+
 ---
 
 ## Shortcuts & Controls
 - Press `Right Shift` to open the **ClickGUI** menu.
-- Use the **HUD Editor** button to drag, snap, and scroll-scale your widgets on screen.
+- Use the **HUD Editor** button to drag, snap, and scroll-scale your **33** HUD widgets on screen.
+- Press `;` for **Lag Inspector & Client Profiler**, `'` for **Mob Cap & Spheres**, `M` for **World Map**, and `X` for **Storage Finder**.
 - Press `ESC` or click the close button to exit this changelog.
-
-> Star Client is continuously improving. Have feedback or suggestions? Feel free to share them!

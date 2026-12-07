@@ -3,10 +3,10 @@
 ![Minecraft 26.2](https://img.shields.io/badge/Minecraft-26.2-34D399?style=for-the-badge&logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Mod%20Loader-Fabric%200.19.5%2B-38BDF8?style=for-the-badge)
 ![Java 25](https://img.shields.io/badge/Java-25-F59E0B?style=for-the-badge&logo=openjdk&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v0.18-A78BFA?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.21-A78BFA?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)
 
-**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, **130 customizable modules**, **32 draggable & scalable HUD widgets**, **Performance Engine 3.0** with **Dynamic 3D Resolution Scaling** and a live **Client Profiler**, a **Star Coins** cosmetic economy synced with the **Official Website & Store**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Discord Rich Presence**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, and an **In-Game Account Manager** — while remaining fully compatible with Sodium, Distant Horizons, Iris, and standard Fabric mods.
+**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, **131 customizable modules**, **33 draggable & scalable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)** with **Seamless Render Distance** and **Dynamic 3D Resolution Scaling**, a live **Client Profiler**, a **Star Coins** cosmetic economy synced with the **Official Website & Store**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Connection Health & Server-Freeze Guard**, **Discord Rich Presence**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, and an **In-Game Account Manager** — while remaining fully compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
 
 ---
 
@@ -18,11 +18,11 @@
    - [Custom Saved Profiles & Auto-Linking](#2-custom-saved-profiles--auto-linking)
    - [Cosmetics Studio & 3D Live Avatar](#3-cosmetics-studio--3d-live-avatar)
    - [Client Statistics Dashboard](#4-client-statistics-dashboard)
-   - [Account Manager, Custom Main Menu & Mod Browser](#5-account-manager-custom-main-menu--mod-browser)
+   - [Account Manager, Custom Browsers & Mod Browser](#5-account-manager-custom-main-menu--mod-browser)
 3. [General Client Settings (`Settings` Tab)](#-general-client-settings-settings-tab)
-4. [Complete Modules & Settings Reference (130 Modules)](#-complete-modules--settings-reference-130-modules)
+4. [Complete Modules & Settings Reference (131 Modules)](#-complete-modules--settings-reference-131-modules)
    - [🗡 Combat (7 Modules)](#-combat-7-modules)
-   - [🎨 UI & Visuals (35 Modules)](#-ui--visuals-35-modules)
+   - [🎨 UI & Visuals (36 Modules)](#-ui--visuals-36-modules)
    - [👁 Render (15 Modules)](#-render-15-modules)
    - [🛡 Player (22 Modules)](#-player-22-modules)
    - [🚀 Movement (3 Modules)](#-movement-3-modules)
@@ -37,12 +37,13 @@
 
 ## ✨ Key Highlights
 
-- **130 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, Performance Engine 3.0 & Resolution Scale, technical survival inspectors, workstation helpers, quality-of-life tools, server integrations, and world customization.
+- **131 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, Performance Engine 4.0 & Smart World Engine (4.5), Resolution Scale, technical survival inspectors, workstation helpers, quality-of-life tools, server telemetry & smart reconnect, and world customization.
+- **Custom Singleplayer & Multiplayer Overhauls**: Sleek glassmorphic world and server browsers with collapsible folders, drag-and-drop organization, pins, notes, search/filters, quick-continue/rejoin banners, seed bookmarks, friend indicators, and 1-click **`Vanilla View` / `✦ Star View`** switching.
 - **Modern Glassmorphic UI**: Custom title screen, rounded buttons, smooth container pop-in animations, background blur, unified slide-in corner toast notifications, and customizable accent (`10` colors) & surface (`10` dark palettes) themes.
-- **32 Draggable & Scalable HUD Widgets**: Free-form HUD Editor with magnetic edge/center snap guides, scroll-wheel per-widget scaling (`0.50x` – `2.00x`), and per-widget background/text colors.
+- **33 Draggable & Scalable HUD Widgets**: Free-form HUD Editor with magnetic edge/center snap guides, scroll-wheel per-widget scaling (`0.50x` – `2.00x`), and per-widget background/text colors.
 - **105+ Cosmetics, Star Coins & Live Store Sync**: Per-account **Star Coins (`🪙`)** progression with Daily Login Streaks, rarity tiers (`Common` → `Mythic`), live 3D Try-On previews, **82+ official capes**, Star Client & animated capes, 3D wings, headwear, particle trails, and real-time **Website Store Sync**.
 - **Smart Profile System**: Create unlimited profiles, bind hotkeys to switch mid-game, share profiles via `STAR-PROFILE:...` clipboard codes, and auto-activate profiles per Singleplayer world or Multiplayer server IP.
-- **Performance Engine 3.0, Resolution Scale & Profiler**: Zero-GC internal paths, Behind-Walls 3D DDA occlusion culling, Smart Leaf & Expanded Face culling, Entity/BlockEntity tick throttling, Sound/Particle budget culling, **Dynamic 3D Resolution Scaling** (compatible with Sodium & Distant Horizons), one-click presets, and a live **Client Profiler** tab inside Lag Inspector.
+- **Performance Engine 4.0, Smart World Engine (4.5) & Profiler**: Zero-GC internal paths, **Seamless Render Distance** + VRAM cache grace, **Unified Frame-Time Governor**, **Chunk Upload Pacer**, **Micro-Stutter Shield**, **Smart Frame Pacer**, **Smart World Engine** (`Fast World-Entry`, `Join RD Ramp-In`, `Pre-Warm Create World`, `Async World Save`), **Startup Optimizer**, **Dynamic 3D Resolution Scaling**, and live **Client Profiler** + **Bottleneck HUD**.
 
 ---
 
@@ -52,7 +53,7 @@
 - Open the **ClickGUI** anywhere (Main Menu or In-Game) by pressing **`Right Shift`** (configurable in Minecraft Controls).
 - **Search & Favorites**: Instantly filter modules by name or pin favorite modules (`★`) to the top.
 - **HUD Editor**:
-  - Drag and drop any of the **27 HUD widgets** anywhere on screen.
+  - Drag and drop any of the **33 HUD widgets** anywhere on screen.
   - **Scroll Wheel Scaling**: Hover any widget in the HUD Editor and scroll the mouse wheel to resize it individually (`0.50x` – `2.00x`).
   - **Magnetic Snap Guides**: Automatic horizontal, vertical, and screen-center alignment guides keep your HUD layout pixel-perfect.
   - **Shared HUD Appearance Settings**: Every HUD widget automatically includes:
@@ -95,6 +96,8 @@ Accessible from the **`Stats`** category:
 - **In-Game Account Manager**: Switch seamlessly between **Microsoft** accounts and **Offline** accounts without restarting the game, with cached 3D skin avatars.
 - **Custom Star Title Screen**: Modern glassmorphic main menu with quick access to Singleplayer, Multiplayer, Cosmetics, Account Switcher, Screenshot Gallery, Changelog viewer, and Settings.
 - **In-Game Screenshot Gallery (`📷 Gallery`)**: Accessible from the **Main Menu**, **Pause Menu (`ESC`)**, and **ClickGUI** sidebar. Browse captured screenshots in a responsive thumbnail grid with resolution badges (`720p`, `1080p`, `1440p`, `4K`, `8K`), live filename search, and a fullscreen lightbox viewer with one-click **Copy Image to Clipboard**, **Open File/Folder**, **Rename**, and **Delete**.
+- **Custom Multiplayer Browser (`StarMultiplayerScreen`)**: Glassmorphic server browser syncing natively with `servers.dat` (`ServerList`), featuring collapsible **Folders**, **★ Pins**, custom **Notes**, mini ping sparklines, **Last Played Quick-Rejoin**, **Online Friend Badges (`♥`)**, drag-and-drop server/folder organization, parallel async server pinging (ViaFabricPlus compatible), and a 1-click **`Vanilla View` / `✦ Star View`** toggle.
+- **Custom Singleplayer Overhaul (`StarSingleplayerScreen`, `StarCreateWorldScreen`, `StarEditWorldScreen`)**: Glassmorphic world browser with collapsible **Folders**, **★ Pins**, **Notes**, search/filters/sorting (`Last Played`, `Name A–Z`, `Disk Size`), **Last Played Quick-Continue**, **`⚡ Quick Test`** Creative Superflat launcher, async **Disk Size & Seed** inspection, 1-click Seed Copy / `.zip` Backup / World Duplication / Info Export, Quick-Start creation templates, **Saved Seed Bookmarks**, and 1-click **`Vanilla View` / `✦ Star View`** switching.
 - **Quick Server Switcher (`🌐 Switch Server`)**: Accessible from the **Pause Menu (`ESC`)** and **ClickGUI** sidebar. Pings all saved multiplayer servers live (icons, MOTD, color-coded latency, online players), supports search + direct IP join, and switches servers with **1 click** without returning to the Main Menu.
 - **Fabric Mod Manager**: Automatically detects and lists all loaded Fabric mods alongside Star Client.
 
@@ -110,6 +113,8 @@ Global settings that control Star Client's theme, menus, and safeguards:
 | **Client Menu Background** | Color | `Slate`, `Midnight`, `Near Black`, `Charcoal`, `Deep Navy`, `Deep Purple`, `Dark Forest`, `Maroon`, `Lead`, `Slate Light` | `Slate` | Surface and panel background palette for client menus. |
 | **Main Menu Background** | Mode | `Modern Dark`, `Custom Wallpaper`, `Vanilla Panorama` | `Modern Dark` | Background style rendered on the main title screen. |
 | **Modern Buttons** | Boolean | `true` / `false` | `true` | Applies Star Client's rounded glassmorphic styling to standard Minecraft UI buttons. |
+| **Custom Server Browser** | Boolean | `true` / `false` | `true` | Uses Star Client's glassmorphic Multiplayer browser (`StarMultiplayerScreen`) with folders, pins, notes, and friend badges (can be bypassed anytime with `Vanilla View`). |
+| **Custom Singleplayer Browser** | Boolean | `true` / `false` | `true` | Uses Star Client's glassmorphic Singleplayer World Browser, Create World, and Edit World screens (can be bypassed anytime with `Vanilla View`). |
 | **HUD Text Shadow** | Boolean | `true` / `false` | `true` | Draws a crisp drop shadow behind HUD widget text for readability. |
 | **Show Name Icon** | Boolean | `true` / `false` | `true` | Displays the Star Client badge next to your name in the tab list and nametag. |
 | **Keybind Notifications** | Boolean | `true` / `false` | `true` | Shows a slide-in corner toast notification when toggling modules via keybinds. |
@@ -134,13 +139,17 @@ Global settings that control Star Client's theme, menus, and safeguards:
 | **Discord Show Playtime** | Boolean | `true` / `false` | `true` | Shows live elapsed session playtime on your Discord profile. |
 | **Discord App ID (Optional)** | Text | Custom Discord Developer App ID | `""` | Leave empty to use the built-in Minecraft RPC app, or paste your own Discord Application ID named `"Star Client"`. |
 | **Hypixel API Key** | Secret Text | API key from `hypixel.dev` | `""` | API key used by Hypixel server integration modules. |
+| **Async DataFixer Startup** | Boolean | `true` / `false` | `true` | Initializes and optimizes Minecraft's DataFixer graph on parallel background threads without blocking window creation. |
+| **Skip Unused DLSS Pre-Init** | Boolean | `true` / `false` | `true` | Skips loading NVIDIA Streamline/DLSS DLLs before Vulkan init unless `Resolution Scale` is configured to use DLSS. |
+| **Defer Non-Essential Client Init** | Boolean | `true` / `false` | `true` | Defers GUI class preloading, mod-list scanning, startup backup writes, and non-essential I/O until after the game window opens. |
+| **Startup Timing Diagnostics** | Boolean | `true` / `false` | `true` | Logs a concise per-phase startup millisecond breakdown to `latest.log` upon reaching the Title Screen. |
 | **Experimental Features** | Boolean | `true` / `false` | `false` | Unlocks experimental modules currently in active development (prompts a confirmation warning modal with an `"I understand!"` button before enabling). |
 | **Palette Crash Safeguard** | Boolean | `true` / `false` | `true` | Protects against client crashes caused by malformed server chunk palette IDs. |
 | **Prevent Game Crashes** | Boolean | `true` / `false` | `false` | Attempts to intercept runtime crashes, save the crash report, and return you to the Main Menu instead of closing the game (prompts a confirmation warning modal with an `"I understand!"` button before enabling). |
 
 ---
 
-## 📦 Complete Modules & Settings Reference (130 Modules)
+## 📦 Complete Modules & Settings Reference (131 Modules)
 
 > **Note:** Every HUD widget module (`[HUD]`) also includes **Transparent Background**, **Background Color**, and **Text Color** appearance settings in addition to the module-specific settings listed below.
 
@@ -206,7 +215,9 @@ Displays a modern real-time WASD, Jump, and Mouse button overlay.
 Displays real-time frames per second on the HUD.
 
 #### 3. **Ping Display** `[HUD]` *(Enabled by default)*
-Displays your current server network latency (`ms`) on the HUD.
+Displays your current server network latency (`ms`), live EMA jitter (`±ms`), and an optional rolling ping sparkline on the HUD.
+- `Show Jitter (±ms)` (`Boolean`, default `true`) — Display connection ping variance alongside latency.
+- `Show Ping Sparkline` (`Boolean`, default `false`) — Render a compact 32-sample live latency sparkline under the badge.
 
 #### 4. **Coordinates** `[HUD]` *(Enabled by default)*
 Displays your live `X`, `Y`, `Z` world position on the HUD.
@@ -259,13 +270,17 @@ Replaces the vanilla crosshair with a customizable geometric reticle.
 - `Thickness` (`Number`: `1` – `4px`, step `1`, default `1`) — Line thickness.
 
 #### 13. **Tab** *(Enabled by default)*
-Upgrades the multiplayer player Tab list with glassmorphic styling, 3D head layers, and numeric ping.
+Upgrades the multiplayer player Tab list with glassmorphic styling, smart sorting, friend highlights, top telemetry stats bar, 3D head layers, and numeric ping.
 - `Transparent Background` (`Boolean`, default `false`)
 - `Use Client Theme` (`Boolean`, default `true`)
 - `Show Ping Numbers` (`Boolean`, default `true`) — Color-coded numeric latency (`ms`) instead of bars.
 - `Show Player Heads` (`Boolean`, default `true`) — Render player face avatars with 3D hat layer.
 - `Show Header & Footer` (`Boolean`, default `true`) — Show server header and footer text.
 - `Highlight Self` (`Boolean`, default `true`) — Accent-highlight your own row in the tab list.
+- `Sort Mode` (`Mode`: `Vanilla`, `Friends & Ranks First`, `Ping (Low -> High)`, `Alphabetical (A-Z)`, default `Vanilla`) — Choose how online players are sorted in Tab.
+- `Highlight Friends` (`Boolean`, default `true`) — Tint friends' rows with your `Friend Color`.
+- `Show Top Stats Bar` (`Boolean`, default `true`) — Display `Online`, `Friends`, `TPS`, and `Ping (±Jitter)` above the player grid.
+- `Compact Mode` (`Boolean`, default `false`) — Use tighter spacing and up to 5 columns for 80–120+ player lobbies.
 - `Background Opacity` (`Number`: `10` – `100%`, step `5`, default `75`)
 - `Rounded Corners` (`Boolean`, default `true`)
 - `Text Shadow` (`Boolean`, default `true`)
@@ -311,11 +326,15 @@ Displays a scrolling horizontal directional compass ribbon or compact cardinal h
 - `Ribbon Width` (`Number`: `140` – `320px`, step `10`, default `210`)
 
 #### 19. **Server Info** `[HUD]`
-Customizable server & session telemetry card.
+Customizable server & session telemetry card with Connection Health rating, live TPS sparkline, and Server-Freeze Warning banner.
 - `Show IP / World` (`Boolean`, default `true`) — Current server address or Singleplayer world name.
 - `Show Server Brand` (`Boolean`, default `true`) — Server software brand (e.g., *Paper*, *Velocity*, *Vanilla*).
 - `Show Version` (`Boolean`, default `true`) — Minecraft version reported by the server.
 - `Show TPS` (`Boolean`, default `true`) — Live color-coded estimated server ticks per second (`20.0 TPS`).
+- `Show Connection Health` (`Boolean`, default `true`) — Color-coded connection status (`Excellent`, `Good`, `Unstable`, `Lagging`, or `Frozen`).
+- `Show TPS Sparkline` (`Boolean`, default `false`) — Render a compact live TPS sparkline below the card.
+- `Server Freeze Warning` (`Boolean`, default `true`) — Show a pulsing top-center `⚠ Server Frozen: X.Xs` banner if no server packets arrive for `>= 2.0s`.
+- `Freeze Warning Sound` (`Boolean`, default `false`) — Play a subtle warning chime when a server freeze begins.
 - `Show Session Time` (`Boolean`, default `true`) — Elapsed play time in the current session.
 - `Compact Mode` (`Boolean`, default `false`) — Combine enabled items onto a single horizontal bar.
 
@@ -515,6 +534,14 @@ Displays a side-by-side glassmorphic comparison card beside item tooltips when h
 - `Show Durability Diff` (`Boolean`, default `true`)
 - `Include Enchant Bonuses` (`Boolean`, default `true`) — Factor Sharpness damage & Efficiency mining speed bonuses into comparisons.
 
+#### 38. **Bottleneck HUD** `[HUD]`
+Draggable live CPU/GPU bottleneck badge displaying `1%` low FPS, active Frame-Time Governor action, CPU vs. GPU phase milliseconds, and a 64-frame frametime sparkline.
+- `Style` (`Mode`: `Card + Sparkline`, `Pill`, default `Card + Sparkline`)
+- `Show Sparkline` (`Boolean`, default `true`) — Render live 64-frame frametime bars in Card mode.
+- `Show Governor Action` (`Boolean`, default `true`) — Show which adaptive knob the Frame-Time Governor is actively tuning.
+- `Show CPU/GPU Split` (`Boolean`, default `true`) — Display CPU vs. GPU render milliseconds.
+- `Use Client Color` (`Boolean`, default `true`) — Match accent border to `Client Menu Color`.
+
 ---
 
 ### 👁 Render (15 Modules)
@@ -639,6 +666,7 @@ Performance Engine 3.0 FPS optimizer with zero-GC internal hot paths, behind-wal
   - `Sound Distance & Budget Culling` (`Boolean`, default `true`), `Max Concurrent Sounds` (`Number`: `16` – `128`, default `48`)
 - **Opt-In Aggressive Optimizations (Off by Default)** & **One-Click Preset**:
   - `Dynamic Render Distance` (`Boolean`, default `false`), `Min Dynamic Render Distance` (`Number`: `4` – `16`, default `6`), `Max Dynamic Render Distance` (`Number`: `6` – `32`, default `16`)
+  - `Seamless Render Distance` (`Boolean`, default `true`), `Chunk Cache Grace (s)` (`Number`: `0` – `60s`, default `15s`) — Resizes render distance incrementally without reloading inner chunks and caches hidden outer-ring chunks in VRAM before freeing.
   - `Fast Clouds` (`Boolean`, default `false`), `Simplified Distant Mobs` (`Boolean`, default `false`), `Simplified Mob Distance` (`Number`: `12` – `64`, default `28`)
   - `Reduce Biome Blend` (`Boolean`, default `false`), `Hide Sheltered Weather` (`Boolean`, default `false`), `Disable Distant Glint` (`Boolean`, default `false`), `Glint Max Distance` (`Number`: `6` – `64`, default `20`)
 - **Performance Engine 3.5 — Smart HUD Caching, Lobby Player LOD, Adaptive DH & GC Diagnostics**:
@@ -646,6 +674,19 @@ Performance Engine 3.0 FPS optimizer with zero-GC internal hot paths, behind-wal
   - `Player Cosmetic Layer LOD` (`Boolean`, default `true`), `Player LOD Distance` (`Number`: `16` – `96`, default `32`), `Hide Distant Player Armor` (`Boolean`, default `false`) — Hides distant players' capes, cosmetics, outer skin layers, stuck arrows, and (optionally) distant armor/held items.
   - `Adaptive Distant Horizons` (`Boolean`, default `false`), `Min DH LOD Distance` (`Number`: `32` – `256`, default `64`), `Max DH LOD Distance` (`Number`: `64` – `512`, default `256`), `Pause DH Gen Under Load` (`Boolean`, default `true`) — Dynamically tunes Distant Horizons LOD distance & generation via `DhApi` and restores original values cleanly on exit.
   - `GC & Stutter Diagnostics` (`Boolean`, default `true`) — Tracks JVM GC pauses and `>33ms` / `>50ms` stutter frames in `Lag Inspector → ⚡ Profiler`.
+- **Performance Engine 4.0 — Frame-Time Governor, Upload Pacer & Micro-Stutter Shield**:
+  - `Frame-Time Governor` (`Boolean`, default `true`) — Unified CPU-vs-GPU bottleneck governor coordinating Resolution Scale, Culling, Seamless RD, and Distant Horizons without oscillation.
+  - `Chunk Upload Pacer` (`Boolean`, default `true`) — Adaptive `1.5–4.0 ms` per-frame chunk build/upload budget to eliminate traversal `1%` low spikes (nearby & block edits remain instant).
+  - `Micro-Stutter Shield` (`Boolean`, default `true`), `Shield Auto-Trigger` (`Mode`: `Combat + Fast Motion`, `Combat Only`, `Manual Only`, default `Combat + Fast Motion`), `Shield Combat Hold (s)` (`Number`: `3` – `15s`, default `8s`) — Temporarily freezes background chunk/DH churn and locks RD/Res Scale during PvP combat or fast motion.
+  - `Smart Frame Pacer` (`Boolean`, default `true`), `VRR Auto-Cap (Hz - 3)` (`Boolean`, default `false`) — Microsecond hybrid sleep+spin frame pacer with optional G-Sync/FreeSync `Hz - 3` cap.
+- **Performance Engine 4.5 — Smart World & Chunk-Gen Engine**:
+  - `Smart World Engine` (`Boolean`, default `true`) — Master toggle for fast world-entry, join RD ramp-in, pre-warmed Create World cache, adaptive chunk-gen threads, and async world saving (off = 100% vanilla).
+  - `Fast World-Entry` (`Boolean`, default `true`) — Removes `prepareLevels` polling delays and enters as soon as the spawn chunk & safe ring are ready.
+  - `Join RD Ramp-In` (`Boolean`, default `true`), `Initial Join RD` (`Number`: `4` – `12`, default `8`) — Joins at a snappy starting radius and expands outward cleanly via Seamless RD (`+2 ch/s`) without altering your saved Render Distance.
+  - `Pre-Warm Create World` (`Boolean`, default `true`) — Preloads default datapacks & worldgen registries in the background on opening Singleplayer.
+  - `Adaptive Chunk-Gen Threads` (`Boolean`, default `true`) — Bursts background chunk-gen priority during world load and yields to the Render thread during gameplay (auto-yields sizing to C2ME/ModernFix).
+  - `Async Background World Save` (`Boolean`, default `true`) — Returns to the Title Screen immediately while saving singleplayer worlds in the background with safe re-entry/shutdown guards (auto-yields to FastQuit).
+  - `World-Load Timing Toast` (`Boolean`, default `true`) — Displays a compact world-load timing breakdown toast upon entering a world.
 - **One-Click Preset**:
   - `Performance Preset` (`Mode`: `Vanilla+`, `Balanced`, `Esports`, `Potato`, `Custom`, default `Balanced`) — Applies tuned profiles or switches cleanly to `Custom` on manual edits.
 
@@ -764,8 +805,13 @@ Automatically respawns you upon dying with an optional delay timer and Death scr
 - `Show Countdown` (`Boolean`, default `true`)
 
 #### 55. **Auto Reconnect**
-Automatically reconnects to your last multiplayer server when disconnected, displaying a live countdown button on the Disconnect screen.
-- `Reconnect Delay` (`Number`: `1.0` – `60.0s`, step `0.5`, default `5.0`)
+Automatically reconnects to your last multiplayer server when disconnected, featuring live countdown controls, exponential backoff, kick filtering, and post-reconnect hub commands.
+- `Reconnect Delay` (`Number`: `1.0` – `60.0s`, step `0.5`, default `5.0`) — Base delay in seconds before retrying.
+- `Exponential Backoff` (`Boolean`, default `true`) — Scales retry delay after consecutive failed reconnect attempts (`5s → 10s → 20s → 30s`).
+- `Smart Kick Filter` (`Boolean`, default `true`) — Pauses auto-reconnect when banned, not whitelisted, outdated client/server, or invalid session.
+- `Server Freeze Warning` (`Boolean`, default `true`) — Allows freeze banner alerts alongside `Server Info`.
+- `Rejoin Command Enabled` (`Boolean`, default `false`) — Runs a fallback command `1.5s` after auto-reconnecting when no per-server command is configured.
+- `Rejoin Command` (`Text`, default `""`) — Default command to execute after auto-reconnecting (e.g. `/server survival`).
 
 #### 56. **Better Screenshots**
 Asynchronous lag-free `F2` screenshot saving with automatic Windows clipboard image copy, interactive chat action buttons, and custom output resolutions (`720p`, `1080p`, `1440p`, `4K`, `8K`, or `Custom`).
@@ -1312,6 +1358,9 @@ All client data is stored cleanly inside `.minecraft/config/starclient/`:
 - `backend.json` — Optional Website & Store API base URL override (`http://localhost:3001` by default).
 - `waypoints.json` — Per-server and per-world saved 3D waypoints.
 - `accounts.json` — Saved Microsoft & Offline account entries for the Account Switcher.
+- `friends.json` — Client Friends list, custom friend notes, and role tags.
+- `server_meta.json` — Multiplayer browser folders, pins, notes, last-played server, rejoin commands, and ping sparkline samples.
+- `world_meta.json` — Singleplayer browser folders, pins, notes, and Saved Seed Bookmarks.
 - `stats.json` — Lifetime Singleplayer & Multiplayer client statistics and login streaks.
 - `death_history.json` / `storage_finder.json` / `sign_templates.json` / `banner_presets.json` / `worldmap/` — Persistent death timelines, container item indexes, sign & banner presets, and explored World Map chunk tiles.
 

@@ -16,6 +16,7 @@ import net.starclient.StarClient;
 import net.starclient.gui.GuiRenderUtils;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.NumberSetting;
+import net.starclient.setting.TextSetting;
 
 import java.util.Locale;
 
@@ -26,6 +27,12 @@ public final class AutoRespawnReconnectState {
     private static Screen trackedScreen;
     private static long screenOpenMillis;
     private static boolean reconnectCancelled;
+    private static boolean filteredNonRecoverable;
+    private static String disconnectReasonText = "";
+    private static int consecutiveFailures = 0;
+    private static boolean reconnectInFlight = false;
+    private static String pendingRejoinCommand = "";
+    private static long pendingRejoinAtMs = 0L;
 
     private static int reconnectNowBtnX;
     private static int reconnectNowBtnY;
@@ -48,12 +55,92 @@ public final class AutoRespawnReconnectState {
         autoReconnectModule = module;
     }
 
+    public static void onDisconnectedScreenOpened(Screen screen, String reasonText) {
+        if (screen != trackedScreen) {
+            beginDisconnectedTracking(screen, reasonText);
+        }
+    }
+
+    public static void onServerConnected(ServerData serverData) {
+        consecutiveFailures = 0;
+        if (reconnectInFlight) {
+            reconnectInFlight = false;
+            String cmd = serverData != null ? ServerMetadataManager.getRejoinCommand(serverData.ip) : "";
+            if ((cmd == null || cmd.isBlank()) && autoReconnectModule != null && getBool(autoReconnectModule, "Rejoin Command Enabled", false)) {
+                cmd = getText(autoReconnectModule, "Rejoin Command", "");
+            }
+            if (cmd != null && !cmd.isBlank()) {
+                pendingRejoinCommand = cmd.trim();
+                pendingRejoinAtMs = System.currentTimeMillis() + 1500L;
+            }
+        }
+    }
+
+    private static void beginDisconnectedTracking(Screen screen, String reasonText) {
+        trackedScreen = screen;
+        screenOpenMillis = System.currentTimeMillis();
+        reconnectCancelled = false;
+        disconnectReasonText = reasonText != null ? reasonText : "";
+        if (reconnectInFlight) {
+            consecutiveFailures++;
+            reconnectInFlight = false;
+        } else {
+            consecutiveFailures = 0;
+        }
+        filteredNonRecoverable = shouldFilterKickReason(disconnectReasonText);
+    }
+
+    private static boolean shouldFilterKickReason(String reason) {
+        if (autoReconnectModule != null && !getBool(autoReconnectModule, "Smart Kick Filter", true)) {
+            return false;
+        }
+        if (reason == null || reason.isBlank()) {
+            return false;
+        }
+        String lower = reason.toLowerCase(Locale.ROOT);
+        return lower.contains("banned")
+                || lower.contains("not white-listed")
+                || lower.contains("not whitelisted")
+                || lower.contains("whitelist")
+                || lower.contains("outdated client")
+                || lower.contains("outdated server")
+                || lower.contains("incompatible")
+                || lower.contains("invalid session")
+                || lower.contains("failed to verify username")
+                || lower.contains("logged in from another location");
+    }
+
+    private static double computeEffectiveDelaySec() {
+        double baseDelay = getNum(autoReconnectModule, "Reconnect Delay", 5.0);
+        if (autoReconnectModule == null || !getBool(autoReconnectModule, "Exponential Backoff", true) || consecutiveFailures <= 0) {
+            return baseDelay;
+        }
+        return Math.min(30.0, Math.max(baseDelay, 5.0) * Math.pow(2.0, Math.min(consecutiveFailures - 1, 4)));
+    }
+
     public static void onClientTick(Minecraft client) {
+        if (!pendingRejoinCommand.isEmpty() && System.currentTimeMillis() >= pendingRejoinAtMs) {
+            if (client.player != null && client.level != null && client.player.connection != null) {
+                String cmd = pendingRejoinCommand;
+                pendingRejoinCommand = "";
+                if (cmd.startsWith("/")) {
+                    client.player.connection.sendCommand(cmd.substring(1));
+                } else {
+                    client.player.connection.sendChat(cmd);
+                }
+            }
+        }
+
         Screen current = client.gui.screen();
         if (current != trackedScreen) {
-            trackedScreen = current;
-            screenOpenMillis = System.currentTimeMillis();
-            reconnectCancelled = false;
+            if (current instanceof DisconnectedScreen) {
+                beginDisconnectedTracking(current, "");
+            } else {
+                trackedScreen = current;
+                screenOpenMillis = System.currentTimeMillis();
+                reconnectCancelled = false;
+                filteredNonRecoverable = false;
+            }
         }
 
         if (current instanceof DeathScreen) {
@@ -79,14 +166,14 @@ public final class AutoRespawnReconnectState {
     }
 
     private static void tickAutoReconnect(Minecraft client) {
-        if (autoReconnectModule == null || !autoReconnectModule.isEnabled() || reconnectCancelled) {
+        if (autoReconnectModule == null || !autoReconnectModule.isEnabled() || reconnectCancelled || filteredNonRecoverable) {
             return;
         }
         ServerData target = ServerSessionTracker.getLastServerData();
         if (target == null || target.ip.isBlank()) {
             return;
         }
-        double delaySec = getNum(autoReconnectModule, "Reconnect Delay", 5.0);
+        double delaySec = computeEffectiveDelaySec();
         double elapsedSec = (System.currentTimeMillis() - screenOpenMillis) / 1000.0;
         if (elapsedSec >= delaySec) {
             triggerReconnect(client, target);
@@ -95,16 +182,29 @@ public final class AutoRespawnReconnectState {
 
     private static void triggerReconnect(Minecraft client, ServerData target) {
         trackedScreen = null;
+        reconnectInFlight = true;
         Screen parent = new JoinMultiplayerScreen(new TitleScreen());
         ConnectScreen.startConnecting(parent, client, ServerAddress.parseString(target.ip), target, false, null);
     }
 
     public static void renderScreenOverlay(GuiGraphicsExtractor extractor, Screen screen, int mouseX, int mouseY) {
+        renderScreenOverlay(extractor, screen, mouseX, mouseY, "");
+    }
+
+    public static void renderScreenOverlay(GuiGraphicsExtractor extractor, Screen screen, int mouseX, int mouseY, String reasonText) {
         Minecraft client = Minecraft.getInstance();
         if (screen != trackedScreen) {
-            trackedScreen = screen;
-            screenOpenMillis = System.currentTimeMillis();
-            reconnectCancelled = false;
+            if (screen instanceof DisconnectedScreen) {
+                beginDisconnectedTracking(screen, reasonText);
+            } else {
+                trackedScreen = screen;
+                screenOpenMillis = System.currentTimeMillis();
+                reconnectCancelled = false;
+                filteredNonRecoverable = false;
+            }
+        } else if (screen instanceof DisconnectedScreen && reasonText != null && !reasonText.isBlank() && disconnectReasonText.isBlank()) {
+            disconnectReasonText = reasonText;
+            filteredNonRecoverable = shouldFilterKickReason(reasonText);
         }
 
         if (screen instanceof DeathScreen) {
@@ -162,42 +262,47 @@ public final class AutoRespawnReconnectState {
             return;
         }
         boolean autoEnabled = autoReconnectModule != null && autoReconnectModule.isEnabled();
+        boolean countingDown = autoEnabled && !reconnectCancelled && !filteredNonRecoverable;
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int accent = cs.getMenuAccentColor();
         int accentDark = cs.getMenuAccentDarkColor();
         int border = cs.getMenuBorderColor();
         int bg = 0xEE0F172A;
 
-        double delaySec = autoEnabled ? getNum(autoReconnectModule, "Reconnect Delay", 5.0) : 5.0;
+        double delaySec = autoEnabled ? computeEffectiveDelaySec() : 5.0;
         double remaining = Math.max(0.0, delaySec - (System.currentTimeMillis() - screenOpenMillis) / 1000.0);
 
         String statusText;
-        if (autoEnabled && !reconnectCancelled) {
-            statusText = String.format(Locale.US, "⟳ Auto Reconnecting to %s in %.1fs", target.ip, remaining);
+        if (filteredNonRecoverable && autoEnabled) {
+            statusText = "⏸ Auto-Reconnect paused (non-recoverable disconnect)";
+        } else if (countingDown) {
+            String attemptSuffix = consecutiveFailures > 0 ? (" [Attempt #" + (consecutiveFailures + 1) + "]") : "";
+            statusText = String.format(Locale.US, "⟳ Auto Reconnecting to %s in %.1fs%s", target.ip, remaining, attemptSuffix);
         } else {
             statusText = "Last Server: " + target.ip;
         }
 
-        int cardW = 310;
+        int cardW = 330;
         int cardH = 44;
         int cardX = (screenWidth - cardW) / 2;
         int cardY = 14;
 
         GuiRenderUtils.drawDropShadow(extractor, cardX, cardY, cardW, cardH, 7, 5, 100);
         GuiRenderUtils.fillRoundedRect(extractor, cardX, cardY, cardW, cardH, 7, bg);
-        GuiRenderUtils.drawRoundedOutline(extractor, cardX, cardY, cardW, cardH, 7, (autoEnabled && !reconnectCancelled) ? accent : border);
+        GuiRenderUtils.drawRoundedOutline(extractor, cardX, cardY, cardW, cardH, 7,
+                filteredNonRecoverable ? 0xFFFACC15 : (countingDown ? accent : border));
 
         GuiRenderUtils.drawCenteredText(extractor, client.font,
                 GuiRenderUtils.truncateWithEllipsis(client.font, statusText, cardW - 16),
-                cardX + cardW / 2, cardY + 6, 0xFFF8FAFC);
+                cardX + cardW / 2, cardY + 6, filteredNonRecoverable ? 0xFFFACC15 : 0xFFF8FAFC);
 
         // Action buttons: [Reconnect Now] and [Cancel]
-        reconnectNowBtnW = (autoEnabled && !reconnectCancelled) ? 110 : 140;
+        reconnectNowBtnW = countingDown ? 110 : 140;
         reconnectNowBtnH = 16;
         cancelBtnW = 74;
         cancelBtnH = 16;
 
-        int totalBtnsW = (autoEnabled && !reconnectCancelled) ? (reconnectNowBtnW + 8 + cancelBtnW) : reconnectNowBtnW;
+        int totalBtnsW = countingDown ? (reconnectNowBtnW + 8 + cancelBtnW) : reconnectNowBtnW;
         reconnectNowBtnX = cardX + (cardW - totalBtnsW) / 2;
         reconnectNowBtnY = cardY + 22;
 
@@ -208,7 +313,7 @@ public final class AutoRespawnReconnectState {
         GuiRenderUtils.drawCenteredText(extractor, client.font, "Reconnect Now",
                 reconnectNowBtnX + reconnectNowBtnW / 2, reconnectNowBtnY + 4, 0xFFFFFFFF);
 
-        if (autoEnabled && !reconnectCancelled) {
+        if (countingDown) {
             cancelBtnX = reconnectNowBtnX + reconnectNowBtnW + 8;
             cancelBtnY = reconnectNowBtnY;
             boolean hoverCancel = mouseX >= cancelBtnX && mouseX <= cancelBtnX + cancelBtnW
@@ -236,13 +341,27 @@ public final class AutoRespawnReconnectState {
             return true;
         }
         boolean autoEnabled = autoReconnectModule != null && autoReconnectModule.isEnabled();
-        if (autoEnabled && !reconnectCancelled
+        if (autoEnabled && !reconnectCancelled && !filteredNonRecoverable
                 && mx >= cancelBtnX && mx <= cancelBtnX + cancelBtnW
                 && my >= cancelBtnY && my <= cancelBtnY + cancelBtnH) {
             reconnectCancelled = true;
             return true;
         }
         return false;
+    }
+
+    private static boolean getBool(Module mod, String name, boolean fallback) {
+        if (mod != null && mod.getSetting(name) instanceof BooleanSetting bs) {
+            return bs.getValue();
+        }
+        return fallback;
+    }
+
+    private static String getText(Module mod, String name, String fallback) {
+        if (mod != null && mod.getSetting(name) instanceof TextSetting ts) {
+            return ts.getValue();
+        }
+        return fallback;
     }
 
     private static double getNum(Module mod, String name, double fallback) {

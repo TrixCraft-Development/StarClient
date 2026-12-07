@@ -121,6 +121,8 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.DeathHistoryManager.saveSync();
             net.starclient.module.SignTemplatesManager.saveSync();
             net.starclient.module.LoomDesignerManager.saveSync();
+            net.starclient.module.ServerMetadataManager.saveSync();
+            net.starclient.module.WorldMetadataManager.saveSync();
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().save();
             if (this.configLoaded) {
                 this.configManager.saveConfig();
@@ -146,6 +148,7 @@ public class StarClient implements ClientModInitializer {
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
             net.starclient.network.StarBackendClient.onClientTick(client);
             net.starclient.module.AutoRespawnReconnectState.onClientTick(client);
+            net.starclient.module.ServerSessionTracker.sampleClientTick(client);
             net.starclient.module.WaypointsState.onClientTick(client);
             net.starclient.module.WorldMapManager.onClientTick(client);
             net.starclient.module.StorageFinderManager.onClientTick(client);

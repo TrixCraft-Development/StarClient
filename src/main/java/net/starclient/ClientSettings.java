@@ -58,6 +58,8 @@ public final class ClientSettings {
     private final ColorModeSetting menuBackgroundColor;
     private final ModeSetting titleBackground;
     private final BooleanSetting modernButtons;
+    private final BooleanSetting customServerBrowser;
+    private final BooleanSetting customSingleplayerBrowser;
     private final BooleanSetting keybindNotifications;
     private final BooleanSetting toastNotifications;
     private final FriendListSetting friendList;
@@ -137,6 +139,10 @@ public final class ClientSettings {
                 List.of(BG_MODERN, BG_CUSTOM, BG_VANILLA));
         this.modernButtons = new BooleanSetting("Modern Buttons",
                 "Apply StarClient's modern rounded UI styling to standard Minecraft buttons", true);
+        this.customServerBrowser = new BooleanSetting("Custom Server Browser",
+                "Use Star Client's glassmorphic Multiplayer browser with folders, search, pins, notes, and friend indicators", true);
+        this.customSingleplayerBrowser = new BooleanSetting("Custom Singleplayer Browser",
+                "Use Star Client's glassmorphic Singleplayer world browser, Create World, and Edit World screens", true);
         this.experimentalFeatures = new BooleanSetting("Experimental Features",
                 "Unlock experimental modules and features currently under development", false);
         this.asyncDataFixerStartup = new BooleanSetting("Async DataFixer Startup",
@@ -156,6 +162,8 @@ public final class ClientSettings {
         settings.add(menuBackgroundColor);
         settings.add(titleBackground);
         settings.add(modernButtons);
+        settings.add(customServerBrowser);
+        settings.add(customSingleplayerBrowser);
         settings.add(hudTextShadow);
         settings.add(tabIcon);
         settings.add(keybindNotifications);
@@ -283,6 +291,26 @@ public final class ClientSettings {
 
     public boolean isModernButtons() {
         return modernButtons.getValue();
+    }
+
+    public boolean isCustomServerBrowser() {
+        return customServerBrowser == null || customServerBrowser.getValue();
+    }
+
+    public void setCustomServerBrowser(boolean enabled) {
+        if (customServerBrowser != null) {
+            customServerBrowser.setValue(enabled);
+        }
+    }
+
+    public boolean isCustomSingleplayerBrowser() {
+        return customSingleplayerBrowser == null || customSingleplayerBrowser.getValue();
+    }
+
+    public void setCustomSingleplayerBrowser(boolean enabled) {
+        if (customSingleplayerBrowser != null) {
+            customSingleplayerBrowser.setValue(enabled);
+        }
     }
 
     public boolean isExperimentalFeatures() {

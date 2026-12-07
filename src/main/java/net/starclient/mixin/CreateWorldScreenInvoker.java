@@ -5,6 +5,7 @@ import net.minecraft.server.WorldLoader;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.level.WorldDataConfiguration;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin(CreateWorldScreen.class)
@@ -15,4 +16,16 @@ public interface CreateWorldScreenInvoker {
             WorldDataConfiguration config) {
         throw new AssertionError();
     }
+
+    @Accessor("onClose")
+    Runnable starclient$getOnClose();
+
+    @Invoker("onCreate")
+    void starclient$invokeOnCreate();
+
+    @Invoker("openDataPackSelectionScreen")
+    void starclient$invokeOpenDataPackSelectionScreen(WorldDataConfiguration config);
+
+    @Invoker("openExperimentsScreen")
+    void starclient$invokeOpenExperimentsScreen(WorldDataConfiguration config);
 }

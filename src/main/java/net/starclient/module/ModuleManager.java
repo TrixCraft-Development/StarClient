@@ -219,9 +219,11 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Ping Display", "Displays your network latency.", Category.UI) {
+        register(new Module("Ping Display", "Displays your network latency, jitter, and optional live sparkline.", Category.UI) {
             {
                 setEnabled(true);
+                addSetting(new BooleanSetting("Show Jitter (±ms)", "Display connection ping variance (±ms)", true));
+                addSetting(new BooleanSetting("Show Ping Sparkline", "Render a compact live latency sparkline under Ping Display", false));
             }
         });
 
@@ -1911,7 +1913,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Tab", "Modern glassmorphic player tab overlay with custom ping and heads.", Category.UI) {
+        register(new Module("Tab", "Modern glassmorphic player tab overlay with sorting, friend highlights, stats bar, and heads.", Category.UI) {
             {
                 setEnabled(true);
                 addSetting(new BooleanSetting("Use Client Theme", "Match card accents and borders to Client Menu Theme", true));
@@ -1919,6 +1921,11 @@ public class ModuleManager {
                 addSetting(new BooleanSetting("Show Player Heads", "Render player face avatars with 3D skin layer", true));
                 addSetting(new BooleanSetting("Show Header & Footer", "Display server header and footer announcements", true));
                 addSetting(new BooleanSetting("Highlight Self", "Subtly highlight your own name row with client accent", true));
+                addSetting(new ModeSetting("Sort Mode", "Order players are sorted in the Tab overlay", "Vanilla",
+                        List.of("Vanilla", "Friends & Ranks First", "Ping (Low -> High)", "Alphabetical (A-Z)")));
+                addSetting(new BooleanSetting("Highlight Friends", "Tint friends rows with your Friend Color in Tab", true));
+                addSetting(new BooleanSetting("Show Top Stats Bar", "Show online count, friends, server TPS and ping above Tab", true));
+                addSetting(new BooleanSetting("Compact Mode", "Use tighter spacing and up to 5 columns for 80+ player lobbies", false));
                 addSetting(new NumberSetting("Background Opacity", "Glass background opacity percentage", 75.0, 10.0, 100.0, 5.0));
                 addSetting(new BooleanSetting("Rounded Corners", "Smooth rounded card corners instead of sharp boxes", true));
                 addSetting(new BooleanSetting("Text Shadow", "Render player names and text with drop shadow", true));
@@ -2413,12 +2420,16 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Server Info", "Displays toggleable server IP/world, server brand, version, estimated TPS, and session time.", Category.UI) {
+        register(new Module("Server Info", "Displays toggleable server IP/world, brand, version, TPS, connection health, and session time.", Category.UI) {
             {
                 addSetting(new BooleanSetting("Show IP / World", "Display current server IP address or singleplayer world name", true));
                 addSetting(new BooleanSetting("Show Server Brand", "Display server software/brand (e.g. Paper, Hypixel, Vanilla)", true));
                 addSetting(new BooleanSetting("Show Version", "Display the Minecraft version the server is running on", true));
                 addSetting(new BooleanSetting("Show TPS", "Display estimated server ticks per second (20.0 TPS)", true));
+                addSetting(new BooleanSetting("Show Connection Health", "Display color-coded Connection Health status (Excellent to Frozen)", true));
+                addSetting(new BooleanSetting("Show TPS Sparkline", "Render a compact live TPS sparkline below Server Info", false));
+                addSetting(new BooleanSetting("Server Freeze Warning", "Show a top-center warning banner if no server packets arrive for >= 2.0s", true));
+                addSetting(new BooleanSetting("Freeze Warning Sound", "Play an audible chime when a server freeze warning appears", false));
                 addSetting(new BooleanSetting("Show Session Time", "Display elapsed time on the current server/session", true));
                 addSetting(new BooleanSetting("Compact Mode", "Combine enabled items onto a single horizontal line", false));
             }
@@ -2471,10 +2482,15 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Auto Reconnect", "Automatically reconnects to the last multiplayer server after being disconnected.", Category.PLAYER) {
+        register(new Module("Auto Reconnect", "Automatically reconnects to the last multiplayer server with smart backoff and kick filtering.", Category.PLAYER) {
             {
                 AutoRespawnReconnectState.setAutoReconnectModule(this);
-                addSetting(new NumberSetting("Reconnect Delay", "Delay in seconds before automatically reconnecting", 5.0, 1.0, 60.0, 0.5));
+                addSetting(new NumberSetting("Reconnect Delay", "Base delay in seconds before automatically reconnecting", 5.0, 1.0, 60.0, 0.5));
+                addSetting(new BooleanSetting("Exponential Backoff", "Increase retry delay after failed reconnects (5s -> 10s -> 20s -> 30s)", true));
+                addSetting(new BooleanSetting("Smart Kick Filter", "Do not auto-reconnect when banned, not whitelisted, outdated, or invalid session", true));
+                addSetting(new BooleanSetting("Server Freeze Warning", "Allow freeze banner alerts alongside Server Info", true));
+                addSetting(new BooleanSetting("Rejoin Command Enabled", "Run a command 1.5s after auto-reconnecting (e.g. /server survival)", false));
+                addSetting(new TextSetting("Rejoin Command", "Default post-reconnect command if no per-server command is set", "", false));
             }
         });
 

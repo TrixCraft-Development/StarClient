@@ -5,7 +5,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,6 +23,7 @@ import net.starclient.module.Module;
 import net.starclient.module.ModuleManager;
 import net.starclient.module.OreEspState;
 import net.starclient.module.PerformanceState;
+import net.starclient.module.ServerSessionTracker;
 import net.starclient.setting.Setting;
 import org.joml.Matrix3x2fStack;
 
@@ -42,7 +45,11 @@ public class HudOverlay {
     private static int cachedFps = Integer.MIN_VALUE;
     private static String cachedFpsText = "FPS: 0";
     private static int cachedPing = Integer.MIN_VALUE;
+    private static int cachedPingJitter = Integer.MIN_VALUE;
+    private static boolean cachedPingShowJitter = true;
     private static String cachedPingText = "Ping: 0ms";
+    private static final int[] PING_SPARK_BUF = new int[32];
+    private static boolean freezeAlertSoundPlayed = false;
     private static int cachedCoordX = Integer.MIN_VALUE;
     private static int cachedCoordY = Integer.MIN_VALUE;
     private static int cachedCoordZ = Integer.MIN_VALUE;
@@ -78,9 +85,10 @@ public class HudOverlay {
     private static Module mEsp, mItemEsp, mChestEsp, mOreEsp, mLevelHead, mHitboxes, mTrajectories;
     private static Module mLightOverlay, mChunkBorders, mSpawnerOverlay, mBeaconHelper, mRedstoneInspector;
     private static Module mMobCap, mStorageFinder, mLagInspector, mBedDefense, mFireballAlert, mBaseAlert;
-    private static Module mLowBlocks, mTntBlast, mTacticalPing, mLowHealth;
+    private static Module mLowBlocks, mTntBlast, mTacticalPing, mLowHealth, mAutoReconnect;
 
     private static Setting<?> sCpsShowRight, sReachReset, sSpeedUnit, sComboReset;
+    private static Setting<?> sPingJitter, sPingSpark, sSrvFreezeBanner, sSrvFreezeSound, sRecFreezeBanner;
     private static Setting<?> sClockFormat, sClockSeconds, sClockOnlyTime, sClockIcon, sClockText;
     private static Setting<?> sChestBoxes, sChestTracers, sChestLabels;
     private static Setting<?> sOreBoxes, sOreTracers, sOreLabels;
@@ -144,6 +152,19 @@ public class HudOverlay {
         mTntBlast = mm.getModuleByName("TNT Blast Radius");
         mTacticalPing = mm.getModuleByName("Tactical Ping");
         mLowHealth = mm.getModuleByName("Low Health Vignette");
+        mAutoReconnect = mm.getModuleByName("Auto Reconnect");
+
+        if (mPing != null) {
+            sPingJitter = mPing.getSetting("Show Jitter (±ms)");
+            sPingSpark = mPing.getSetting("Show Ping Sparkline");
+        }
+        if (mServerInfo != null) {
+            sSrvFreezeBanner = mServerInfo.getSetting("Server Freeze Warning");
+            sSrvFreezeSound = mServerInfo.getSetting("Freeze Warning Sound");
+        }
+        if (mAutoReconnect != null) {
+            sRecFreezeBanner = mAutoReconnect.getSetting("Server Freeze Warning");
+        }
 
         if (mCps != null) sCpsShowRight = mCps.getSetting("Show Right Click");
         if (mReach != null) sReachReset = mReach.getSetting("Reset Time");
@@ -237,27 +258,65 @@ public class HudOverlay {
         // 2. Ping Display (Bottom Left, toggled by "Ping Display" module)
         Module pingMod = mPing;
         if (pingMod != null && pingMod.isEnabled()) {
-            if (refreshHudStrings || cachedPing == Integer.MIN_VALUE) {
+            boolean showJitter = sPingJitter == null || Boolean.TRUE.equals(sPingJitter.getValue());
+            boolean showSpark = sPingSpark != null && Boolean.TRUE.equals(sPingSpark.getValue());
+            if (refreshHudStrings || cachedPing == Integer.MIN_VALUE || showJitter != cachedPingShowJitter) {
                 int ping = 0;
                 var playerInfo = client.player.connection.getPlayerInfo(client.player.getUUID());
                 if (playerInfo != null) {
                     ping = playerInfo.getLatency();
                 }
-                if (ping != cachedPing) {
+                int jitter = ServerSessionTracker.getJitterMs();
+                if (ping != cachedPing || jitter != cachedPingJitter || showJitter != cachedPingShowJitter) {
                     cachedPing = ping;
-                    cachedPingText = "Ping: " + ping + "ms";
+                    cachedPingJitter = jitter;
+                    cachedPingShowJitter = showJitter;
+                    cachedPingText = (showJitter && jitter > 0)
+                            ? ("Ping: " + ping + "ms (±" + jitter + ")")
+                            : ("Ping: " + ping + "ms");
                 }
             }
             String stats = cachedPingText;
+            int boxW = Math.max(HudLayout.PING_WIDTH, client.font.width(stats) + 12);
+            int boxH = HudLayout.getPingBoxHeight(pingMod);
 
             int pX = layout.effectiveX(HudLayout.PING, screenWidth, 0);
             int pY = layout.effectiveY(HudLayout.PING, screenHeight);
             boolean sc = layout.beginScale(extractor, pX, pY, HudLayout.PING);
             if (!pingMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, pX, pY, HudLayout.PING_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(pingMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, pX, pY, HudLayout.PING_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                GuiRenderUtils.fillRoundedRect(extractor, pX, pY, boxW, boxH, 4, translucentBoxColor(pingMod));
+                GuiRenderUtils.drawRoundedOutline(extractor, pX, pY, boxW, boxH, 4, boxBorderColor());
             }
             hudText(extractor, client, stats, pX + 6, pY + 5, pingMod.getTextColor());
+            if (showSpark) {
+                int sparkX = pX + 6;
+                int sparkY = pY + HudLayout.ELEMENT_HEIGHT;
+                int sparkW = Math.max(20, boxW - 12);
+                int sparkH = 10;
+                extractor.fill(sparkX, sparkY, sparkX + sparkW, sparkY + sparkH, 0x440B1220);
+                int count = ServerSessionTracker.copyRecentPings(PING_SPARK_BUF, Math.min(32, sparkW / 2));
+                if (count > 0) {
+                    int maxSample = 100;
+                    for (int i = 0; i < count; i++) {
+                        if (PING_SPARK_BUF[i] > maxSample) {
+                            maxSample = PING_SPARK_BUF[i];
+                        }
+                    }
+                    int barStep = Math.max(2, sparkW / Math.max(count, 1));
+                    int barW = Math.max(1, barStep - 1);
+                    for (int i = 0; i < count; i++) {
+                        int val = Math.max(0, PING_SPARK_BUF[i]);
+                        int barH = Math.max(1, Math.round((val / (float) maxSample) * (sparkH - 2)));
+                        int bx = sparkX + i * barStep;
+                        if (bx + barW > sparkX + sparkW) break;
+                        int barCol = val <= 50 ? 0xFF4ADE80
+                                : (val <= 100 ? 0xFFA3E635
+                                : (val <= 150 ? 0xFFFACC15
+                                : (val <= 250 ? 0xFFFB923C : 0xFFF87171)));
+                        extractor.fill(bx, sparkY + sparkH - 1 - barH, bx + barW, sparkY + sparkH - 1, barCol);
+                    }
+                }
+            }
             layout.endScale(extractor, sc);
         }
 
@@ -910,6 +969,33 @@ public class HudOverlay {
                 && !(client.gui.screen() instanceof ClickGuiScreen)
                 && !(client.gui.screen() instanceof HudEditorScreen)) {
             LowHealthVignetteRenderer.render(extractor, client, lowHealthMod, screenWidth, screenHeight);
+        }
+
+        // 14c. Server Freeze Warning Banner
+        boolean freezeBannerEnabled =
+                (mServerInfo != null && mServerInfo.isEnabled() && (sSrvFreezeBanner == null || Boolean.TRUE.equals(sSrvFreezeBanner.getValue())))
+                        || (mAutoReconnect != null && mAutoReconnect.isEnabled() && (sRecFreezeBanner == null || Boolean.TRUE.equals(sRecFreezeBanner.getValue())));
+        if (freezeBannerEnabled
+                && ServerSessionTracker.isServerFrozen(client)
+                && !(client.gui.screen() instanceof ClickGuiScreen)
+                && !(client.gui.screen() instanceof HudEditorScreen)) {
+            double silenceSec = ServerSessionTracker.getInboundSilenceMs(client) / 1000.0;
+            String freezeMsg = String.format(Locale.US, "⚠ Server Frozen: %.1fs", silenceSec);
+            int pillW = client.font.width(freezeMsg) + 18;
+            int pillX = (screenWidth - pillW) / 2;
+            int pillY = 24;
+            float pulse = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 160.0));
+            int bgAlpha = Math.round(0xA0 + 0x40 * pulse);
+            GuiRenderUtils.drawDropShadow(extractor, pillX, pillY, pillW, 18, 5, 4, 95);
+            GuiRenderUtils.fillRoundedRect(extractor, pillX, pillY, pillW, 18, 5, (bgAlpha << 24) | 0x00991B1B);
+            GuiRenderUtils.drawRoundedOutline(extractor, pillX, pillY, pillW, 18, 5, 0xFFF87171);
+            hudText(extractor, client, freezeMsg, pillX + 9, pillY + 5, 0xFFFFFFFF);
+            if (!freezeAlertSoundPlayed && sSrvFreezeSound != null && Boolean.TRUE.equals(sSrvFreezeSound.getValue())) {
+                freezeAlertSoundPlayed = true;
+                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7F));
+            }
+        } else {
+            freezeAlertSoundPlayed = false;
         }
 
         // 15. Keybind & Client Corner Toast Notifications

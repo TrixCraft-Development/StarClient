@@ -75,6 +75,13 @@ public class HudLayout {
     public static final int TEAM_HEALTH_HEIGHT = 72;
     public static final int ELEMENT_HEIGHT = 18;
 
+    public static int getPingBoxHeight(Module pingMod) {
+        boolean showSpark = pingMod != null
+                && pingMod.getSetting("Show Ping Sparkline") instanceof net.starclient.setting.BooleanSetting bs
+                && bs.getValue();
+        return showSpark ? (ELEMENT_HEIGHT + 14) : ELEMENT_HEIGHT;
+    }
+
     public static final int BASE_BOSS_BAR_WIDTH = 162;
     public static final int BASE_BOSS_BAR_HEIGHT = 20;
 
@@ -471,7 +478,8 @@ public class HudLayout {
 
         int pingX = layout.effectiveX(PING, screenWidth, 0);
         int pingY = layout.effectiveY(PING, screenHeight);
-        rects.add(makeScaledRect(layout, PING, pingX, pingY, PING_WIDTH, ELEMENT_HEIGHT));
+        Module pingMod = StarClient.getInstance().getModuleManager().getModuleByName("Ping Display");
+        rects.add(makeScaledRect(layout, PING, pingX, pingY, PING_WIDTH, getPingBoxHeight(pingMod)));
 
         int coordsX = layout.effectiveX(COORDINATES, screenWidth, 0);
         int coordsY = layout.effectiveY(COORDINATES, screenHeight);

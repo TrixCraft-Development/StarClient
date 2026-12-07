@@ -15,12 +15,19 @@ import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.starclient.StarClient;
+import net.starclient.friend.FriendManager;
 import net.starclient.mixin.PlayerTabOverlayAccessor;
 import net.starclient.module.Module;
+import net.starclient.module.ServerSessionTracker;
+import net.starclient.setting.ModeSetting;
 import net.starclient.setting.NumberSetting;
 import net.starclient.setting.Setting;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 public final class TabListRenderer {
 
@@ -50,27 +57,52 @@ public final class TabListRenderer {
         boolean showPlayerHeads = getBool(mod, "Show Player Heads");
         boolean showHeaderFooter = getBool(mod, "Show Header & Footer");
         boolean highlightSelf = getBool(mod, "Highlight Self");
+        boolean highlightFriends = getBool(mod, "Highlight Friends");
+        boolean showTopStatsBar = getBool(mod, "Show Top Stats Bar");
+        boolean compactMode = getBool(mod, "Compact Mode");
+        String sortMode = mod.getSetting("Sort Mode") instanceof ModeSetting ms ? ms.getValue() : "Vanilla";
         double opacity = getNum(mod);
         boolean rounded = getBool(mod, "Rounded Corners");
         boolean textShadow = getBool(mod, "Text Shadow");
         boolean transparent = mod.isTransparentBackground();
+
+        if (!"Vanilla".equals(sortMode) && players.size() > 1) {
+            UUID selfId = client.player.getUUID();
+            List<PlayerInfo> sorted = new ArrayList<>(players);
+            sorted.sort(buildComparator(sortMode, selfId, tabOverlay));
+            players = sorted;
+        }
 
         Font font = client.font;
         int screenW = graphics.guiWidth();
         int screenH = graphics.guiHeight();
 
         int totalCount = players.size();
-        int rows = Math.clamp(totalCount, 1, 20);
+        int maxRowsPerCol = compactMode ? 24 : 20;
+        int maxCols = compactMode ? 5 : 4;
+        int rows = Math.clamp(totalCount, 1, maxRowsPerCol);
         int cols = (totalCount + rows - 1) / rows;
-        cols = Math.clamp(cols, 1, 4);
+        cols = Math.clamp(cols, 1, maxCols);
         rows = (totalCount + cols - 1) / cols;
+
+        int friendCount = 0;
+        UUID selfUuid = client.player.getUUID();
+        int selfLatency = 0;
+        for (PlayerInfo p : players) {
+            if (p.getProfile().id().equals(selfUuid)) {
+                selfLatency = Math.max(0, p.getLatency());
+            } else if (FriendManager.isFriend(p.getProfile().name())) {
+                friendCount++;
+            }
+        }
 
         // Measure max row content width
         int maxRowContentWidth = 0;
+        int faceSize = compactMode ? 7 : 8;
+        int faceStep = showPlayerHeads ? (faceSize + (compactMode ? 4 : 5)) : 0;
         for (PlayerInfo player : players) {
             Component nameComp = tabOverlay.getNameForDisplay(player);
             int nameW = font.width(nameComp);
-            int faceW = showPlayerHeads ? 13 : 0;
             int pingW = showPingNumbers ? 32 : 14;
 
             int scoreW = 0;
@@ -87,22 +119,31 @@ public final class TabListRenderer {
                 }
             }
 
-            int w = faceW + nameW + scoreW + pingW + 10;
+            int w = faceStep + nameW + scoreW + pingW + (compactMode ? 6 : 10);
             maxRowContentWidth = Math.max(maxRowContentWidth, w);
         }
 
-        int colWidth = Math.max(125, maxRowContentWidth + 6);
-        int maxAllowedColW = (screenW - 40 - (cols - 1) * 5) / cols;
-        colWidth = Math.clamp(maxAllowedColW, 90, colWidth);
+        int minColW = compactMode ? 105 : 125;
+        int colGap = compactMode ? 4 : 5;
+        int colWidth = Math.max(minColW, maxRowContentWidth + 6);
+        int maxAllowedColW = (screenW - 40 - (cols - 1) * colGap) / cols;
+        colWidth = Math.clamp(maxAllowedColW, 85, colWidth);
 
-        int padX = 6;
-        int padY = 6;
-        int rowHeight = 14;
-        int rowGap = 2;
-        int colGap = 5;
+        int padX = compactMode ? 4 : 6;
+        int padY = compactMode ? 4 : 6;
+        int rowHeight = compactMode ? 11 : 14;
+        int rowGap = compactMode ? 1 : 2;
+        int statsBarH = showTopStatsBar ? 15 : 0;
 
-        int cardWidth = padX * 2 + cols * colWidth + (cols - 1) * colGap;
-        int cardHeight = padY * 2 + rows * rowHeight + (rows - 1) * rowGap;
+        String statsLeft = "Online: " + totalCount + (friendCount > 0 ? (" • Friends: " + friendCount) : "");
+        String statsRight = client.isLocalServer()
+                ? "Singleplayer • 20.0 TPS"
+                : String.format(Locale.US, "TPS: %.1f • %dms (±%d)",
+                        ServerSessionTracker.getEstimatedTps(client), selfLatency, ServerSessionTracker.getJitterMs());
+        int statsMinWidth = showTopStatsBar ? (font.width(statsLeft) + font.width(statsRight) + 28) : 0;
+
+        int cardWidth = Math.max(statsMinWidth, padX * 2 + cols * colWidth + (cols - 1) * colGap);
+        int cardHeight = padY * 2 + statsBarH + rows * rowHeight + (rows - 1) * rowGap;
         int cardX = (screenW - cardWidth) / 2;
 
         Component header = null;
@@ -158,20 +199,30 @@ public final class TabListRenderer {
             }
         }
 
+        // Top Stats Bar inside card header
+        if (showTopStatsBar) {
+            int barY = cardY + padY;
+            graphics.text(font, statsLeft, cardX + padX + 2, barY + 1, 0xFFCBD5E1, textShadow);
+            int rw = font.width(statsRight);
+            double tps = ServerSessionTracker.getEstimatedTps(client);
+            int rightCol = client.isLocalServer() ? 0xFF34D399 : (tps >= 18.0 ? 0xFF38BDF8 : (tps >= 14.0 ? 0xFFFACC15 : 0xFFF87171));
+            graphics.text(font, statsRight, cardX + cardWidth - padX - rw - 2, barY + 1, rightCol, textShadow);
+            graphics.fill(cardX + padX, barY + statsBarH - 3, cardX + cardWidth - padX, barY + statsBarH - 2, 0x26FFFFFF);
+        }
+
         // Render player rows
+        int textOffsetY = compactMode ? 2 : 3;
         for (int i = 0; i < totalCount; i++) {
             PlayerInfo player = players.get(i);
             int col = i / rows;
             int row = i % rows;
             int px = cardX + padX + col * (colWidth + colGap);
-            int py = cardY + padY + row * (rowHeight + rowGap);
+            int py = cardY + padY + statsBarH + row * (rowHeight + rowGap);
             int pw = colWidth;
             int ph = rowHeight;
 
-            boolean isSelf = client.player != null && player.getProfile().id().equals(client.player.getUUID());
-            boolean isFriend = !isSelf
-                    && net.starclient.friend.FriendManager.isShowFriendBadge()
-                    && net.starclient.friend.FriendManager.isFriend(player.getProfile().name());
+            boolean isSelf = player.getProfile().id().equals(selfUuid);
+            boolean isFriend = !isSelf && FriendManager.isFriend(player.getProfile().name());
 
             // Row background
             if (isSelf && highlightSelf) {
@@ -179,8 +230,8 @@ public final class TabListRenderer {
                 GuiRenderUtils.fillRoundedRect(graphics, px, py, pw, ph, 3, selfFill);
                 int selfBorder = useClientTheme ? ((0x55 << 24) | (accent & 0x00FFFFFF)) : 0x4438BDF8;
                 GuiRenderUtils.drawRoundedOutline(graphics, px, py, pw, ph, 3, selfBorder);
-            } else if (isFriend) {
-                int fRgb = net.starclient.friend.FriendManager.getFriendRgb();
+            } else if (isFriend && highlightFriends) {
+                int fRgb = FriendManager.getFriendRgb();
                 GuiRenderUtils.fillRoundedRect(graphics, px, py, pw, ph, 3, (0x24 << 24) | fRgb);
                 GuiRenderUtils.drawRoundedOutline(graphics, px, py, pw, ph, 3, (0x48 << 24) | fRgb);
             } else if (!transparent) {
@@ -191,9 +242,8 @@ public final class TabListRenderer {
 
             // Face avatar
             if (showPlayerHeads) {
-                player.getSkin();
-                PlayerFaceExtractor.extractRenderState(graphics, player.getSkin(), contentX, py + 3, 8);
-                contentX += 8 + 4;
+                PlayerFaceExtractor.extractRenderState(graphics, player.getSkin(), contentX, py + textOffsetY, faceSize);
+                contentX += faceSize + (compactMode ? 3 : 4);
             }
 
             // Ping
@@ -205,10 +255,10 @@ public final class TabListRenderer {
                 int pingColor = getPingColor(latency);
                 int pingW = font.width(pingStr);
                 pingLeft = pingRight - pingW;
-                graphics.text(font, pingStr, pingLeft, py + 3, pingColor, textShadow);
+                graphics.text(font, pingStr, pingLeft, py + textOffsetY, pingColor, textShadow);
             } else {
                 pingLeft = pingRight - 11;
-                drawSignalBars(graphics, pingLeft, py + 3, latency);
+                drawSignalBars(graphics, pingLeft, py + textOffsetY, latency);
             }
 
             // Objective score
@@ -221,12 +271,12 @@ public final class TabListRenderer {
                         String hp = scoreInfo.value() + " ❤";
                         int hpW = font.width(hp);
                         rightBoundary -= hpW;
-                        graphics.text(font, hp, rightBoundary, py + 3, 0xFFF43F5E, textShadow);
+                        graphics.text(font, hp, rightBoundary, py + textOffsetY, 0xFFF43F5E, textShadow);
                     } else {
                         Component scoreComp = scoreInfo.formatValue(objective.numberFormatOrDefault(StyledFormat.PLAYER_LIST_DEFAULT));
                         int scoreW = font.width(scoreComp);
                         rightBoundary -= scoreW;
-                        graphics.text(font, scoreComp, rightBoundary, py + 3, 0xFFFFE066, textShadow);
+                        graphics.text(font, scoreComp, rightBoundary, py + textOffsetY, 0xFFFFE066, textShadow);
                     }
                     rightBoundary -= 4;
                 }
@@ -235,7 +285,7 @@ public final class TabListRenderer {
             // Player name
             Component nameComp = tabOverlay.getNameForDisplay(player);
             if (rightBoundary > contentX) {
-                graphics.text(font, nameComp, contentX, py + 3, 0xFFFFFFFF, textShadow);
+                graphics.text(font, nameComp, contentX, py + textOffsetY, 0xFFFFFFFF, textShadow);
             }
         }
 
@@ -284,6 +334,38 @@ public final class TabListRenderer {
             int barColor = (b < bars) ? color : 0x40FFFFFF;
             graphics.fill(x + b * 3, barY, x + b * 3 + 2, y + 8, barColor);
         }
+    }
+
+    private static Comparator<PlayerInfo> buildComparator(String sortMode, UUID selfId, PlayerTabOverlay tabOverlay) {
+        return switch (sortMode) {
+            case "Ping (Low -> High)" -> (a, b) -> {
+                int pa = a.getLatency() >= 0 ? a.getLatency() : Integer.MAX_VALUE;
+                int pb = b.getLatency() >= 0 ? b.getLatency() : Integer.MAX_VALUE;
+                int cmp = Integer.compare(pa, pb);
+                return cmp != 0 ? cmp : a.getProfile().name().compareToIgnoreCase(b.getProfile().name());
+            };
+            case "Alphabetical (A-Z)" ->
+                    Comparator.comparing(p -> p.getProfile().name(), String.CASE_INSENSITIVE_ORDER);
+            case "Friends & Ranks First" -> (a, b) -> {
+                int ra = rankPriority(a, selfId, tabOverlay);
+                int rb = rankPriority(b, selfId, tabOverlay);
+                int cmp = Integer.compare(ra, rb);
+                if (cmp != 0) return cmp;
+                return tabOverlay.getNameForDisplay(a).getString()
+                        .compareToIgnoreCase(tabOverlay.getNameForDisplay(b).getString());
+            };
+            default -> (a, b) -> 0;
+        };
+    }
+
+    private static int rankPriority(PlayerInfo p, UUID selfId, PlayerTabOverlay tabOverlay) {
+        if (p.getProfile().id().equals(selfId)) return 0;
+        String name = p.getProfile().name();
+        if (FriendManager.isFriend(name)) return 1;
+        if (p.getTeam() != null && !p.getTeam().getPlayerPrefix().getString().isBlank()) return 2;
+        String disp = tabOverlay.getNameForDisplay(p).getString();
+        if (disp.contains("[") || !disp.equalsIgnoreCase(name)) return 2;
+        return 3;
     }
 
     private static boolean getBool(Module mod, String name) {
