@@ -226,6 +226,16 @@ public class HudEditorScreen extends Screen {
             layout.endScale(extractor, sc);
         }
 
+        Module bottleneckMod = mod.getModuleManager().getModuleByName("Bottleneck HUD");
+        if (bottleneckMod != null && bottleneckMod.isEnabled() && isHudElementVisible(HudLayout.BOTTLENECK_HUD)) {
+            int bhW = BottleneckHudRenderer.getWidth(bottleneckMod);
+            int bhX = layout.effectiveX(HudLayout.BOTTLENECK_HUD, this.width, bhW);
+            int bhY = layout.effectiveY(HudLayout.BOTTLENECK_HUD, this.height);
+            boolean sc = layout.beginScale(extractor, bhX, bhY, HudLayout.BOTTLENECK_HUD);
+            BottleneckHudRenderer.renderPreview(extractor, bottleneckMod, bhX, bhY);
+            layout.endScale(extractor, sc);
+        }
+
         // Render rounded bounding outlines, preview cards, and pill badges for all active elements
         List<Module> activeMods = getActiveModules();
         List<HudLayout.Rect> rects = HudLayout.computeRects(this.font, activeMods, this.width, this.height, layout);
@@ -252,7 +262,8 @@ public class HudEditorScreen extends Screen {
                     && !r.id().equals(HudLayout.BEDWARS_TIMERS)
                     && !r.id().equals(HudLayout.BEDWARS_UPGRADES)
                     && !r.id().equals(HudLayout.LOOT_FEED)
-                    && !r.id().equals(HudLayout.MEDIA_HUD)) {
+                    && !r.id().equals(HudLayout.MEDIA_HUD)
+                    && !r.id().equals(HudLayout.BOTTLENECK_HUD)) {
                 GuiRenderUtils.drawDropShadow(extractor, r.x1(), r.y1(), rw, rh, 4, 3, 80);
                 GuiRenderUtils.fillRoundedRect(extractor, r.x1(), r.y1(), rw, rh, 4, 0xCC0F172A);
                 GuiRenderUtils.drawRoundedOutline(extractor, r.x1(), r.y1(), rw, rh, 4, 0x4438BDF8);
@@ -664,6 +675,7 @@ public class HudEditorScreen extends Screen {
             case HudLayout.BEDWARS_UPGRADES -> "Bedwars Upgrades";
             case HudLayout.LOOT_FEED -> "Loot Feed";
             case HudLayout.MEDIA_HUD -> "Now Playing";
+            case HudLayout.BOTTLENECK_HUD -> "Bottleneck HUD";
             default -> "";
         };
     }
@@ -705,6 +717,7 @@ public class HudEditorScreen extends Screen {
             case HudLayout.BEDWARS_UPGRADES -> "⚔ Bedwars Upgrades";
             case HudLayout.LOOT_FEED -> "🎒 Loot Feed";
             case HudLayout.MEDIA_HUD -> "♪ Now Playing";
+            case HudLayout.BOTTLENECK_HUD -> "⚡ GPU · 1% 118 · 85% Res";
             default -> id;
         };
     }

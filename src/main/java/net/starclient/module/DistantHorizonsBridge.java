@@ -31,6 +31,7 @@ public final class DistantHorizonsBridge {
     private static Boolean savedOriginalGenEnabled = null;
     private static int currentAppliedRadius = -1;
     private static boolean genCurrentlyPaused = false;
+    private static boolean shieldPausedGen = false;
     private static long lastRadiusStepMs = 0L;
     private static long lastGenToggleMs = 0L;
 
@@ -112,7 +113,108 @@ public final class DistantHorizonsBridge {
         }
     }
 
+    public static boolean stepByGovernor(Minecraft client, int deltaRadius, boolean pauseGen,
+                                         int minRadius, int maxRadius, boolean allowPauseGen) {
+        if (!PerformanceModCompat.HAS_DISTANT_HORIZONS || client == null || client.level == null) {
+            restore();
+            return false;
+        }
+        if (!ensureHandles()) {
+            return false;
+        }
+
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+
+        if (lodRadiusConfig != null) {
+            Integer curVal = readInt(lodRadiusConfig);
+            if (curVal != null) {
+                if (savedOriginalRadius == null) {
+                    savedOriginalRadius = curVal;
+                    currentAppliedRadius = curVal;
+                }
+                int lo = Math.clamp(minRadius, 32, 256);
+                int hi = Math.clamp(maxRadius, lo, 512);
+                int cur = curVal;
+                if (now - lastRadiusStepMs >= 4000L) {
+                    int next = Math.clamp(cur + deltaRadius, lo, hi);
+                    if (next != cur && writeValue(lodRadiusConfig, Integer.valueOf(next))) {
+                        currentAppliedRadius = next;
+                        lastRadiusStepMs = now;
+                        changed = true;
+                    } else {
+                        currentAppliedRadius = cur;
+                    }
+                }
+            }
+        }
+
+        if (distantGenConfig != null) {
+            if (!allowPauseGen) {
+                if (genCurrentlyPaused) {
+                    restoreGenOnly();
+                }
+            } else {
+                Boolean curGen = readBool(distantGenConfig);
+                if (savedOriginalGenEnabled == null && curGen != null) {
+                    savedOriginalGenEnabled = curGen;
+                }
+                if (Boolean.TRUE.equals(savedOriginalGenEnabled) && (now - lastGenToggleMs) >= 3000L) {
+                    if (pauseGen && !genCurrentlyPaused) {
+                        if (writeValue(distantGenConfig, Boolean.FALSE)) {
+                            genCurrentlyPaused = true;
+                            lastGenToggleMs = now;
+                            changed = true;
+                        }
+                    } else if (!pauseGen && genCurrentlyPaused && !shieldPausedGen) {
+                        restoreGenOnly();
+                        lastGenToggleMs = now;
+                    }
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    public static void setShieldPaused(boolean paused) {
+        if (!PerformanceModCompat.HAS_DISTANT_HORIZONS || !PerformanceState.isEnabled()
+                || !PerformanceState.isAdaptiveDhEnabled() || !PerformanceState.isPauseDhGenUnderLoad()) {
+            if (shieldPausedGen) {
+                shieldPausedGen = false;
+                restoreGenOnly();
+            }
+            return;
+        }
+        if (paused == shieldPausedGen) {
+            return;
+        }
+        if (!ensureHandles() || distantGenConfig == null) {
+            shieldPausedGen = false;
+            return;
+        }
+        shieldPausedGen = paused;
+        if (paused) {
+            Boolean curGen = readBool(distantGenConfig);
+            if (savedOriginalGenEnabled == null && curGen != null) {
+                savedOriginalGenEnabled = curGen;
+            }
+            if (Boolean.TRUE.equals(savedOriginalGenEnabled) && !genCurrentlyPaused) {
+                if (writeValue(distantGenConfig, Boolean.FALSE)) {
+                    genCurrentlyPaused = true;
+                }
+            }
+        } else {
+            restoreGenOnly();
+        }
+    }
+
+    public static int getCurrentAppliedRadius() {
+        return currentAppliedRadius;
+    }
+
     public static void restore() {
+        shieldPausedGen = false;
         if (lodRadiusConfig != null && savedOriginalRadius != null) {
             if (!clearValue(lodRadiusConfig)) {
                 writeValue(lodRadiusConfig, savedOriginalRadius);

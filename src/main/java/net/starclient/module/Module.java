@@ -53,7 +53,8 @@ public abstract class Module {
             "Bedwars Timers",
             "Bedwars Upgrades",
             "Loot Feed",
-            "Now Playing"
+            "Now Playing",
+            "Bottleneck HUD"
     );
 
     private static final Set<String> MODULES_WITH_TRANSPARENT_BG = Set.of(

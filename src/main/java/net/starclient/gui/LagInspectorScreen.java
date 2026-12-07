@@ -10,14 +10,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
+import net.starclient.module.AsyncWorldSaveManager;
+import net.starclient.module.ChunkGenThreadManager;
+import net.starclient.module.ChunkUploadPacer;
 import net.starclient.module.ClientProfiler;
+import net.starclient.module.CreateWorldPrewarmer;
 import net.starclient.module.DistantHorizonsBridge;
+import net.starclient.module.FrameTimeGovernor;
 import net.starclient.module.LagInspectorManager;
+import net.starclient.module.MicroStutterShield;
 import net.starclient.module.PerformanceModCompat;
 import net.starclient.module.PerformanceState;
 import net.starclient.module.ResolutionScaleState;
+import net.starclient.module.SmartFramePacer;
 import net.starclient.module.UpscalerCapabilities;
 import net.starclient.module.WaypointsState;
+import net.starclient.module.WorldLoadTelemetry;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.glfw.GLFW;
 
@@ -300,7 +308,7 @@ public class LagInspectorScreen extends Screen {
     private void renderClientProfilerTab(GuiGraphicsExtractor graphics, Minecraft mc, int listH,
                                          int mouseX, int mouseY, int accent, int surface, int border) {
         int innerH = listH - 8;
-        int totalH = 368;
+        int totalH = 562;
         int maxScroll = Math.max(0, totalH - innerH);
         this.scroll = Math.clamp(this.scroll, 0.0, maxScroll);
         this.copyFlagsBtnW = 0;
@@ -341,6 +349,79 @@ public class LagInspectorScreen extends Screen {
         GuiRenderUtils.drawText(graphics, this.font, GuiRenderUtils.truncate(this.font, envLine, rw - 10), rx + 6, ry + 4, 0xFFCBD5E1);
         ry += 22;
 
+        // 1b. Frame-Time Intelligence (Engine 4.0) Breakdown
+        FrameTimeGovernor.BottleneckType bType = FrameTimeGovernor.getBottleneck();
+        int bCol = BottleneckHudRenderer.colorForBottleneck(bType);
+        GuiRenderUtils.drawText(graphics, this.font, "FRAME-TIME INTELLIGENCE (ENGINE 4.0)", rx, ry, bCol, true);
+        ry += 12;
+
+        double targetFps = Math.clamp(PerformanceState.getTargetFps(), 30.0, 240.0);
+        double targetMs = 1000.0 / targetFps;
+        double cpuSplit = FrameTimeGovernor.getLastCpuSplitMs();
+        double gpuSplit = FrameTimeGovernor.getLastGpuSplitMs();
+        double chunkMs = ChunkUploadPacer.getEmaUploadMs();
+        if (cpuSplit <= 0.0 && gpuSplit <= 0.0) {
+            cpuSplit = ClientProfiler.getEmaCpuTickMs();
+            gpuSplit = ClientProfiler.getEmaWorldRenderMs() + ClientProfiler.getEmaPresentWaitMs();
+        }
+        double denomMs = Math.max(targetMs, cpuSplit + gpuSplit);
+        GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, 18, 4, surface);
+        int barW = rw - 12;
+        int barX = rx + 6;
+        int barY = ry + 13;
+        GuiRenderUtils.fillRoundedRect(graphics, barX, barY, barW, 3, 1, 0x22FFFFFF);
+        int cpuPx = Math.clamp((int) Math.round((cpuSplit / denomMs) * barW), 0, barW);
+        int gpuPx = Math.clamp((int) Math.round((gpuSplit / denomMs) * barW), 0, barW - cpuPx);
+        int chunkPx = Math.clamp((int) Math.round((chunkMs / denomMs) * barW), 0, cpuPx);
+        if (cpuPx > 0) GuiRenderUtils.fillRoundedRect(graphics, barX, barY, cpuPx, 3, 1, 0xFFF59E0B);
+        if (gpuPx > 0) GuiRenderUtils.fillRoundedRect(graphics, barX + cpuPx, barY, gpuPx, 3, 1, 0xFF38BDF8);
+        if (chunkPx > 0) GuiRenderUtils.fillRoundedRect(graphics, barX, barY, chunkPx, 3, 1, 0xFFFB923C);
+
+        String splitSummary = String.format(Locale.US, "CPU %.1fms  •  World/GPU %.1fms  •  Budget %.1fms",
+                cpuSplit, gpuSplit, targetMs);
+        GuiRenderUtils.drawText(graphics, this.font, GuiRenderUtils.truncate(this.font, splitSummary, rw - 12),
+                rx + 6, ry + 3, 0xFFE2E8F0);
+        ry += 22;
+
+        int colW = (rw - 6) / 2;
+        String govText = bType.getBadgeText() + " • " + FrameTimeGovernor.getActiveActionText();
+        drawCounterPill(graphics, rx, ry, colW, "Governor", govText, surface, bCol);
+        int shCol = MicroStutterShield.isActive() ? 0xFFA78BFA : 0xFF34D399;
+        drawCounterPill(graphics, rx + colW + 6, ry, colW, "Stutter Shield",
+                MicroStutterShield.getStatusTag(), surface, shCol);
+        ry += 22;
+
+        String pacerChunkText = String.format(Locale.US, "%.1f/%.1fms • %d def/s",
+                chunkMs, ChunkUploadPacer.getCurrentBudgetMs(), ClientProfiler.getChunksDeferredPerSec());
+        int cpCol = ChunkUploadPacer.isPacingActive() ? 0xFFFBBF24 : 0xFF34D399;
+        drawCounterPill(graphics, rx, ry, colW, "Chunk Pacer", pacerChunkText, surface, cpCol);
+        int fpCol = SmartFramePacer.isActivelyPacing() ? 0xFF38BDF8 : 0xFF94A3B8;
+        drawCounterPill(graphics, rx + colW + 6, ry, colW, "Frame Pacer",
+                SmartFramePacer.getStatusSummary(), surface, fpCol);
+        ry += 26;
+
+        // 1c. Smart World & Chunk-Gen Engine (Engine 4.5)
+        boolean worldEngOn = PerformanceState.isSmartWorldEngineEnabled();
+        GuiRenderUtils.drawText(graphics, this.font, "SMART WORLD & CHUNK-GEN ENGINE (ENGINE 4.5)",
+                rx, ry, worldEngOn ? 0xFF34D399 : 0xFF94A3B8, true);
+        ry += 12;
+
+        drawCounterPill(graphics, rx, ry, colW, "World Load",
+                WorldLoadTelemetry.getProfilerSummary(), surface,
+                worldEngOn ? 0xFF34D399 : 0xFF94A3B8);
+        drawCounterPill(graphics, rx + colW + 6, ry, colW, "Create Cache",
+                CreateWorldPrewarmer.getStatusSummary(), surface,
+                PerformanceState.isPreWarmCreateWorldEnabled() ? 0xFF38BDF8 : 0xFF94A3B8);
+        ry += 22;
+
+        drawCounterPill(graphics, rx, ry, colW, "Chunk Threads",
+                ChunkGenThreadManager.getStatusSummary(), surface,
+                PerformanceState.isAdaptiveChunkGenThreadsEnabled() ? 0xFFA78BFA : 0xFF94A3B8);
+        drawCounterPill(graphics, rx + colW + 6, ry, colW, "Async Save",
+                AsyncWorldSaveManager.getStatusSummary(), surface,
+                (PerformanceState.isAsyncWorldSaveEnabled() || PerformanceModCompat.HAS_FASTQUIT) ? 0xFF34D399 : 0xFF94A3B8);
+        ry += 26;
+
         // 2. Star Client Subsystem Timing Bars (EMA & Peak ms)
         GuiRenderUtils.drawText(graphics, this.font, "STAR CLIENT SUBSYSTEM TIMINGS (EMA / PEAK MS)", rx, ry, accent, true);
         ry += 12;
@@ -357,7 +438,6 @@ public class LagInspectorScreen extends Screen {
         GuiRenderUtils.drawText(graphics, this.font, "PERFORMANCE ENGINE LIVE CULL COUNTERS (/SEC)", rx, ry, 0xFFFBBF24, true);
         ry += 12;
 
-        int colW = (rw - 6) / 2;
         drawCounterPill(graphics, rx, ry, colW, "Entities / Player LOD",
                 ClientProfiler.getEntitiesCulledPerSec() + "e (" + ClientProfiler.getEntitiesDistPerSec() + "d/"
                         + ClientProfiler.getEntitiesOcclPerSec() + "o/" + ClientProfiler.getEntitiesClusterPerSec() + "c) • "
@@ -392,11 +472,17 @@ public class LagInspectorScreen extends Screen {
                 s33 + " (>33ms) • " + s50 + " (>50ms)", surface, stCol);
         ry += 22;
 
-        // Companion Mod Pills row (Sodium, DH, Lithium, Ferrite, ImmFast, EntCull, Iris)
-        String[] modLabels = {"Sodium", "DH", "Lithium", "Ferrite", "ImmFast", "EntCull", "Iris"};
+        // Companion Mod Pills rows (2 rows x 5 pills: Sodium, DH, C2ME, ModFix, FastQuit, Lithium, Ferrite, ImmFast, EntCull, Iris)
+        String[] modLabels = {
+                "Sodium", "DH", "C2ME", "ModFix", "FastQuit",
+                "Lithium", "Ferrite", "ImmFast", "EntCull", "Iris"
+        };
         boolean[] modStates = {
                 PerformanceModCompat.HAS_SODIUM,
                 PerformanceModCompat.HAS_DISTANT_HORIZONS,
+                PerformanceModCompat.HAS_C2ME,
+                PerformanceModCompat.HAS_MODERNFIX,
+                PerformanceModCompat.HAS_FASTQUIT,
                 PerformanceModCompat.HAS_LITHIUM,
                 PerformanceModCompat.HAS_FERRITECORE,
                 PerformanceModCompat.HAS_IMMEDIATELYFAST,
@@ -404,18 +490,21 @@ public class LagInspectorScreen extends Screen {
                 PerformanceModCompat.HAS_IRIS
         };
         int pGap = 4;
-        int pW = (rw - pGap * (modLabels.length - 1)) / modLabels.length;
+        int pW = (rw - pGap * 4) / 5;
         for (int i = 0; i < modLabels.length; i++) {
-            int px = rx + i * (pW + pGap);
+            int colIdx = i % 5;
+            int rowIdx = i / 5;
+            int px = rx + colIdx * (pW + pGap);
+            int py = ry + rowIdx * 19;
             boolean on = modStates[i];
             int pillBg = on ? 0x2234D399 : surface;
             int pillBorder = on ? 0x8834D399 : border;
-            GuiRenderUtils.fillRoundedRect(graphics, px, ry, pW, 16, 3, pillBg);
-            GuiRenderUtils.drawRoundedOutline(graphics, px, ry, pW, 16, 3, pillBorder);
+            GuiRenderUtils.fillRoundedRect(graphics, px, py, pW, 16, 3, pillBg);
+            GuiRenderUtils.drawRoundedOutline(graphics, px, py, pW, 16, 3, pillBorder);
             GuiRenderUtils.drawCenteredText(graphics, this.font, (on ? "✓ " : "+ ") + modLabels[i],
-                    px + pW / 2, ry + 4, on ? 0xFF34D399 : 0xFF64748B);
+                    px + pW / 2, py + 4, on ? 0xFF34D399 : 0xFF64748B);
         }
-        ry += 21;
+        ry += 40;
 
         // ZGC Advisor Row + 1-Click Copy Java 25 ZGC Flags Button
         GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, 20, 4, surface);

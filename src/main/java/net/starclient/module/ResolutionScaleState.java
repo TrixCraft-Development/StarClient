@@ -217,6 +217,10 @@ public final class ResolutionScaleState {
         int maxPct = Math.max(minPct, getClampedMaxScale());
         activeScalePercent = Math.clamp(activeScalePercent, minPct, maxPct);
 
+        if (PerformanceState.isEnabled() && PerformanceState.isFrameTimeGovernorEnabled()) {
+            return; // Coordinated exclusively by FrameTimeGovernor
+        }
+
         tickCounter++;
         if ((tickCounter & 3) != 0) {
             return; // 5 Hz sampling
@@ -544,6 +548,48 @@ public final class ResolutionScaleState {
 
     public static int getActiveScalePercent() {
         return isEnabled() ? activeScalePercent : 100;
+    }
+
+    public static boolean isDlssFrameGenActive() {
+        return isEnabled() && dlssFgEvaluatedLastFrame && VulkanDlssBridge.isDlssFgReady();
+    }
+
+    public static boolean isGovernorControllable() {
+        if (!isEnabled() || pausedForIris) {
+            return false;
+        }
+        if (!"Auto Dynamic".equals(getMode())) {
+            return false;
+        }
+        return !isDlssActiveForScaling() || resolveDlssQualityScalePercent() < 0;
+    }
+
+    public static int getMinScalePercent() {
+        return getClampedMinScale();
+    }
+
+    public static int getMaxScalePercent() {
+        int minPct = getClampedMinScale();
+        return Math.max(minPct, getClampedMaxScale());
+    }
+
+    public static boolean stepScaleByGovernor(int deltaPct, long cooldownMs) {
+        if (!isGovernorControllable() || deltaPct == 0) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastScaleChangeMs < cooldownMs) {
+            return false;
+        }
+        int minPct = getMinScalePercent();
+        int maxPct = getMaxScalePercent();
+        int next = snapStep5(activeScalePercent + deltaPct, minPct, maxPct);
+        if (next == activeScalePercent) {
+            return false;
+        }
+        activeScalePercent = next;
+        lastScaleChangeMs = now;
+        return true;
     }
 
     public static int getScaledWidth() {

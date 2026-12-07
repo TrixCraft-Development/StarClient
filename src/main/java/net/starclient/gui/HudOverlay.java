@@ -74,7 +74,7 @@ public class HudOverlay {
     private static Module mFps, mPing, mCoords, mCps, mReach, mSpeed, mCombo, mClock, mCompass;
     private static Module mServerInfo, mMemory, mMinimap, mWorldInfo, mItemCounter, mBlockInfo;
     private static Module mPinnedNotes, mStopwatch, mSoundRadar, mTeamHealth, mBwTimers, mBwUpgrades;
-    private static Module mLootFeed, mMediaHud, mPotions, mTargetHud, mActiveMods, mKeystrokes, mArmor, mInv;
+    private static Module mLootFeed, mMediaHud, mBottleneckHud, mPotions, mTargetHud, mActiveMods, mKeystrokes, mArmor, mInv;
     private static Module mEsp, mItemEsp, mChestEsp, mOreEsp, mLevelHead, mHitboxes, mTrajectories;
     private static Module mLightOverlay, mChunkBorders, mSpawnerOverlay, mBeaconHelper, mRedstoneInspector;
     private static Module mMobCap, mStorageFinder, mLagInspector, mBedDefense, mFireballAlert, mBaseAlert;
@@ -115,6 +115,7 @@ public class HudOverlay {
         mBwUpgrades = mm.getModuleByName("Bedwars Upgrades");
         mLootFeed = mm.getModuleByName("Loot Feed");
         mMediaHud = mm.getModuleByName("Now Playing");
+        mBottleneckHud = mm.getModuleByName("Bottleneck HUD");
         mPotions = mm.getModuleByName("Potion Effects");
         mTargetHud = mm.getModuleByName("Target HUD");
         mActiveMods = mm.getModuleByName("Active Modules");
@@ -593,6 +594,17 @@ public class HudOverlay {
             int mhY = layout.effectiveY(HudLayout.MEDIA_HUD, screenHeight);
             boolean sc = layout.beginScale(extractor, mhX, mhY, HudLayout.MEDIA_HUD);
             MediaHudRenderer.render(extractor, client, mediaHudMod, mhX, mhY);
+            layout.endScale(extractor, sc);
+        }
+
+        // 3d18. Live Bottleneck & 1% Low HUD
+        Module bottleneckMod = mBottleneckHud;
+        if (bottleneckMod != null && bottleneckMod.isEnabled()) {
+            int bhW = BottleneckHudRenderer.getWidth(bottleneckMod);
+            int bhX = layout.effectiveX(HudLayout.BOTTLENECK_HUD, screenWidth, bhW);
+            int bhY = layout.effectiveY(HudLayout.BOTTLENECK_HUD, screenHeight);
+            boolean sc = layout.beginScale(extractor, bhX, bhY, HudLayout.BOTTLENECK_HUD);
+            BottleneckHudRenderer.render(extractor, client, bottleneckMod, bhX, bhY);
             layout.endScale(extractor, sc);
         }
 

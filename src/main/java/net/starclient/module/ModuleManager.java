@@ -2605,7 +2605,26 @@ public class ModuleManager {
                 addSetting(new BooleanSetting("Pause DH Gen Under Load", "Temporarily pause Distant Horizons background terrain generation during FPS dips", true));
                 addSetting(new BooleanSetting("GC & Stutter Diagnostics", "Sample JVM GC pauses and >33ms/>50ms stutter frames for Lag Inspector's Profiler tab", true));
 
-                // 13. One-Click Performance Preset
+                // 13. Performance Engine 4.0 — Frame-Time Intelligence
+                addSetting(new BooleanSetting("Frame-Time Governor", "Unified CPU-vs-GPU bottleneck governor coordinating Resolution Scale, Culling, Seamless RD, and Distant Horizons without fighting", true));
+                addSetting(new BooleanSetting("Chunk Upload Pacer", "Adaptive 1.5-4.0ms per-frame chunk build/upload budget to eliminate traversal 1% low spikes (nearby & block edits stay instant)", true));
+                addSetting(new BooleanSetting("Micro-Stutter Shield", "Temporarily freezes background chunk/DH churn and locks RD/Res Scale during PvP combat or rapid motion bursts", true));
+                addSetting(new ModeSetting("Shield Auto-Trigger", "When Micro-Stutter Shield engages automatically (manual hotkey always works)", "Combat + Fast Motion", List.of("Combat + Fast Motion", "Combat Only", "Manual Only")));
+                addSetting(new NumberSetting("Shield Combat Hold (s)", "Seconds Micro-Stutter Shield stays locked after PvP damage or attack", 8.0, 3.0, 15.0, 1.0));
+                addSetting(new BooleanSetting("Smart Frame Pacer", "Microsecond hybrid sleep+spin frame pacer with low-latency queue pacing (auto-yields to DLSS Frame Gen and AFK/menu caps)", true));
+                addSetting(new BooleanSetting("VRR Auto-Cap (Hz - 3)", "When VSync is off, auto-cap gameplay FPS to monitor refresh rate minus 3 (e.g. 141 FPS on 144 Hz) to stay inside G-Sync/FreeSync range", false));
+
+                // 14. Performance Engine 4.5 — Smart World & Chunk-Gen Engine (disable for 100% vanilla)
+                addSetting(new BooleanSetting("Smart World Engine", "Master toggle for fast world-entry, join RD ramp-in, pre-warmed Create World cache, adaptive chunk-gen threads, and async world saving (off = 100% vanilla)", true));
+                addSetting(new BooleanSetting("Fast World-Entry", "Remove prepareLevels polling delays and join as soon as the exact spawn chunk and immediate safe ring are ready", true));
+                addSetting(new BooleanSetting("Join RD Ramp-In", "Join at a snappy Initial Join RD and smoothly expand outward via Seamless RD (+2 ch/s) without altering your saved RD", true));
+                addSetting(new NumberSetting("Initial Join RD", "Starting chunk radius for Join RD Ramp-In before expanding to your full Render Distance", 8.0, 4.0, 12.0, 1.0));
+                addSetting(new BooleanSetting("Pre-Warm Create World", "Background-preload default datapacks & worldgen registries on the Singleplayer screen so Create New World opens almost instantly", true));
+                addSetting(new BooleanSetting("Adaptive Chunk-Gen Threads", "Burst background chunk-gen worker priority during world load and yield to the Render thread during gameplay (auto-yields sizing to C2ME/ModernFix)", true));
+                addSetting(new BooleanSetting("Async Background World Save", "Return to Title Screen immediately while saving singleplayer worlds in the background with safe re-entry/shutdown guards (auto-yields to FastQuit)", true));
+                addSetting(new BooleanSetting("World-Load Timing Toast", "Show a compact world-load timing breakdown toast when entering a world", true));
+
+                // 15. One-Click Performance Preset
                 addSetting(new ModeSetting("Performance Preset", "One-click preset profile (switching any setting manually changes to Custom)",
                         "Balanced", List.of("Vanilla+", "Balanced", "Esports", "Potato", "Custom")));
 
@@ -3224,6 +3243,18 @@ public class ModuleManager {
             @Override
             public void onDisable() {
                 MediaHudState.stopWorker();
+            }
+        });
+
+        register(new Module("Bottleneck HUD",
+                "Draggable live CPU/GPU bottleneck badge, 1% low FPS, active Frame-Time Governor action, and mini frametime sparkline.",
+                Category.UI) {
+            {
+                addSetting(new ModeSetting("Style", "Compact single-line pill or full card with sparkline", "Card + Sparkline", List.of("Card + Sparkline", "Pill")));
+                addSetting(new BooleanSetting("Show Sparkline", "Show live 64-frame frametime sparkline in Card mode", true));
+                addSetting(new BooleanSetting("Show Governor Action", "Show which adaptive knob the Frame-Time Governor is adjusting", true));
+                addSetting(new BooleanSetting("Show CPU/GPU Split", "Show live CPU vs GPU phase milliseconds", true));
+                addSetting(new BooleanSetting("Use Client Color", "Match accent border to Client Menu Color", true));
             }
         });
 

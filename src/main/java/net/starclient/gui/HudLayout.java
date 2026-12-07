@@ -48,6 +48,7 @@ public class HudLayout {
     public static final String BEDWARS_UPGRADES = "bedwars_upgrades";
     public static final String LOOT_FEED = "loot_feed";
     public static final String MEDIA_HUD = "media_hud";
+    public static final String BOTTLENECK_HUD = "bottleneck_hud";
     public static final int AUTO = Integer.MIN_VALUE;
 
     public static final float MIN_SCALE = 0.50f;
@@ -58,7 +59,7 @@ public class HudLayout {
             CPS, REACH, SPEED, COMBO, CLOCK, COMPASS, SERVER_INFO,
             MEMORY, POTIONS, TARGET_HUD, SCOREBOARD, BOSS_BAR, INVENTORY,
             MINIMAP, WORLD_INFO, ITEM_COUNTER, BLOCK_INFO, PINNED_NOTES, STOPWATCH,
-            SOUND_RADAR, DEATH_RECAP, TEAM_HEALTH, BEDWARS_TIMERS, BEDWARS_UPGRADES, LOOT_FEED, MEDIA_HUD
+            SOUND_RADAR, DEATH_RECAP, TEAM_HEALTH, BEDWARS_TIMERS, BEDWARS_UPGRADES, LOOT_FEED, MEDIA_HUD, BOTTLENECK_HUD
     };
 
     public static final int FPS_WIDTH = 130;
@@ -234,6 +235,10 @@ public class HudLayout {
                 int w = maxModWidth > 0 ? maxModWidth : MediaHudRenderer.CARD_WIDTH;
                 yield isAuto(id) ? screenWidth - w - 8 : getX(id);
             }
+            case BOTTLENECK_HUD -> {
+                int w = maxModWidth > 0 ? maxModWidth : BottleneckHudRenderer.CARD_WIDTH;
+                yield isAuto(id) ? screenWidth - w - 8 : getX(id);
+            }
             default -> getX(id);
         };
     }
@@ -260,6 +265,7 @@ public class HudLayout {
             case BEDWARS_UPGRADES -> isAuto(id) ? 264 : getY(id);
             case LOOT_FEED -> isAuto(id) ? screenHeight - 170 : getY(id);
             case MEDIA_HUD -> isAuto(id) ? 8 : getY(id);
+            case BOTTLENECK_HUD -> isAuto(id) ? 62 : getY(id);
             case BLOCK_INFO -> isAuto(id) ? 38 : getY(id);
             case SERVER_INFO -> isAuto(id) ? 60 : getY(id);
             case ITEM_COUNTER -> isAuto(id) ? screenHeight - 62 : getY(id);
@@ -612,6 +618,15 @@ public class HudLayout {
             int mhX = layout.effectiveX(MEDIA_HUD, screenWidth, mhW);
             int mhY = layout.effectiveY(MEDIA_HUD, screenHeight);
             rects.add(makeScaledRect(layout, MEDIA_HUD, mhX, mhY, mhW, mhH));
+        }
+
+        Module bottleneckMod = StarClient.getInstance().getModuleManager().getModuleByName("Bottleneck HUD");
+        if (bottleneckMod != null && bottleneckMod.isEnabled()) {
+            int bhW = BottleneckHudRenderer.getWidth(bottleneckMod);
+            int bhH = BottleneckHudRenderer.getHeight(bottleneckMod);
+            int bhX = layout.effectiveX(BOTTLENECK_HUD, screenWidth, bhW);
+            int bhY = layout.effectiveY(BOTTLENECK_HUD, screenHeight);
+            rects.add(makeScaledRect(layout, BOTTLENECK_HUD, bhX, bhY, bhW, bhH));
         }
 
         int potX = layout.effectiveX(POTIONS, screenWidth, 0);

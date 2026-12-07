@@ -51,6 +51,7 @@ public final class StartupOptimizer {
     private static volatile boolean peekSkipUnusedDlss = true;
     private static volatile boolean peekDeferNonEssentialInit = true;
     private static volatile boolean peekTimingDiagnostics = true;
+    private static volatile boolean peekAdaptiveChunkGenThreads = true;
     private static volatile boolean dlssConfiguredAtStartup = false;
 
     // Background daemon executor & post-window queue
@@ -121,6 +122,18 @@ public final class StartupOptimizer {
                             }
                             dlssConfiguredAtStartup = enabled && (dlssSelected || fgSelected);
                         }
+                        if (mods.has("Performance") && mods.get("Performance").isJsonObject()) {
+                            JsonObject perfMod = mods.getAsJsonObject("Performance");
+                            boolean perfEnabled = readBool(perfMod, "enabled", true);
+                            boolean worldEngEnabled = true;
+                            boolean adaptiveThreadsEnabled = true;
+                            if (perfMod.has("settings") && perfMod.get("settings").isJsonObject()) {
+                                JsonObject ps = perfMod.getAsJsonObject("settings");
+                                worldEngEnabled = readBool(ps, "Smart World Engine", true);
+                                adaptiveThreadsEnabled = readBool(ps, "Adaptive Chunk-Gen Threads", true);
+                            }
+                            peekAdaptiveChunkGenThreads = perfEnabled && worldEngEnabled && adaptiveThreadsEnabled;
+                        }
                     }
                 }
             } catch (Throwable ignored) {
@@ -176,6 +189,11 @@ public final class StartupOptimizer {
     public static boolean shouldPreInitDlss() {
         ensureConfigPeeked();
         return !peekSkipUnusedDlss || dlssConfiguredAtStartup;
+    }
+
+    public static boolean isAdaptiveChunkGenThreadsPeeked() {
+        ensureConfigPeeked();
+        return peekAdaptiveChunkGenThreads;
     }
 
     public static boolean isStartupTimingDiagnostics() {

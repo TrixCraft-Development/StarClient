@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.starclient.module.AutoToolState;
+import net.starclient.module.ChunkUploadPacer;
 import net.starclient.module.CombatStatsTracker;
 import net.starclient.module.DurabilityGuardState;
 import net.starclient.module.FastBreakState;
@@ -118,6 +119,7 @@ public abstract class MultiPlayerGameModeMixin {
         }
         if (player != null && hit != null) {
             StorageFinderManager.onUseBlock(player.level(), hit.getBlockPos());
+            ChunkUploadPacer.markPlayerBlockEdit();
         }
     }
 
@@ -126,6 +128,7 @@ public abstract class MultiPlayerGameModeMixin {
         if (cir.getReturnValue() != null && cir.getReturnValue()) {
             ClientStatsManager.getInstance().onBlockMined();
             StorageFinderManager.onBlockDestroyed(pos);
+            ChunkUploadPacer.markPlayerBlockEdit();
         }
     }
 

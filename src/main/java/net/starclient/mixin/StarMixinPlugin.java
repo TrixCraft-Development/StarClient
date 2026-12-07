@@ -31,7 +31,8 @@ public final class StarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if ("net.starclient.mixin.SodiumWorldRendererCompatMixin".equals(mixinClassName)) {
+        if ("net.starclient.mixin.SodiumWorldRendererCompatMixin".equals(mixinClassName)
+                || "net.starclient.mixin.SodiumRenderSectionManagerCompatMixin".equals(mixinClassName)) {
             if (!this.hasSodium) {
                 return false;
             }

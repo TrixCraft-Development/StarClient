@@ -7,11 +7,13 @@ import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.GlobalSettingsUniform;
 import net.minecraft.client.renderer.state.GameRenderState;
+import net.starclient.module.ClientProfiler;
 import net.starclient.module.ResolutionScaleState;
 import net.starclient.module.VulkanDlssBridge;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -40,6 +42,9 @@ public abstract class GameRendererResolutionScaleMixin {
     @Final
     private Minecraft minecraft;
 
+    @Unique
+    private long starclient$worldRenderStartNs = 0L;
+
     @Inject(
             method = "render",
             at = @At(
@@ -49,6 +54,7 @@ public abstract class GameRendererResolutionScaleMixin {
             )
     )
     private void starclient$beginScaledWorldRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
+        this.starclient$worldRenderStartNs = System.nanoTime();
         if (ResolutionScaleState.beginScaledWorldRender(
                 this.mainRenderTarget,
                 this.gameRenderState.guiRenderState.clearColorOverride,
@@ -77,6 +83,10 @@ public abstract class GameRendererResolutionScaleMixin {
             )
     )
     private void starclient$endScaledWorldRender(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
+        if (this.starclient$worldRenderStartNs > 0L) {
+            ClientProfiler.recordWorldRenderNs(System.nanoTime() - this.starclient$worldRenderStartNs);
+            this.starclient$worldRenderStartNs = 0L;
+        }
         if (!ResolutionScaleState.isSwapActive()) {
             return;
         }

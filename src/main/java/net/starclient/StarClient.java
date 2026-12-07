@@ -48,6 +48,7 @@ public class StarClient implements ClientModInitializer {
     private HudLayout hudLayout;
     private ClientSettings clientSettings;
     private KeyMapping clickGuiKeyBind;
+    private KeyMapping stutterShieldKeyBind;
     private volatile boolean configLoaded;
     private boolean clickGuiKeyHeld;
 
@@ -93,16 +94,25 @@ public class StarClient implements ClientModInitializer {
             }
         }
 
-        // Register ClickGUI Keybind (Default: RSHIFT)
+        // Register ClickGUI & Micro-Stutter Shield Keybinds
+        KeyMapping.Category generalCategory = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath(MOD_ID, "general"));
         this.clickGuiKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.starclient.clickgui",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "general"))
+                generalCategory
+        ));
+        this.stutterShieldKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.starclient.stutter_shield",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_UNKNOWN,
+                generalCategory
         ));
 
         // Save configuration on game shutdown
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            net.starclient.module.AsyncWorldSaveManager.waitForAllSaves();
             net.starclient.module.DistantHorizonsBridge.restore();
             DiscordRpcManager.shutdown();
             net.starclient.network.StarBackendClient.shutdown();
@@ -143,6 +153,7 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.LagInspectorManager.onClientTick(client);
             net.starclient.module.MobCapState.onClientTick(client);
             net.starclient.module.PerformanceState.onClientTick(client);
+            net.starclient.module.WorldEngineState.onClientTick(client);
             net.starclient.module.ResolutionScaleState.onClientTick(client);
             net.starclient.module.AutoGgState.onClientTick(client);
             net.starclient.friend.FriendManager.onClientTick(client);
@@ -174,6 +185,14 @@ public class StarClient implements ClientModInitializer {
                 client.gui.setScreen(new ClickGuiScreen(client.gui.screen()));
             }
             this.clickGuiKeyHeld = clickGuiKeyDown;
+
+            if (this.stutterShieldKeyBind != null) {
+                while (this.stutterShieldKeyBind.consumeClick()) {
+                    if (client.gui.screen() == null) {
+                        net.starclient.module.MicroStutterShield.toggleManual();
+                    }
+                }
+            }
         });
 
         // Register HUD Element

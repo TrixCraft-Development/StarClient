@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Util;
 import net.starclient.module.PerformanceState;
+import net.starclient.module.SmartFramePacer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,13 +25,16 @@ public class FramerateLimitTrackerMixin {
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
     private void starclient$applySmartFramerateCaps(CallbackInfoReturnable<Integer> cir) {
         if (this.minecraft == null || !PerformanceState.isEnabled()) {
+            SmartFramePacer.setPowerSaveCapActive(false);
             return;
         }
         int bestLimit = cir.getReturnValue();
+        boolean powerSave = false;
 
         // 1. Unfocused / Alt-Tabbed Window Cap
         if (PerformanceState.isLimitUnfocusedFps() && !this.minecraft.isWindowActive()) {
             bestLimit = Math.min(bestLimit, PerformanceState.getUnfocusedFpsLimit());
+            powerSave = true;
         }
 
         // 2. Title Screen & Paused Menu Cap
@@ -41,6 +45,7 @@ public class FramerateLimitTrackerMixin {
                     && this.minecraft.isPaused();
             if (inTitleOrOutOfLevelMenu || inPausedSingleplayer) {
                 bestLimit = Math.min(bestLimit, PerformanceState.getMenuFpsLimit());
+                powerSave = true;
             }
         }
 
@@ -49,7 +54,13 @@ public class FramerateLimitTrackerMixin {
             long idleMs = Util.getMillis() - this.latestInputTime;
             if (idleMs >= PerformanceState.getAfkDelayMs()) {
                 bestLimit = Math.min(bestLimit, PerformanceState.getAfkFpsLimit());
+                powerSave = true;
             }
+        }
+
+        SmartFramePacer.setPowerSaveCapActive(powerSave);
+        if (!powerSave) {
+            bestLimit = SmartFramePacer.computeVrrAutoCap(this.minecraft, bestLimit);
         }
 
         if (bestLimit < cir.getReturnValue()) {

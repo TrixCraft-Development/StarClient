@@ -44,6 +44,9 @@ public final class CombatStatsTracker {
         lastAttackTime = now;
 
         net.starclient.gui.DamageIndicatorManager.getInstance().recordPlayerAttack(attacker, target);
+        if (target instanceof Player) {
+            MicroStutterShield.onPvpCombatEvent();
+        }
 
         if (HitParticlesState.isActive()) {
             spawnHitParticles(target);
@@ -103,6 +106,7 @@ public final class CombatStatsTracker {
         int hurtTime = localPlayer.hurtTime;
         if (hurtTime > lastRecordedPlayerHurtTime && hurtTime >= 8) {
             comboCount = 0;
+            MicroStutterShield.onPlayerDamaged(localPlayer);
         }
         lastRecordedPlayerHurtTime = hurtTime;
     }

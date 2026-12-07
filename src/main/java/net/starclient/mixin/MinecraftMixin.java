@@ -3,12 +3,15 @@ package net.starclient.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.main.GameConfig;
+import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.entity.player.Inventory;
 import net.starclient.CrashGuardManager;
 import net.starclient.StarClient;
 import net.starclient.StartupOptimizer;
+import net.starclient.module.AsyncWorldSaveManager;
 import net.starclient.module.ClientProfiler;
 import net.starclient.module.SlotLockState;
 import net.starclient.module.ZoomState;
@@ -63,6 +66,43 @@ public abstract class MinecraftMixin {
     private void onRunTick(boolean advanceGameTime, CallbackInfo ci) {
         ClientProfiler.onFrameStart();
         ClientStatsManager.getInstance().updatePlaytime((Minecraft) (Object) this);
+    }
+
+    @Inject(
+            method = "renderFrame",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V",
+                    shift = At.Shift.BEFORE
+            )
+    )
+    private void starclient$onRenderBegin(boolean advanceGameTime, CallbackInfo ci) {
+        ClientProfiler.onRenderBegin();
+    }
+
+    @Inject(
+            method = "renderFrame",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void starclient$onRenderEnd(boolean advanceGameTime, CallbackInfo ci) {
+        ClientProfiler.onRenderEnd();
+    }
+
+    @Inject(
+            method = "renderFrame",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/LevelRenderer;endFrame()V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void starclient$onPresentEnd(boolean advanceGameTime, CallbackInfo ci) {
+        ClientProfiler.onPresentEnd();
+        ClientProfiler.sampleGpuUtil((Minecraft) (Object) this);
     }
 
     @Inject(method = "runTick", at = @At("RETURN"))
@@ -175,5 +215,24 @@ public abstract class MinecraftMixin {
                 self, report, report != null ? report.getException() : null, fromOuterRun)) {
             ci.cancel();
         }
+    }
+
+    @Redirect(
+            method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/server/IntegratedServer;isShutdown()Z"
+            )
+    )
+    private boolean starclient$detachSavingIntegratedServer(IntegratedServer server) {
+        if (server.isShutdown()) {
+            return true;
+        }
+        return AsyncWorldSaveManager.detachSavingServer(server);
+    }
+
+    @Inject(method = "close", at = @At("HEAD"))
+    private void starclient$waitForAsyncSavesOnClose(CallbackInfo ci) {
+        AsyncWorldSaveManager.waitForAllSaves();
     }
 }

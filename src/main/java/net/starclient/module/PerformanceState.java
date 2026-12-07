@@ -163,6 +163,25 @@ public final class PerformanceState {
     private static BooleanSetting sPauseDhGenUnderLoad;
     private static BooleanSetting sGcDiagnostics;
 
+    // Performance Engine 4.0 Settings
+    private static BooleanSetting sFrameTimeGovernor;
+    private static BooleanSetting sChunkUploadPacer;
+    private static BooleanSetting sMicroStutterShield;
+    private static ModeSetting sShieldAutoTrigger;
+    private static NumberSetting sShieldCombatHold;
+    private static BooleanSetting sSmartFramePacer;
+    private static BooleanSetting sVrrAutoCap;
+
+    // Performance Engine 4.5 Settings — Smart World & Chunk-Gen Engine
+    private static BooleanSetting sSmartWorldEngine;
+    private static BooleanSetting sFastWorldEntry;
+    private static BooleanSetting sJoinRdRampIn;
+    private static NumberSetting sInitialJoinRd;
+    private static BooleanSetting sPreWarmCreateWorld;
+    private static BooleanSetting sAdaptiveChunkGenThreads;
+    private static BooleanSetting sAsyncWorldSave;
+    private static BooleanSetting sWorldLoadToast;
+
     private static ModeSetting sPerformancePreset;
 
     // Volatile flags read from chunk-meshing worker threads & frame loop
@@ -237,6 +256,7 @@ public final class PerformanceState {
     // Dynamic Render Distance & Biome Blend restoration state
     private static int baselineRenderDistance = -1;
     private static long lastDynamicRdStepMs = 0L;
+    private static long lastAdaptiveStepMs = 0L;
     private static int baselineBiomeBlend = -1;
 
     // Preset sync & auto-Custom detection
@@ -354,6 +374,23 @@ public final class PerformanceState {
         sPauseDhGenUnderLoad = boolSetting("Pause DH Gen Under Load");
         sGcDiagnostics = boolSetting("GC & Stutter Diagnostics");
 
+        sFrameTimeGovernor = boolSetting("Frame-Time Governor");
+        sChunkUploadPacer = boolSetting("Chunk Upload Pacer");
+        sMicroStutterShield = boolSetting("Micro-Stutter Shield");
+        sShieldAutoTrigger = modeSetting("Shield Auto-Trigger");
+        sShieldCombatHold = numSetting("Shield Combat Hold (s)");
+        sSmartFramePacer = boolSetting("Smart Frame Pacer");
+        sVrrAutoCap = boolSetting("VRR Auto-Cap (Hz - 3)");
+
+        sSmartWorldEngine = boolSetting("Smart World Engine");
+        sFastWorldEntry = boolSetting("Fast World-Entry");
+        sJoinRdRampIn = boolSetting("Join RD Ramp-In");
+        sInitialJoinRd = numSetting("Initial Join RD");
+        sPreWarmCreateWorld = boolSetting("Pre-Warm Create World");
+        sAdaptiveChunkGenThreads = boolSetting("Adaptive Chunk-Gen Threads");
+        sAsyncWorldSave = boolSetting("Async Background World Save");
+        sWorldLoadToast = boolSetting("World-Load Timing Toast");
+
         sPerformancePreset = modeSetting("Performance Preset");
 
         if (sPerformancePreset != null) {
@@ -403,6 +440,7 @@ public final class PerformanceState {
             adaptiveScale = 1.0;
             adaptiveParticleBoost = 0.0;
             SeamlessRenderDistanceState.onClientTick(client);
+            FrameTimeGovernor.onClientTick(client);
             restoreDynamicRenderDistance(client);
             DistantHorizonsBridge.restore();
             return;
@@ -428,14 +466,16 @@ public final class PerformanceState {
         }
 
         boolean enabled = isEnabled();
+        boolean governorOn = enabled && isFrameTimeGovernorEnabled();
         boolean adaptiveOn = readBool(sAdaptiveFps, true);
         boolean dynRdOn = readBool(sDynamicRenderDist, false);
         boolean dhOn = readBool(sAdaptiveDh, false);
-        if (!enabled || (!adaptiveOn && !dynRdOn && !dhOn)
+        if (!enabled || (!adaptiveOn && !dynRdOn && !dhOn && !governorOn)
                 || !client.isWindowActive() || client.gui.screen() != null) {
             // Smoothly reset adaptive scaling when inactive, paused, or unfocused so AFK/menu caps never distort it
             adaptiveScale = 1.0;
             adaptiveParticleBoost = 0.0;
+            FrameTimeGovernor.onClientTick(client);
             if (!enabled || !dynRdOn) {
                 restoreDynamicRenderDistance(client);
             }
@@ -455,6 +495,13 @@ public final class PerformanceState {
         if (!dhOn) {
             DistantHorizonsBridge.restore();
         }
+
+        if (governorOn) {
+            FrameTimeGovernor.onClientTick(client);
+            return;
+        }
+
+        MicroStutterShield.onClientTick(client);
 
         tickCounter++;
         if ((tickCounter & 3) != 0) {
@@ -527,6 +574,10 @@ public final class PerformanceState {
 
         if (!enabled) {
             return;
+        }
+
+        if (mc != null && mc.player != null) {
+            MicroStutterShield.sampleCameraFrame(mc.player.getYRot(), mc.player.getXRot());
         }
 
         OcclusionCuller.beginFrame(frameLevel, camX, camY, camZ);
@@ -1219,6 +1270,145 @@ public final class PerformanceState {
         return adaptiveScale;
     }
 
+    public static boolean isFrameTimeGovernorEnabled() {
+        return isEnabled() && readBool(sFrameTimeGovernor, true);
+    }
+
+    public static boolean isChunkUploadPacerEnabled() {
+        return isEnabled() && readBool(sChunkUploadPacer, true);
+    }
+
+    public static boolean isMicroStutterShieldEnabled() {
+        return isEnabled() && readBool(sMicroStutterShield, true);
+    }
+
+    public static String getShieldAutoTriggerMode() {
+        return sShieldAutoTrigger != null ? sShieldAutoTrigger.getValue() : "Combat + Fast Motion";
+    }
+
+    public static double getShieldCombatHoldSec() {
+        return Math.clamp(readNum(sShieldCombatHold, 8.0), 3.0, 15.0);
+    }
+
+    public static boolean isSmartFramePacerEnabled() {
+        return isEnabled() && readBool(sSmartFramePacer, true);
+    }
+
+    public static boolean isVrrAutoCapEnabled() {
+        return isEnabled() && readBool(sVrrAutoCap, false);
+    }
+
+    public static boolean isSmartWorldEngineEnabled() {
+        return isEnabled() && readBool(sSmartWorldEngine, true);
+    }
+
+    public static boolean isFastWorldEntryEnabled() {
+        return isSmartWorldEngineEnabled() && readBool(sFastWorldEntry, true);
+    }
+
+    public static boolean isJoinRdRampInEnabled() {
+        return isSmartWorldEngineEnabled() && readBool(sJoinRdRampIn, true);
+    }
+
+    public static int getInitialJoinRd() {
+        return Math.clamp((int) Math.round(readNum(sInitialJoinRd, 8.0)), 4, 12);
+    }
+
+    public static boolean isPreWarmCreateWorldEnabled() {
+        return isSmartWorldEngineEnabled() && readBool(sPreWarmCreateWorld, true);
+    }
+
+    public static boolean isAdaptiveChunkGenThreadsEnabled() {
+        return isSmartWorldEngineEnabled() && readBool(sAdaptiveChunkGenThreads, true);
+    }
+
+    public static boolean isAsyncWorldSaveEnabled() {
+        return isSmartWorldEngineEnabled()
+                && !PerformanceModCompat.HAS_FASTQUIT
+                && readBool(sAsyncWorldSave, true);
+    }
+
+    public static boolean isAsyncWorldSaveConfigured() {
+        return isSmartWorldEngineEnabled() && readBool(sAsyncWorldSave, true);
+    }
+
+    public static boolean isWorldLoadToastEnabled() {
+        return isSmartWorldEngineEnabled() && readBool(sWorldLoadToast, true);
+    }
+
+    public static double getTargetFps() {
+        return readNum(sTargetFps, 60.0);
+    }
+
+    public static boolean isAdaptiveFpsEnabled() {
+        return isEnabled() && readBool(sAdaptiveFps, true);
+    }
+
+    public static boolean isDynamicRenderDistEnabled() {
+        return isEnabled() && readBool(sDynamicRenderDist, false);
+    }
+
+    public static boolean isAdaptiveDhEnabled() {
+        return isEnabled() && readBool(sAdaptiveDh, false);
+    }
+
+    public static boolean isPauseDhGenUnderLoad() {
+        return readBool(sPauseDhGenUnderLoad, true);
+    }
+
+    public static int getMinDhDist() {
+        return (int) Math.round(readNum(sMinDhDist, 64.0));
+    }
+
+    public static int getMaxDhDist() {
+        return (int) Math.round(readNum(sMaxDhDist, 256.0));
+    }
+
+    public static int getDynamicRdBaseline() {
+        return baselineRenderDistance;
+    }
+
+    public static boolean stepAdaptiveScaleByGovernor(double delta, long cooldownMs) {
+        if (!isAdaptiveFpsEnabled() || delta == 0.0) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastAdaptiveStepMs < cooldownMs) {
+            return false;
+        }
+        double next = Math.clamp(adaptiveScale + delta, 0.45, 1.0);
+        if (Math.abs(next - adaptiveScale) < 0.005) {
+            return false;
+        }
+        adaptiveScale = next;
+        adaptiveParticleBoost = Math.clamp((1.0 - adaptiveScale) * 100.0, 0.0, 60.0);
+        lastAdaptiveStepMs = now;
+        return true;
+    }
+
+    public static boolean stepDynamicRdByGovernor(Minecraft client, int delta) {
+        if (client == null || client.options == null || !isDynamicRenderDistEnabled() || delta == 0) {
+            return false;
+        }
+        int curRd = client.options.renderDistance().get();
+        if (baselineRenderDistance < 0) {
+            baselineRenderDistance = curRd;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastDynamicRdStepMs < 3000L) {
+            return false;
+        }
+        int minRd = Math.clamp((int) Math.round(readNum(sMinDynamicRenderDist, 6.0)), 2, 32);
+        int maxRd = Math.clamp((int) Math.round(readNum(sMaxDynamicRenderDist, 16.0)), minRd, 32);
+        int next = Math.clamp(curRd + delta, minRd, maxRd);
+        if (next == curRd) {
+            return false;
+        }
+        client.options.renderDistance().set(next);
+        lastDynamicRdStepMs = now;
+        return true;
+    }
+
     private static void updateDynamicRenderDistance(Minecraft client, double targetFps) {
         if (client == null || client.options == null) return;
         boolean dynOn = readBool(sDynamicRenderDist, false);
@@ -1376,6 +1566,21 @@ public final class PerformanceState {
                 setBool(sPauseDhGenUnderLoad, true);
                 setBool(sGcDiagnostics, true);
                 setBool(sAdaptiveFps, false);
+                setBool(sFrameTimeGovernor, true);
+                setBool(sChunkUploadPacer, true);
+                setBool(sMicroStutterShield, true);
+                setMode(sShieldAutoTrigger, "Combat + Fast Motion");
+                setNum(sShieldCombatHold, 8.0);
+                setBool(sSmartFramePacer, true);
+                setBool(sVrrAutoCap, false);
+                setBool(sSmartWorldEngine, false);
+                setBool(sFastWorldEntry, true);
+                setBool(sJoinRdRampIn, true);
+                setNum(sInitialJoinRd, 8.0);
+                setBool(sPreWarmCreateWorld, true);
+                setBool(sAdaptiveChunkGenThreads, true);
+                setBool(sAsyncWorldSave, true);
+                setBool(sWorldLoadToast, true);
             }
             case "Esports" -> {
                 setBool(sCullDistantEntities, true);
@@ -1444,6 +1649,21 @@ public final class PerformanceState {
                 setBool(sGcDiagnostics, true);
                 setBool(sAdaptiveFps, true);
                 setNum(sTargetFps, 120.0);
+                setBool(sFrameTimeGovernor, true);
+                setBool(sChunkUploadPacer, true);
+                setBool(sMicroStutterShield, true);
+                setMode(sShieldAutoTrigger, "Combat + Fast Motion");
+                setNum(sShieldCombatHold, 8.0);
+                setBool(sSmartFramePacer, true);
+                setBool(sVrrAutoCap, false);
+                setBool(sSmartWorldEngine, true);
+                setBool(sFastWorldEntry, true);
+                setBool(sJoinRdRampIn, true);
+                setNum(sInitialJoinRd, 6.0);
+                setBool(sPreWarmCreateWorld, true);
+                setBool(sAdaptiveChunkGenThreads, true);
+                setBool(sAsyncWorldSave, true);
+                setBool(sWorldLoadToast, true);
             }
             case "Potato" -> {
                 setBool(sCullDistantEntities, true);
@@ -1516,6 +1736,21 @@ public final class PerformanceState {
                 setBool(sGcDiagnostics, true);
                 setBool(sAdaptiveFps, true);
                 setNum(sTargetFps, 60.0);
+                setBool(sFrameTimeGovernor, true);
+                setBool(sChunkUploadPacer, true);
+                setBool(sMicroStutterShield, true);
+                setMode(sShieldAutoTrigger, "Combat + Fast Motion");
+                setNum(sShieldCombatHold, 8.0);
+                setBool(sSmartFramePacer, true);
+                setBool(sVrrAutoCap, false);
+                setBool(sSmartWorldEngine, true);
+                setBool(sFastWorldEntry, true);
+                setBool(sJoinRdRampIn, true);
+                setNum(sInitialJoinRd, 6.0);
+                setBool(sPreWarmCreateWorld, true);
+                setBool(sAdaptiveChunkGenThreads, true);
+                setBool(sAsyncWorldSave, true);
+                setBool(sWorldLoadToast, true);
             }
             default -> { // Balanced
                 setBool(sCullDistantEntities, true);
@@ -1588,6 +1823,21 @@ public final class PerformanceState {
                 setBool(sGcDiagnostics, true);
                 setBool(sAdaptiveFps, true);
                 setNum(sTargetFps, 60.0);
+                setBool(sFrameTimeGovernor, true);
+                setBool(sChunkUploadPacer, true);
+                setBool(sMicroStutterShield, true);
+                setMode(sShieldAutoTrigger, "Combat + Fast Motion");
+                setNum(sShieldCombatHold, 8.0);
+                setBool(sSmartFramePacer, true);
+                setBool(sVrrAutoCap, false);
+                setBool(sSmartWorldEngine, true);
+                setBool(sFastWorldEntry, true);
+                setBool(sJoinRdRampIn, true);
+                setNum(sInitialJoinRd, 8.0);
+                setBool(sPreWarmCreateWorld, true);
+                setBool(sAdaptiveChunkGenThreads, true);
+                setBool(sAsyncWorldSave, true);
+                setBool(sWorldLoadToast, true);
             }
         }
     }
@@ -1664,7 +1914,27 @@ public final class PerformanceState {
         h = mixSig(h, sMaxDhDist);
         h = mixSig(h, sPauseDhGenUnderLoad);
         h = mixSig(h, sGcDiagnostics);
+        h = mixSig(h, sFrameTimeGovernor);
+        h = mixSig(h, sChunkUploadPacer);
+        h = mixSig(h, sMicroStutterShield);
+        h = mixSig(h, sShieldAutoTrigger);
+        h = mixSig(h, sShieldCombatHold);
+        h = mixSig(h, sSmartFramePacer);
+        h = mixSig(h, sVrrAutoCap);
+        h = mixSig(h, sSmartWorldEngine);
+        h = mixSig(h, sFastWorldEntry);
+        h = mixSig(h, sJoinRdRampIn);
+        h = mixSig(h, sInitialJoinRd);
+        h = mixSig(h, sPreWarmCreateWorld);
+        h = mixSig(h, sAdaptiveChunkGenThreads);
+        h = mixSig(h, sAsyncWorldSave);
+        h = mixSig(h, sWorldLoadToast);
         return h;
+    }
+
+    private static long mixSig(long h, ModeSetting s) {
+        String val = s != null ? s.getValue() : "";
+        return (h ^ val.hashCode()) * 1099511628211L;
     }
 
     private static long mixSig(long h, BooleanSetting s) {
@@ -1682,6 +1952,10 @@ public final class PerformanceState {
 
     private static void setNum(NumberSetting s, double v) {
         if (s != null && s.getValue() != v) s.setValue(v);
+    }
+
+    private static void setMode(ModeSetting s, String v) {
+        if (s != null && !v.equals(s.getValue())) s.setValue(v);
     }
 
     public static boolean isDisableBeaconBeams() {
