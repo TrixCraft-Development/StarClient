@@ -32,6 +32,17 @@ public abstract class GuiGraphicsExtractorMixin {
     @Shadow
     public abstract int guiHeight();
 
+    //? if >=26.3 {
+    /*
+    @Inject(
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
+            at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;", shift = At.Shift.AFTER)
+    )
+    private void starclient$translateTooltipScroll(Font font, List<ClientTooltipComponent> lines,
+                                                   int xo, int yo, ClientTooltipPositioner positioner,
+                                                   Identifier style, boolean focused, CallbackInfo ci) {
+    */
+    //?} else {
     @Inject(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
             at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;", shift = At.Shift.AFTER)
@@ -39,6 +50,7 @@ public abstract class GuiGraphicsExtractorMixin {
     private void starclient$translateTooltipScroll(Font font, List<ClientTooltipComponent> lines,
                                                    int xo, int yo, ClientTooltipPositioner positioner,
                                                    Identifier style, CallbackInfo ci) {
+    //?}
         if (!TooltipFeaturesState.isScrollableTooltipsEnabled() || lines == null || lines.isEmpty()) {
             return;
         }
@@ -57,6 +69,17 @@ public abstract class GuiGraphicsExtractorMixin {
         }
     }
 
+    //? if >=26.3 {
+    /*
+    @Inject(
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
+            at = @At("TAIL")
+    )
+    private void starclient$renderAnchoredContainerPreview(Font font, List<ClientTooltipComponent> lines,
+                                                           int xo, int yo, ClientTooltipPositioner positioner,
+                                                           Identifier style, boolean focused, CallbackInfo ci) {
+    */
+    //?} else {
     @Inject(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
             at = @At("TAIL")
@@ -64,6 +87,7 @@ public abstract class GuiGraphicsExtractorMixin {
     private void starclient$renderAnchoredContainerPreview(Font font, List<ClientTooltipComponent> lines,
                                                            int xo, int yo, ClientTooltipPositioner positioner,
                                                            Identifier style, CallbackInfo ci) {
+    //?}
         boolean hasPreview = ContainerPreviewRenderer.hasPending();
         boolean hasCompare = GearComparisonRenderer.hasPending();
         if (!hasPreview && !hasCompare) {

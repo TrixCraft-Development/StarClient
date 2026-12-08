@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -42,7 +44,6 @@ import net.starclient.setting.Setting;
 import net.starclient.setting.TextSetting;
 import net.starclient.setting.WaypointListSetting;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -748,7 +749,7 @@ public class ClickGuiScreen extends Screen {
             boolean isBindingThis = (bindingModule == module);
             String keyLabel = isBindingThis
                     ? "Press key..."
-                    : (module.getKeyBind() == GLFW.GLFW_KEY_UNKNOWN ? "⌨ None" : "⌨ " + keyName(module.getKeyBind()));
+                    : (module.getKeyBind() == InputCompat.KEY_UNKNOWN ? "⌨ None" : "⌨ " + keyName(module.getKeyBind()));
             int keyW = GuiRenderUtils.textWidth(this.font, keyLabel) + 10;
             int keyX = gearX - keyW - 4;
             boolean keyHover = isHovered(mouseX, mouseY, keyX, botY, keyW, gearH);
@@ -756,7 +757,7 @@ public class ClickGuiScreen extends Screen {
             GuiRenderUtils.fillRoundedRect(extractor, keyX, botY, keyW, gearH, 4, keyBg);
             GuiRenderUtils.drawRoundedOutline(extractor, keyX, botY, keyW, gearH, 4,
                     isBindingThis ? 0xFFFACC15 : (keyHover ? menuAccent() : menuBorder()));
-            int keyFg = isBindingThis ? 0xFFFACC15 : (module.getKeyBind() != GLFW.GLFW_KEY_UNKNOWN ? menuAccent() : 0xFF64748B);
+            int keyFg = isBindingThis ? 0xFFFACC15 : (module.getKeyBind() != InputCompat.KEY_UNKNOWN ? menuAccent() : 0xFF64748B);
             GuiRenderUtils.drawCenteredText(extractor, this.font, keyLabel, keyX + keyW / 2, botY + 2, keyFg);
             if (keyHover) {
                 setTooltip("Quick Keybind", "Click to bind a hotkey for " + module.getName() + " (Backspace/Delete to clear).");
@@ -939,13 +940,13 @@ public class ClickGuiScreen extends Screen {
 
             String keyStr = isBinding
                     ? "Press any key... (Esc / Del)"
-                    : (mod.getKeyBind() == GLFW.GLFW_KEY_UNKNOWN ? "None" : keyName(mod.getKeyBind()));
+                    : (mod.getKeyBind() == InputCompat.KEY_UNKNOWN ? "None" : keyName(mod.getKeyBind()));
             int pillW = GuiRenderUtils.textWidth(this.font, keyStr) + 12;
             int pillX = item.x + item.width - pillW - 6;
             int pillY = item.y + 4;
             GuiRenderUtils.fillRoundedRect(extractor, pillX, pillY, pillW, item.height - 8, 4, menuBgDark());
             GuiRenderUtils.drawCenteredText(extractor, this.font, keyStr, pillX + pillW / 2, pillY + 4,
-                    isBinding ? 0xFFFACC15 : (mod.getKeyBind() == GLFW.GLFW_KEY_UNKNOWN ? 0xFF64748B : menuAccent()));
+                    isBinding ? 0xFFFACC15 : (mod.getKeyBind() == InputCompat.KEY_UNKNOWN ? 0xFF64748B : menuAccent()));
             return;
         }
 
@@ -1675,7 +1676,7 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (isHovered(mouseX, mouseY, profBtnX, searchY, PROFILE_BTN_WIDTH, SEARCH_HEIGHT)) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 profileDropdownOpen = false;
                 activeSidebarSection = SidebarSection.CATEGORY;
                 selectedCategory = Category.PROFILES;
@@ -1851,7 +1852,7 @@ public class ClickGuiScreen extends Screen {
     private void handleTileClick(ModuleTile tile, double mouseX, double mouseY, int button) {
         Module module = tile.module;
         if (!module.canUse()) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && module.isExperimentalLocked() && !module.isRankLocked()) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT && module.isExperimentalLocked() && !module.isRankLocked()) {
                 BooleanSetting expSetting = StarClient.getInstance().getClientSettings().getExperimentalFeaturesSetting();
                 if (expSetting != null && !expSetting.getValue()) {
                     this.showExperimentalConfirmModal = true;
@@ -1864,7 +1865,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         // Right-click anywhere on tile opens/closes its Settings Drawer
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             openDrawerFor(module);
             return;
         }
@@ -1899,7 +1900,7 @@ public class ClickGuiScreen extends Screen {
         boolean isBindingThis = (bindingModule == module);
         String keyLabel = isBindingThis
                 ? "Press key..."
-                : (module.getKeyBind() == GLFW.GLFW_KEY_UNKNOWN ? "⌨ None" : "⌨ " + keyName(module.getKeyBind()));
+                : (module.getKeyBind() == InputCompat.KEY_UNKNOWN ? "⌨ None" : "⌨ " + keyName(module.getKeyBind()));
         int keyW = GuiRenderUtils.textWidth(this.font, keyLabel) + 10;
         int keyX = gearX - keyW - 4;
         if (isHovered(mouseX, mouseY, keyX, botY, keyW, gearH)) {
@@ -2085,7 +2086,7 @@ public class ClickGuiScreen extends Screen {
                         optY += 18;
                     }
                 }
-                if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                     modeSetting.cycle();
                 } else {
                     expandedDropdown = (expandedDropdown == modeSetting) ? null : modeSetting;
@@ -2347,12 +2348,12 @@ public class ClickGuiScreen extends Screen {
         int key = event.key();
 
         if (bindingModule != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 this.bindingModule = null;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
-                bindingModule.setKeyBind(GLFW.GLFW_KEY_UNKNOWN);
+            if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE) {
+                bindingModule.setKeyBind(InputCompat.KEY_UNKNOWN);
                 this.bindingModule = null;
                 StarClient.getInstance().getConfigManager().saveConfig();
                 return true;
@@ -2370,7 +2371,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         // Escape closes card modal first, then expanded dropdown, then open Settings Drawer, then focused search / search query, then screen
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (this.showExperimentalConfirmModal) {
                 this.showExperimentalConfirmModal = false;
                 this.confirmModalIsCrashGuard = false;
@@ -2404,7 +2405,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         // Ctrl+F (or Strg+F) focuses the search bar
-        if (key == GLFW.GLFW_KEY_F && (event.hasControlDown() || (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) && this.searchBox != null) {
+        if (key == InputConstants.KEY_F && (event.hasControlDown() || (event.modifiers() & InputConstants.MOD_CONTROL) != 0) && this.searchBox != null) {
             this.searchBox.setFocused(true);
             this.setFocused(this.searchBox);
             return true;
@@ -2514,18 +2515,18 @@ public class ClickGuiScreen extends Screen {
     }
 
     private static String keyName(int key) {
-        String name = GLFW.glfwGetKeyName(key, 0);
+        String name = InputCompat.getKeyName(key);
         if (name != null) return name.toUpperCase(Locale.ROOT);
         return switch (key) {
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> "LSHIFT";
-            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "RSHIFT";
-            case GLFW.GLFW_KEY_LEFT_CONTROL -> "LCTRL";
-            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "RCTRL";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "LALT";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "RALT";
-            case GLFW.GLFW_KEY_TAB -> "TAB";
-            case GLFW.GLFW_KEY_CAPS_LOCK -> "CAPS";
-            case GLFW.GLFW_KEY_SPACE -> "SPACE";
+            case InputConstants.KEY_LSHIFT -> "LSHIFT";
+            case InputConstants.KEY_RSHIFT -> "RSHIFT";
+            case InputConstants.KEY_LCONTROL -> "LCTRL";
+            case InputConstants.KEY_RCONTROL -> "RCTRL";
+            case InputConstants.KEY_LALT -> "LALT";
+            case InputConstants.KEY_RALT -> "RALT";
+            case InputConstants.KEY_TAB -> "TAB";
+            case InputConstants.KEY_CAPSLOCK -> "CAPS";
+            case InputConstants.KEY_SPACE -> "SPACE";
             default -> "KEY " + key;
         };
     }

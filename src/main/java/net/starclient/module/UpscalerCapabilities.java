@@ -1,15 +1,22 @@
 package net.starclient.module;
 
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.api.device.DeviceInfo;
+import com.mojang.renderpearl.api.device.GpuDevice;
+*/
+//?} else {
 import com.mojang.blaze3d.systems.DeviceInfo;
 import com.mojang.blaze3d.systems.GpuDevice;
+//?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
 import net.starclient.StarClient;
 import net.starclient.StartupOptimizer;
 import net.starclient.gui.ToastNotificationManager;
 import net.starclient.mixin.GpuDeviceAccessor;
+import net.starclient.util.PlatformCompat;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -268,7 +275,7 @@ public final class UpscalerCapabilities {
     public static void openDlssFolder() {
         try {
             File dir = getDlssDirectory();
-            Util.getPlatform().openFile(dir);
+            PlatformCompat.openFile(dir);
             ToastNotificationManager.pushToast("upscaler:dlssdir", "DLSS Folder Opened",
                     dir.getAbsolutePath(), "DLL", 0xFF38BDF8, 3000L);
         } catch (Throwable t) {

@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
@@ -10,7 +11,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.starclient.setting.NumberSetting;
 import net.starclient.setting.Setting;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
@@ -82,12 +82,12 @@ public final class TooltipFeaturesState {
         Window window = client.getWindow();
         String keyMode = getMode(containerPreviewModule, "Preview Key", "Shift");
         return switch (keyMode) {
-            case "Ctrl" -> InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL)
-                    || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
-            case "Alt" -> InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT)
-                    || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT);
-            default -> InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
-                    || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
+            case "Ctrl" -> InputCompat.isKeyDown(window, InputConstants.KEY_LCONTROL)
+                    || InputCompat.isKeyDown(window, InputConstants.KEY_RCONTROL);
+            case "Alt" -> InputCompat.isKeyDown(window, InputConstants.KEY_LALT)
+                    || InputCompat.isKeyDown(window, InputConstants.KEY_RALT);
+            default -> InputCompat.isKeyDown(window, InputConstants.KEY_LSHIFT)
+                    || InputCompat.isKeyDown(window, InputConstants.KEY_RSHIFT);
         };
     }
 
@@ -210,19 +210,19 @@ public final class TooltipFeaturesState {
 
         float step = getScrollSpeed();
         switch (keyCode) {
-            case GLFW.GLFW_KEY_UP -> {
+            case InputConstants.KEY_UP -> {
                 if (!isVerticalScroll()) return false;
                 targetScrollY += step;
             }
-            case GLFW.GLFW_KEY_DOWN -> {
+            case InputConstants.KEY_DOWN -> {
                 if (!isVerticalScroll()) return false;
                 targetScrollY -= step;
             }
-            case GLFW.GLFW_KEY_LEFT -> {
+            case InputConstants.KEY_LEFT -> {
                 if (!isHorizontalScroll()) return false;
                 targetScrollX += step;
             }
-            case GLFW.GLFW_KEY_RIGHT -> {
+            case InputConstants.KEY_RIGHT -> {
                 if (!isHorizontalScroll()) return false;
                 targetScrollX -= step;
             }

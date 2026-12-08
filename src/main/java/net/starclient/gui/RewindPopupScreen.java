@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -12,7 +13,6 @@ import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.stats.RewindManager;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Initial popup menu shown when first launching the game during the active Yearly Rewind window.
@@ -138,7 +138,7 @@ public class RewindPopupScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mouseX = event.x();
             double mouseY = event.y();
 
@@ -173,7 +173,7 @@ public class RewindPopupScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             closePopup();
             return true;
         }

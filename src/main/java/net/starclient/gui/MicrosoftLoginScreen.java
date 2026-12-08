@@ -1,19 +1,19 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.account.MicrosoftAuthService;
 import net.starclient.account.MinecraftAccount;
+import net.starclient.util.PlatformCompat;
 import org.joml.Matrix3x2fStack;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -62,7 +62,7 @@ public class MicrosoftLoginScreen extends Screen {
                 Minecraft client = Minecraft.getInstance();
                 client.execute(() -> {
                     client.keyboardHandler.setClipboard(session.userCode());
-                    Util.getPlatform().openUri(session.verificationUri());
+                    PlatformCompat.openUri(session.verificationUri());
                 });
 
                 MinecraftAccount account = MicrosoftAuthService.pollAndCompleteLogin(
@@ -156,7 +156,7 @@ public class MicrosoftLoginScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean action) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mouseX = event.x();
             double mouseY = event.y();
             int pX = panelX();
@@ -173,7 +173,7 @@ public class MicrosoftLoginScreen extends Screen {
                     startDeviceCodeFlow();
                 } else if (!"...".equals(userCode)) {
                     Minecraft.getInstance().keyboardHandler.setClipboard(userCode);
-                    Util.getPlatform().openUri(verificationUri);
+                    PlatformCompat.openUri(verificationUri);
                     this.statusText = "Code copied & browser opened! Waiting for login...";
                 }
                 return true;
@@ -184,7 +184,7 @@ public class MicrosoftLoginScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             this.cancelled.set(true);
             Minecraft.getInstance().gui.setScreen(parent);
             return true;

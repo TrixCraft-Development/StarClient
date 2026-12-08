@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.CrashReport;
 import net.minecraft.client.Minecraft;
@@ -16,7 +17,6 @@ import net.starclient.module.ClientProfiler;
 import net.starclient.module.SlotLockState;
 import net.starclient.module.ZoomState;
 import net.starclient.stats.ClientStatsManager;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -72,7 +72,13 @@ public abstract class MinecraftMixin {
             method = "renderFrame",
             at = @At(
                     value = "INVOKE",
+                    //? if >=26.3 {
+                    /*
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;render()V",
+                    */
+                    //?} else {
                     target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V",
+                    //?}
                     shift = At.Shift.BEFORE
             )
     )
@@ -84,7 +90,13 @@ public abstract class MinecraftMixin {
             method = "renderFrame",
             at = @At(
                     value = "INVOKE",
+                    //? if >=26.3 {
+                    /*
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;render()V",
+                    */
+                    //?} else {
                     target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V",
+                    //?}
                     shift = At.Shift.AFTER
             )
     )
@@ -115,8 +127,8 @@ public abstract class MinecraftMixin {
         Minecraft self = (Minecraft) (Object) this;
         if (self.options == null || self.options.keySmoothCamera == null) return;
         int zoomKey = ZoomState.getZoomKeyBind();
-        if (zoomKey != GLFW.GLFW_KEY_UNKNOWN
-                && self.options.keySmoothCamera.matches(InputConstants.Type.KEYSYM.getOrCreate(zoomKey))) {
+        if (zoomKey != InputCompat.KEY_UNKNOWN && zoomKey > 0
+                && self.options.keySmoothCamera.matches(InputCompat.keyboardType().getOrCreate(zoomKey))) {
             while (self.options.keySmoothCamera.consumeClick()) {
                 // Consume clicks so Zoom's hotkey cannot silently toggle vanilla Cinematic Camera
             }

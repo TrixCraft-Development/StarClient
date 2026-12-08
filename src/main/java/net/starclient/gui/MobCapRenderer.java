@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,6 @@ import net.starclient.module.MobCapState;
 import net.starclient.module.MobCapState.MobCapSnapshot;
 import net.starclient.module.Module;
 import org.joml.Vector3fc;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
@@ -409,9 +409,9 @@ public final class MobCapRenderer {
     private static String formatKeyLabel(Module mod) {
         if (mod == null) return "'";
         int key = mod.getKeyBind();
-        if (key == GLFW.GLFW_KEY_UNKNOWN) return null;
+        if (key == InputCompat.KEY_UNKNOWN) return null;
         try {
-            return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
+            return InputCompat.keyboardType().getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
         } catch (Throwable t) {
             return "'";
         }

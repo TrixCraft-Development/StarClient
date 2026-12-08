@@ -1,5 +1,6 @@
 package net.starclient.config;
 
+import net.starclient.util.InputCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -7,7 +8,6 @@ import net.starclient.StarClient;
 import net.starclient.cosmetics.CosmeticItem;
 import net.starclient.cosmetics.CosmeticManager;
 import net.starclient.module.Module;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +21,7 @@ public class ClientProfile {
     private final String id;
     private String name;
     private String icon;
-    private int keyBind = GLFW.GLFW_KEY_UNKNOWN;
+    private int keyBind = InputCompat.KEY_UNKNOWN;
     private transient boolean keyDownLastTick;
     private final List<String> linkedWorlds = new ArrayList<>();
     private final List<String> linkedServers = new ArrayList<>();
@@ -71,7 +71,7 @@ public class ClientProfile {
     }
 
     public void setKeyBind(int keyBind) {
-        this.keyBind = keyBind <= 0 ? GLFW.GLFW_KEY_UNKNOWN : keyBind;
+        this.keyBind = keyBind <= 0 ? InputCompat.KEY_UNKNOWN : keyBind;
     }
 
     public boolean isKeyDownLastTick() {

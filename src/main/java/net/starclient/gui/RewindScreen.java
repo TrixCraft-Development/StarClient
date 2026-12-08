@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,7 +19,6 @@ import net.starclient.stats.ClientStatsManager;
 import net.starclient.stats.GameplayStats;
 import net.starclient.stats.RewindManager;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
@@ -440,7 +440,7 @@ public class RewindScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mouseX = event.x();
             double mouseY = event.y();
 
@@ -520,23 +520,23 @@ public class RewindScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             closeRewind();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_D) {
+        if (key == InputConstants.KEY_RIGHT || key == InputConstants.KEY_D) {
             if (this.currentSlide < TOTAL_SLIDES - 1) {
                 goToSlide(this.currentSlide + 1);
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_A) {
+        if (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_A) {
             if (this.currentSlide > 0) {
                 goToSlide(this.currentSlide - 1);
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_SPACE) {
+        if (key == InputConstants.KEY_SPACE) {
             this.paused = !this.paused;
             return true;
         }

@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -63,7 +64,7 @@ public final class QuickCommandsState {
             int key = entry.getKeyBind();
             boolean down = false;
             if (!screenOpen && entry.isEnabled() && key > 0) {
-                down = InputConstants.isKeyDown(client.getWindow(), key);
+                down = InputCompat.isKeyDown(client.getWindow(), key);
             }
             if (down && !entry.isKeyDownLastTick()) {
                 executeMacro(client, entry.getCommand());

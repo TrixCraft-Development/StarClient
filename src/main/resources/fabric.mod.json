@@ -3,7 +3,7 @@
   "id": "starclient",
   "version": "${version}",
   "name": "Star Client",
-  "description": "A clean, modern Minecraft client built on Fabric for MC 26.2 (Java 25) with mod support, glassmorphism UI, custom HUD, and modular features.",
+  "description": "A clean, modern Minecraft client built on Fabric for MC ${mc_version} (Java ${java_version}) with mod support, glassmorphism UI, custom HUD, and modular features.",
   "authors": [
     "TrixCraft Development"
   ],
@@ -23,9 +23,9 @@
     "starclient.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "~26.2",
-    "java": ">=25",
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${mc_dependency}",
+    "java": ">=${java_version}",
     "fabric-api": "*"
   }
 }

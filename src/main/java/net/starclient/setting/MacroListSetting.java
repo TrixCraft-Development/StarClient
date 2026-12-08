@@ -1,6 +1,6 @@
 package net.starclient.setting;
 
-import org.lwjgl.glfw.GLFW;
+import net.starclient.util.InputCompat;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,7 +62,7 @@ public class MacroListSetting extends Setting<List<MacroListSetting.MacroEntry>>
 
     public void addEntry(String command, int keyBind) {
         if (command == null || command.isBlank()) return;
-        getValue().add(new MacroEntry(command.trim(), keyBind <= 0 ? GLFW.GLFW_KEY_UNKNOWN : keyBind, true));
+        getValue().add(new MacroEntry(command.trim(), keyBind <= 0 ? InputCompat.KEY_UNKNOWN : keyBind, true));
     }
 
     public void removeAt(int index) {

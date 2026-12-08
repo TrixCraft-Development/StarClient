@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -13,7 +14,6 @@ import net.starclient.StarClient;
 import net.starclient.changelog.ChangelogManager;
 import net.starclient.changelog.ChangelogNode;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -224,7 +224,7 @@ public class ChangelogScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean action) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mx = event.x();
             double my = event.y();
             int pX = panelX();
@@ -306,26 +306,26 @@ public class ChangelogScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             close();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_UP) {
+        if (key == InputConstants.KEY_UP) {
             this.targetScroll -= 28.0;
             clampScroll();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_DOWN) {
+        if (key == InputConstants.KEY_DOWN) {
             this.targetScroll += 28.0;
             clampScroll();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_PAGE_UP) {
+        if (key == InputConstants.KEY_PAGEUP) {
             this.targetScroll -= viewportHeight() * 0.75;
             clampScroll();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_PAGE_DOWN) {
+        if (key == InputConstants.KEY_PAGEDOWN) {
             this.targetScroll += viewportHeight() * 0.75;
             clampScroll();
             return true;

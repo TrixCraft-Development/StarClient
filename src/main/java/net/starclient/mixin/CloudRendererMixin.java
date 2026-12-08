@@ -13,6 +13,41 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CloudRenderer.class)
 public class CloudRendererMixin {
 
+    //? if >=26.3 {
+    /*
+    @ModifyVariable(
+            method = {
+                    "prepare",
+                    "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",
+                    "renderOit"
+            },
+            at = @At("HEAD"),
+            argsOnly = true,
+            ordinal = 0
+    )
+    private CloudStatus starclient$forceFastClouds(CloudStatus cloudStatus) {
+        if (PerformanceState.isFastClouds() && cloudStatus == CloudStatus.FANCY) {
+            return CloudStatus.FAST;
+        }
+        return cloudStatus;
+    }
+
+    @Inject(
+            method = {
+                    "prepare",
+                    "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",
+                    "renderOit"
+            },
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void starclient$disableCloudRendering(CallbackInfo ci) {
+        if (PerformanceState.isDisableClouds()) {
+            ci.cancel();
+        }
+    }
+    */
+    //?} else {
     @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private CloudStatus starclient$forceFastClouds(CloudStatus cloudStatus) {
         if (PerformanceState.isFastClouds() && cloudStatus == CloudStatus.FANCY) {
@@ -35,4 +70,5 @@ public class CloudRendererMixin {
             ci.cancel();
         }
     }
+    //?}
 }

@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -173,7 +174,7 @@ public final class DeathRecapRenderer {
     }
 
     public static boolean onMouseClicked(DeathScreen screen, net.minecraft.client.input.MouseButtonEvent event) {
-        if (event == null || event.button() != 0) return false;
+        if (event == null || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         return onMouseClicked(screen, event.x(), event.y());
     }
 

@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -26,8 +27,8 @@ import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.mixin.EditWorldScreenAccessor;
 import net.starclient.module.WorldMetadataManager;
+import net.starclient.util.PlatformCompat;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -358,7 +359,7 @@ public class StarEditWorldScreen extends Screen {
 
     @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
@@ -428,14 +429,14 @@ public class StarEditWorldScreen extends Screen {
             return true;
         }
         if (id.equals("act_open_folder")) {
-            Util.getPlatform().openPath(this.levelAccess.getLevelPath(LevelResource.ROOT));
+            PlatformCompat.openPath(this.levelAccess.getLevelPath(LevelResource.ROOT));
             return true;
         }
         if (id.equals("act_open_backups")) {
             try {
                 Path bp = client.getLevelSource().getBackupPath();
                 Files.createDirectories(bp);
-                Util.getPlatform().openPath(bp);
+                PlatformCompat.openPath(bp);
             } catch (Exception e) {
                 showToast("Cannot open backups folder");
             }

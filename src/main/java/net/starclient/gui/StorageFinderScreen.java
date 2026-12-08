@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -16,7 +17,6 @@ import net.starclient.StarClient;
 import net.starclient.module.StorageFinderManager;
 import net.starclient.module.WaypointsState;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
@@ -490,25 +490,25 @@ public class StorageFinderScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             this.onClose();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             if (!this.itemResults.isEmpty()) {
                 playClick();
                 highlightCurrentSelection(Minecraft.getInstance());
                 return true;
             }
         }
-        if (key == GLFW.GLFW_KEY_DOWN && !this.itemResults.isEmpty()) {
+        if (key == InputConstants.KEY_DOWN && !this.itemResults.isEmpty()) {
             this.selectedItemIdx = Math.min(this.itemResults.size() - 1, this.selectedItemIdx + 1);
             StorageFinderManager.AggregatedItem sel = this.itemResults.get(this.selectedItemIdx);
             this.containerMatches = StorageFinderManager.findMatchingContainers(
                     Minecraft.getInstance(), this.lastQuery, sel.itemId(), sel.displayName(), null);
             return true;
         }
-        if (key == GLFW.GLFW_KEY_UP && !this.itemResults.isEmpty()) {
+        if (key == InputConstants.KEY_UP && !this.itemResults.isEmpty()) {
             this.selectedItemIdx = Math.max(0, this.selectedItemIdx - 1);
             StorageFinderManager.AggregatedItem sel = this.itemResults.get(this.selectedItemIdx);
             this.containerMatches = StorageFinderManager.findMatchingContainers(

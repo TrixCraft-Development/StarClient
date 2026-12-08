@@ -1,12 +1,21 @@
 package net.starclient.module;
 
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+*/
+//?} else {
 import com.mojang.blaze3d.GpuFormat;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+//?}
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -76,6 +85,11 @@ public final class ResolutionScaleState {
     private static int scaledTargetW = 0;
     private static int scaledTargetH = 0;
     private static GpuFormat scaledTargetFormat = null;
+    //? if >=26.3 {
+    /*
+    private static GpuFormat scaledTargetDepthFormat = null;
+    */
+    //?}
 
     // Saved native target backing state during active world swap
     private static boolean swapActive = false;
@@ -298,9 +312,18 @@ public final class ResolutionScaleState {
 
         try {
             GpuFormat targetFmt = format != null ? format : GpuFormat.RGBA8_UNORM;
+            //? if >=26.3 {
+            /*
+            GpuFormat depthFmt = acc.starclient$getDepthFormat();
+            if (!ensureScaledTarget(targetW, targetH, mainTarget.hasDepth(), targetFmt, depthFmt)) {
+                return false;
+            }
+            */
+            //?} else {
             if (!ensureScaledTarget(targetW, targetH, mainTarget.useDepth, targetFmt)) {
                 return false;
             }
+            //?}
             if (scaledTarget == null || scaledTarget.getColorTexture() == null || scaledTarget.getColorTextureView() == null) {
                 return false;
             }
@@ -671,6 +694,37 @@ public final class ResolutionScaleState {
         return result;
     }
 
+    //? if >=26.3 {
+    /*
+    private static boolean ensureScaledTarget(int width, int height, boolean useDepth, GpuFormat format, GpuFormat depthFormat) {
+        GpuFormat desiredDepth = useDepth ? (depthFormat != null ? depthFormat : GpuFormat.D32_FLOAT) : null;
+        if (scaledTarget != null
+                && scaledTargetW == width
+                && scaledTargetH == height
+                && scaledTargetFormat == format
+                && scaledTargetDepthFormat == desiredDepth
+                && scaledTarget.hasDepth() == useDepth) {
+            return true;
+        }
+        if (scaledTarget != null) {
+            if (scaledTargetFormat == format && scaledTargetDepthFormat == desiredDepth && scaledTarget.hasDepth() == useDepth) {
+                scaledTarget.resize(width, height);
+                scaledTargetW = scaledTarget.width;
+                scaledTargetH = scaledTarget.height;
+                return true;
+            }
+            scaledTarget.destroyBuffers();
+            scaledTarget = null;
+        }
+        scaledTarget = new TextureTarget("starclient_res_scale", width, height, format, desiredDepth);
+        scaledTargetW = scaledTarget.width;
+        scaledTargetH = scaledTarget.height;
+        scaledTargetFormat = format;
+        scaledTargetDepthFormat = desiredDepth;
+        return true;
+    }
+    */
+    //?} else {
     private static boolean ensureScaledTarget(int width, int height, boolean useDepth, GpuFormat format) {
         if (scaledTarget != null
                 && scaledTargetW == width
@@ -695,6 +749,7 @@ public final class ResolutionScaleState {
         scaledTargetFormat = format;
         return true;
     }
+    //?}
 
     private static void restoreSavedFields(RenderTargetAccessor acc) {
         if (acc == null || savedColorTex == null) {

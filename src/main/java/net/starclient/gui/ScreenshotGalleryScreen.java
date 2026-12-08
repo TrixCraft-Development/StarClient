@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,8 +18,8 @@ import net.minecraft.util.Util;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.module.BetterScreenshotsState;
+import net.starclient.util.PlatformCompat;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.io.InputStream;
@@ -776,7 +777,7 @@ public class ScreenshotGalleryScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
         double mx = event.x();
@@ -810,7 +811,7 @@ public class ScreenshotGalleryScreen extends Screen {
             File dir = getScreenshotsDir();
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
-            Util.getPlatform().openFile(dir);
+            PlatformCompat.openFile(dir);
             return true;
         }
 
@@ -952,7 +953,7 @@ public class ScreenshotGalleryScreen extends Screen {
         int openW = 78;
         if (isHovered(mx, my, curX, actY, openW, actH)) {
             playClick();
-            Util.getPlatform().openFile(entry.file);
+            PlatformCompat.openFile(entry.file);
             return true;
         }
         curX += openW + 6;
@@ -1088,33 +1089,33 @@ public class ScreenshotGalleryScreen extends Screen {
         int key = event.key();
         if (this.selectedIndex >= 0) {
             if (this.renaming) {
-                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                     commitRename();
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_ESCAPE) {
+                if (key == InputConstants.KEY_ESCAPE) {
                     cancelRename();
                     return true;
                 }
                 return super.keyPressed(event);
             }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 closeLightbox();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_LEFT && this.selectedIndex > 0) {
+            if (key == InputConstants.KEY_LEFT && this.selectedIndex > 0) {
                 playClick();
                 openLightbox(this.selectedIndex - 1);
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_RIGHT && this.selectedIndex < this.filteredEntries.size() - 1) {
+            if (key == InputConstants.KEY_RIGHT && this.selectedIndex < this.filteredEntries.size() - 1) {
                 playClick();
                 openLightbox(this.selectedIndex + 1);
                 return true;
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }

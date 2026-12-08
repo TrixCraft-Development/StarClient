@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,7 +17,6 @@ import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.mixin.ChatComponentAccessor;
 import net.starclient.module.ChatPlusState;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -297,10 +298,10 @@ public final class ChatSearchOverlay {
         int key = event.key();
         Minecraft mc = Minecraft.getInstance();
         long win = mc.getWindow().handle();
-        boolean ctrlDown = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
-                || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
+        boolean ctrlDown = InputCompat.isKeyDown(InputConstants.KEY_LCONTROL)
+                || InputCompat.isKeyDown(InputConstants.KEY_RCONTROL);
 
-        if (ctrlDown && key == GLFW.GLFW_KEY_F) {
+        if (ctrlDown && key == InputConstants.KEY_F) {
             if (this.open) {
                 close(chatInput);
             } else {
@@ -311,7 +312,7 @@ public final class ChatSearchOverlay {
 
         if (!this.open) return false;
 
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             close(chatInput);
             return true;
         }

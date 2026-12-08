@@ -302,8 +302,10 @@ public final class SeamlessRenderDistanceState {
                     SectionMesh mesh = oldSec.sectionMesh.getAndSet(CompiledSectionMesh.UNCOMPILED);
                     if (mesh != null && mesh != CompiledSectionMesh.UNCOMPILED) {
                         newSec.sectionMesh.set(mesh);
+                        //? if <26.3 {
                         newSec.setWasPreviouslyEmpty(oldSec.wasPreviouslyEmpty());
                         newSec.setFadeDuration(0L);
+                        //?}
 
                         SectionUpdateTracker.SectionDirtyState oldDirty = currentTracker.getDirtyState(node);
                         SectionUpdateTracker.SectionDirtyState newDirty = newTracker.getDirtyState(node);

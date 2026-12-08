@@ -29,10 +29,14 @@ public final class TimeChangerState {
         TimeChangerState.desiredTime = desiredTime;
     }
 
+    public static long computeModifiedTicks(long real) {
+        long desired = Math.floorMod(Math.round(desiredTime), PERIOD);
+        return real - Math.floorMod(real, PERIOD) + desired;
+    }
+
     public static void modify(Holder<WorldClock> clock, CallbackInfoReturnable<Long> cir) {
         if (!active || !clock.is(WorldClocks.OVERWORLD)) return;
         long real = cir.getReturnValue();
-        long desired = Math.floorMod(Math.round(desiredTime), PERIOD);
-        cir.setReturnValue(real - Math.floorMod(real, PERIOD) + desired);
+        cir.setReturnValue(computeModifiedTicks(real));
     }
 }

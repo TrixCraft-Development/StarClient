@@ -54,7 +54,14 @@ public final class SmartFramePacer {
             activeVrrCap = 0;
             return currentLimit;
         }
+        //? if >=26.3 {
+        /*
+        var vm = mc.getWindow() != null ? mc.getWindow().getActiveVideoMode() : null;
+        int hz = vm != null ? Math.round(vm.getRefreshRate()) : 0;
+        */
+        //?} else {
         int hz = mc.getWindow() != null ? mc.getWindow().getRefreshRate() : 0;
+        //?}
         if (hz >= 60 && hz <= 540) {
             detectedRefreshHz = hz;
             int vrr = Math.max(57, hz - 3);

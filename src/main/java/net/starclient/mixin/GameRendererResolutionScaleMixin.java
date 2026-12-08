@@ -45,6 +45,82 @@ public abstract class GameRendererResolutionScaleMixin {
     @Unique
     private long starclient$worldRenderStartNs = 0L;
 
+    //? if >=26.3 {
+    /*
+    @Inject(
+            method = "render()V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V",
+                    shift = At.Shift.BEFORE
+            )
+    )
+    private void starclient$beginScaledWorldRender(CallbackInfo ci) {
+        this.starclient$worldRenderStartNs = System.nanoTime();
+        if (ResolutionScaleState.beginScaledWorldRender(
+                this.mainRenderTarget,
+                this.gameRenderState.guiRenderState.clearColorOverride,
+                this.gameRenderState.levelRenderState.cameraRenderState)) {
+            long gameTime = this.minecraft.level == null ? 0L : this.minecraft.level.getGameTime();
+            boolean rgss = this.gameRenderState.optionsRenderState.textureFiltering == TextureFilteringMethod.RGSS;
+            this.globalSettingsUniform.update(
+                    ResolutionScaleState.getScaledWidth(),
+                    ResolutionScaleState.getScaledHeight(),
+                    this.gameRenderState.optionsRenderState.glintStrength,
+                    gameTime,
+                    this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false),
+                    this.gameRenderState.optionsRenderState.menuBackgroundBlurriness,
+                    this.gameRenderState.levelRenderState.cameraRenderState.pos,
+                    rgss
+            );
+        }
+    }
+
+    @Inject(
+            method = "render()V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void starclient$endScaledWorldRender(CallbackInfo ci) {
+        if (this.starclient$worldRenderStartNs > 0L) {
+            ClientProfiler.recordWorldRenderNs(System.nanoTime() - this.starclient$worldRenderStartNs);
+            this.starclient$worldRenderStartNs = 0L;
+        }
+        if (!ResolutionScaleState.isSwapActive()) {
+            return;
+        }
+        ResolutionScaleState.endScaledWorldRender(
+                this.mainRenderTarget,
+                true,
+                this.gameRenderState.levelRenderState.cameraRenderState);
+        long gameTime = this.minecraft.level == null ? 0L : this.minecraft.level.getGameTime();
+        boolean rgss = this.gameRenderState.optionsRenderState.textureFiltering == TextureFilteringMethod.RGSS;
+        this.globalSettingsUniform.update(
+                this.gameRenderState.windowRenderState.width,
+                this.gameRenderState.windowRenderState.height,
+                this.gameRenderState.optionsRenderState.glintStrength,
+                gameTime,
+                this.minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false),
+                this.gameRenderState.optionsRenderState.menuBackgroundBlurriness,
+                this.gameRenderState.levelRenderState.cameraRenderState.pos,
+                rgss
+        );
+    }
+
+    @Inject(method = "render()V", at = @At("RETURN"))
+    private void starclient$safetyRestoreScaledRender(CallbackInfo ci) {
+        if (ResolutionScaleState.isSwapActive()) {
+            ResolutionScaleState.endScaledWorldRender(
+                    this.mainRenderTarget,
+                    false,
+                    this.gameRenderState.levelRenderState.cameraRenderState);
+        }
+    }
+    */
+    //?} else {
     @Inject(
             method = "render",
             at = @At(
@@ -117,6 +193,7 @@ public abstract class GameRendererResolutionScaleMixin {
                     this.gameRenderState.levelRenderState.cameraRenderState);
         }
     }
+    //?}
 
     @Inject(method = "close", at = @At("HEAD"))
     private void starclient$disposeResolutionScale(CallbackInfo ci) {

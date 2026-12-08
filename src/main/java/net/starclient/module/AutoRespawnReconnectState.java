@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -326,7 +327,7 @@ public final class AutoRespawnReconnectState {
     }
 
     public static boolean mouseClicked(Screen screen, MouseButtonEvent event) {
-        if (!(screen instanceof DisconnectedScreen) || event.button() != 0) {
+        if (!(screen instanceof DisconnectedScreen) || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         ServerData target = ServerSessionTracker.getLastServerData();

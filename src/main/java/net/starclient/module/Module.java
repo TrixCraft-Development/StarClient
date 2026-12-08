@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.starclient.StarClient;
 import net.starclient.rank.Rank;
@@ -13,7 +14,6 @@ import net.starclient.setting.NickEntryListSetting;
 import net.starclient.setting.NoteListSetting;
 import net.starclient.setting.Setting;
 import net.starclient.setting.WaypointListSetting;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -113,7 +113,7 @@ public abstract class Module {
     protected static final Minecraft mc = Minecraft.getInstance();
 
     public Module(String name, String description, Category category) {
-        this(name, description, category, GLFW.GLFW_KEY_UNKNOWN, Rank.USER);
+        this(name, description, category, InputCompat.KEY_UNKNOWN, Rank.USER);
     }
 
     public Module(String name, String description, Category category, int defaultKeyBind) {

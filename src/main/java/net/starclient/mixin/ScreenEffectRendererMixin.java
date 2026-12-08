@@ -1,7 +1,13 @@
 package net.starclient.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+//? if >=26.3 {
+/*
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
+*/
+//?} else {
 import net.minecraft.client.Minecraft;
+//?}
 import net.minecraft.client.renderer.ScreenEffectRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -16,7 +22,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ScreenEffectRendererMixin {
 
     @Inject(method = "submitWater", at = @At("HEAD"), cancellable = true)
+    //? if >=26.3 {
+    /*
+    private static void starclient$disableWaterOverlay(PlayerRenderState.WaterOverlay waterOverlay, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CallbackInfo ci) {
+    */
+    //?} else {
     private static void starclient$disableWaterOverlay(Minecraft minecraft, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CallbackInfo ci) {
+    //?}
         if (FogCustomizerState.isDisableWaterFog()) {
             ci.cancel();
         }

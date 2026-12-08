@@ -1,5 +1,7 @@
 package net.starclient.module;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.win32.StdCallLibrary;
@@ -8,7 +10,6 @@ import net.starclient.StarClient;
 import net.starclient.gui.ToastNotificationManager;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.Setting;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -234,12 +235,12 @@ public final class MediaHudState {
         if (client != null && client.getWindow() != null && client.gui != null && client.gui.screen() == null
                 && isMediaHotkeysEnabled()) {
             long handle = client.getWindow().handle();
-            boolean altDown = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_LEFT_ALT) == GLFW.GLFW_PRESS
-                    || GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS;
+            boolean altDown = InputCompat.isKeyDown(InputConstants.KEY_LALT)
+                    || InputCompat.isKeyDown(InputConstants.KEY_RALT);
 
-            boolean playDown = altDown && GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_P) == GLFW.GLFW_PRESS;
-            boolean nextDown = altDown && GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_RIGHT) == GLFW.GLFW_PRESS;
-            boolean backDown = altDown && GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_LEFT) == GLFW.GLFW_PRESS;
+            boolean playDown = altDown && InputCompat.isKeyDown(InputConstants.KEY_P);
+            boolean nextDown = altDown && InputCompat.isKeyDown(InputConstants.KEY_RIGHT);
+            boolean backDown = altDown && InputCompat.isKeyDown(InputConstants.KEY_LEFT);
 
             if (playDown && !prevPlayKeyDown) {
                 playPause();

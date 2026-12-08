@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.starclient.module.ItemEntityRenderStateDuck;
 import net.starclient.module.ItemPhysicsState;
 import net.starclient.module.PerformanceState;
+import net.starclient.util.PoseCompat;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -97,14 +98,14 @@ public abstract class ItemEntityRendererMixin extends EntityRenderer<ItemEntity,
         if (onGround) {
             // Lie flat on the ground with a consistent random yaw based on bobOffset
             poseStack.translate(0.0F, 0.04F, 0.0F);
-            poseStack.mulPose(Axis.YP.rotationDegrees(state.bobOffset * 57.295776F));
-            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            PoseCompat.rotateDegrees(poseStack, Axis.YP, state.bobOffset * 57.295776F);
+            PoseCompat.rotateDegrees(poseStack, Axis.XP, 90.0F);
         } else {
             // Tumble in 3D while airborne
             float tumble = (state.ageInTicks * 14.0F * speed) + (state.bobOffset * 57.295776F);
             poseStack.translate(0.0F, 0.12F, 0.0F);
-            poseStack.mulPose(Axis.YP.rotationDegrees(tumble));
-            poseStack.mulPose(Axis.XP.rotationDegrees(tumble * 1.3F));
+            PoseCompat.rotateDegrees(poseStack, Axis.YP, tumble);
+            PoseCompat.rotateDegrees(poseStack, Axis.XP, tumble * 1.3F);
         }
 
         submitMultipleFromCount(poseStack, submitNodeCollector, state.lightCoords, state, this.random, aabb);

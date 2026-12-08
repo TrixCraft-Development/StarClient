@@ -1,7 +1,13 @@
 package net.starclient.mixin;
 
 import com.mojang.authlib.minecraft.UserApiService;
+//? if >=26.3 {
+/*
+import com.mojang.authlib.services.ProfileResult;
+*/
+//?} else {
 import com.mojang.authlib.yggdrasil.ProfileResult;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;

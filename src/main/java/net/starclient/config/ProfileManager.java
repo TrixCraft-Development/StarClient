@@ -1,5 +1,6 @@
 package net.starclient.config;
 
+import net.starclient.util.InputCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -232,7 +233,7 @@ public class ProfileManager {
             int key = p.getKeyBind();
             boolean down = false;
             if (!screenOpen && key > 0) {
-                down = InputConstants.isKeyDown(client.getWindow(), key);
+                down = InputCompat.isKeyDown(client.getWindow(), key);
             }
             if (down && !p.isKeyDownLastTick()) {
                 if (!p.getId().equals(getActiveProfileId())) {

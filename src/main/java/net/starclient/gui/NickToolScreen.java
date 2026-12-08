@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,7 +13,6 @@ import net.starclient.StarClient;
 import net.starclient.module.NickToolState;
 import net.starclient.setting.NickEntryListSetting.NickEntry;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -350,7 +350,7 @@ public class NickToolScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean action) {
-        if (event.button() != 0) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, action);
         }
         double mouseX = event.x();
@@ -499,7 +499,7 @@ public class NickToolScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_TAB) {
+        if (key == InputConstants.KEY_TAB) {
             if (this.yourNickBox != null && this.yourNickBox.isFocused()) {
                 setFocusedField(this.realBox);
                 return true;
@@ -511,7 +511,7 @@ public class NickToolScreen extends Screen {
                 return true;
             }
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             if (this.realBox != null && this.realBox.isFocused()) {
                 if (this.nickBox != null && this.nickBox.getValue().trim().isEmpty()) {
                     setFocusedField(this.nickBox);
@@ -532,7 +532,7 @@ public class NickToolScreen extends Screen {
                 return true;
             }
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             closeToParent();
             return true;
         }

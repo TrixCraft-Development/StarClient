@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,7 +14,6 @@ import net.starclient.StarClient;
 import net.starclient.module.QuickCommandsState;
 import net.starclient.setting.MacroListSetting.MacroEntry;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -29,7 +30,7 @@ public class QuickCommandsScreen extends Screen {
 
     private final Screen parent;
     private EditBox commandBox;
-    private int pendingNewKeyBind = GLFW.GLFW_KEY_UNKNOWN;
+    private int pendingNewKeyBind = InputCompat.KEY_UNKNOWN;
     private boolean bindingNewKey = false;
     private int bindingEntryIndex = -1;
     private double listScroll;
@@ -157,7 +158,7 @@ public class QuickCommandsScreen extends Screen {
         GuiRenderUtils.drawRoundedOutline(extractor, keyBtnX, cmdBoxY, keyBtnW, fieldH, 5,
                 bindingNewKey ? 0xFFFACC15 : (keyBtnHover ? accent : border));
         GuiRenderUtils.drawCenteredText(extractor, this.font, newKeyLabel, keyBtnX + keyBtnW / 2, cmdBoxY + 8,
-                bindingNewKey ? 0xFFFACC15 : (pendingNewKeyBind == GLFW.GLFW_KEY_UNKNOWN ? 0xFF94A3B8 : accent));
+                bindingNewKey ? 0xFFFACC15 : (pendingNewKeyBind == InputCompat.KEY_UNKNOWN ? 0xFF94A3B8 : accent));
 
         // Add button
         int addBtnX = keyBtnX + keyBtnW + 8;
@@ -245,7 +246,7 @@ public class QuickCommandsScreen extends Screen {
                     GuiRenderUtils.drawRoundedOutline(extractor, kbX, kbY, kbW, kbH, 4,
                             isBindingThis ? 0xFFFACC15 : (kbHover ? accent : border));
                     GuiRenderUtils.drawCenteredText(extractor, this.font, kText, kbX + kbW / 2, kbY + 5,
-                            isBindingThis ? 0xFFFACC15 : (entry.getKeyBind() == GLFW.GLFW_KEY_UNKNOWN ? 0xFF64748B : 0xFFE2E8F0));
+                            isBindingThis ? 0xFFFACC15 : (entry.getKeyBind() == InputCompat.KEY_UNKNOWN ? 0xFF64748B : 0xFFE2E8F0));
 
                     // Run button
                     int runX = kbX + kbW + 6;
@@ -329,8 +330,8 @@ public class QuickCommandsScreen extends Screen {
         int keyBtnX = cmdBoxX + cmdBoxW + 8;
         int keyBtnW = 104;
         if (hovered(keyBtnX, cmdBoxY, keyBtnW, fieldH, mouseX, mouseY)) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                pendingNewKeyBind = GLFW.GLFW_KEY_UNKNOWN;
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+                pendingNewKeyBind = InputCompat.KEY_UNKNOWN;
                 bindingNewKey = false;
             } else {
                 bindingNewKey = !bindingNewKey;
@@ -405,8 +406,8 @@ public class QuickCommandsScreen extends Screen {
                         return true;
                     }
                     if (hovered(kbX, kbY, kbW, kbH, mouseX, mouseY)) {
-                        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                            entry.setKeyBind(GLFW.GLFW_KEY_UNKNOWN);
+                        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+                            entry.setKeyBind(InputCompat.KEY_UNKNOWN);
                             bindingEntryIndex = -1;
                             QuickCommandsState.save();
                         } else {
@@ -440,12 +441,12 @@ public class QuickCommandsScreen extends Screen {
         int key = event.key();
 
         if (bindingNewKey) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 bindingNewKey = false;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
-                pendingNewKeyBind = GLFW.GLFW_KEY_UNKNOWN;
+            if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) {
+                pendingNewKeyBind = InputCompat.KEY_UNKNOWN;
                 bindingNewKey = false;
                 return true;
             }
@@ -458,12 +459,12 @@ public class QuickCommandsScreen extends Screen {
             List<MacroEntry> entries = QuickCommandsState.getEntries();
             if (bindingEntryIndex < entries.size()) {
                 MacroEntry entry = entries.get(bindingEntryIndex);
-                if (key == GLFW.GLFW_KEY_ESCAPE) {
+                if (key == InputConstants.KEY_ESCAPE) {
                     bindingEntryIndex = -1;
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
-                    entry.setKeyBind(GLFW.GLFW_KEY_UNKNOWN);
+                if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) {
+                    entry.setKeyBind(InputCompat.KEY_UNKNOWN);
                 } else {
                     entry.setKeyBind(key);
                 }
@@ -474,11 +475,11 @@ public class QuickCommandsScreen extends Screen {
         }
 
         if (this.commandBox != null && this.commandBox.isFocused()) {
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 submitNewMacro();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 this.commandBox.setFocused(false);
                 this.setFocused(null);
                 return true;
@@ -488,7 +489,7 @@ public class QuickCommandsScreen extends Screen {
             }
         }
 
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             Minecraft.getInstance().gui.setScreen(parent);
             return true;
         }
@@ -505,7 +506,7 @@ public class QuickCommandsScreen extends Screen {
         }
         QuickCommandsState.addEntry(val, pendingNewKeyBind);
         this.commandBox.setValue("");
-        this.pendingNewKeyBind = GLFW.GLFW_KEY_UNKNOWN;
+        this.pendingNewKeyBind = InputCompat.KEY_UNKNOWN;
         setStatus("Added macro: " + val, 0xFF34D399);
     }
 
@@ -516,35 +517,35 @@ public class QuickCommandsScreen extends Screen {
 
     private static String formatKey(int key) {
         if (key <= 0) return "None";
-        String name = GLFW.glfwGetKeyName(key, 0);
+        String name = InputCompat.getKeyName(key);
         if (name != null && !name.isBlank()) {
             return name.toUpperCase();
         }
         return switch (key) {
-            case GLFW.GLFW_KEY_SPACE -> "SPACE";
-            case GLFW.GLFW_KEY_TAB -> "TAB";
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> "LSHIFT";
-            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "RSHIFT";
-            case GLFW.GLFW_KEY_LEFT_CONTROL -> "LCTRL";
-            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "RCTRL";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "LALT";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "RALT";
-            case GLFW.GLFW_KEY_UP -> "UP";
-            case GLFW.GLFW_KEY_DOWN -> "DOWN";
-            case GLFW.GLFW_KEY_LEFT -> "LEFT";
-            case GLFW.GLFW_KEY_RIGHT -> "RIGHT";
-            case GLFW.GLFW_KEY_F1 -> "F1";
-            case GLFW.GLFW_KEY_F2 -> "F2";
-            case GLFW.GLFW_KEY_F3 -> "F3";
-            case GLFW.GLFW_KEY_F4 -> "F4";
-            case GLFW.GLFW_KEY_F5 -> "F5";
-            case GLFW.GLFW_KEY_F6 -> "F6";
-            case GLFW.GLFW_KEY_F7 -> "F7";
-            case GLFW.GLFW_KEY_F8 -> "F8";
-            case GLFW.GLFW_KEY_F9 -> "F9";
-            case GLFW.GLFW_KEY_F10 -> "F10";
-            case GLFW.GLFW_KEY_F11 -> "F11";
-            case GLFW.GLFW_KEY_F12 -> "F12";
+            case InputConstants.KEY_SPACE -> "SPACE";
+            case InputConstants.KEY_TAB -> "TAB";
+            case InputConstants.KEY_LSHIFT -> "LSHIFT";
+            case InputConstants.KEY_RSHIFT -> "RSHIFT";
+            case InputConstants.KEY_LCONTROL -> "LCTRL";
+            case InputConstants.KEY_RCONTROL -> "RCTRL";
+            case InputConstants.KEY_LALT -> "LALT";
+            case InputConstants.KEY_RALT -> "RALT";
+            case InputConstants.KEY_UP -> "UP";
+            case InputConstants.KEY_DOWN -> "DOWN";
+            case InputConstants.KEY_LEFT -> "LEFT";
+            case InputConstants.KEY_RIGHT -> "RIGHT";
+            case InputConstants.KEY_F1 -> "F1";
+            case InputConstants.KEY_F2 -> "F2";
+            case InputConstants.KEY_F3 -> "F3";
+            case InputConstants.KEY_F4 -> "F4";
+            case InputConstants.KEY_F5 -> "F5";
+            case InputConstants.KEY_F6 -> "F6";
+            case InputConstants.KEY_F7 -> "F7";
+            case InputConstants.KEY_F8 -> "F8";
+            case InputConstants.KEY_F9 -> "F9";
+            case InputConstants.KEY_F10 -> "F10";
+            case InputConstants.KEY_F11 -> "F11";
+            case InputConstants.KEY_F12 -> "F12";
             default -> "KEY " + key;
         };
     }

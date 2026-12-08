@@ -1,5 +1,7 @@
 package net.starclient.friend;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
@@ -19,7 +21,6 @@ import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.gui.ToastNotificationManager;
 import net.starclient.setting.FriendListSetting;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.io.FileReader;
@@ -326,7 +327,7 @@ public final class FriendManager {
 
         // 1. Middle-click player in-game to add/remove friend
         boolean middleDown = client.gui.screen() == null
-                && GLFW.glfwGetMouseButton(client.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_MIDDLE) == GLFW.GLFW_PRESS;
+                && InputCompat.isMouseButtonDown(InputConstants.MOUSE_BUTTON_MIDDLE);
 
         if (middleDown && !middleMouseDownLastTick && cs.isMiddleClickFriend()) {
             if (client.hitResult instanceof EntityHitResult ehr

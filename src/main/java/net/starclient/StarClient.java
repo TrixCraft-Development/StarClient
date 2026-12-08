@@ -1,5 +1,6 @@
 package net.starclient;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -24,7 +25,6 @@ import net.starclient.mod.FabricModManager;
 import net.starclient.module.ModuleManager;
 import net.starclient.rank.RankManager;
 import net.starclient.stats.ClientStatsManager;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,7 +56,7 @@ public class StarClient implements ClientModInitializer {
     public void onInitializeClient() {
         long initStartNs = System.nanoTime();
         instance = this;
-        LOGGER.info("Initializing Star Client {} for Minecraft 26.2...", CLIENT_VERSION);
+        LOGGER.info("Initializing Star Client {} for Minecraft {}...", CLIENT_VERSION, MC_VERSION);
 
         // Initialize Managers
         this.rankManager = new RankManager();
@@ -99,14 +99,14 @@ public class StarClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(MOD_ID, "general"));
         this.clickGuiKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.starclient.clickgui",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                InputCompat.keyboardType(),
+                InputConstants.KEY_RSHIFT,
                 generalCategory
         ));
         this.stutterShieldKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.starclient.stutter_shield",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_UNKNOWN,
+                InputCompat.keyboardType(),
+                InputConstants.UNKNOWN.getValue(),
                 generalCategory
         ));
 
@@ -182,7 +182,7 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.ClientProfiler.recordCosmeticsNs(System.nanoTime() - cosAnimStartNs);
 
             boolean clickGuiKeyDown = clickGuiKeyBind.isDown()
-                    || InputConstants.isKeyDown(client.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+                    || InputCompat.isKeyDown(client.getWindow(), InputConstants.KEY_RSHIFT);
             if (clickGuiKeyDown && !this.clickGuiKeyHeld && !(client.gui.screen() instanceof ClickGuiScreen)) {
                 LOGGER.info("Opening ClickGUI from screen: {}", client.gui.screen());
                 client.gui.setScreen(new ClickGuiScreen(client.gui.screen()));
@@ -260,6 +260,28 @@ public class StarClient implements ClientModInitializer {
     }
 
     public void ensureConfigLoaded() {
+        //? if >=26.3 {
+        /*
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.options != null && mc.options.keyMappings != null) {
+            boolean fixed = false;
+            for (KeyMapping km : mc.options.keyMappings) {
+                if (km == null) continue;
+                String saved = km.saveString();
+                if (saved != null && !saved.isEmpty()) {
+                    int val = InputConstants.getKey(saved).getValue();
+                    if (val < 0 || val >= 512) {
+                        km.setKey(InputConstants.UNKNOWN);
+                        fixed = true;
+                    }
+                }
+            }
+            if (fixed) {
+                KeyMapping.resetMapping();
+            }
+        }
+        */
+        //?}
         if (!this.configLoaded && this.configManager != null) {
             long cfgStartNs = System.nanoTime();
             this.configManager.loadConfig();

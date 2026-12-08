@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -39,7 +40,6 @@ import net.starclient.rank.RankManager;
 import org.jspecify.annotations.NonNull;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -1040,7 +1040,9 @@ public class CosmeticsScreen extends Screen {
         state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
         state.leftArmPose = HumanoidModel.ArmPose.EMPTY;
         state.mainArm = HumanoidArm.RIGHT;
+        //? if <26.3 {
         state.attackArm = HumanoidArm.RIGHT;
+        //?}
         state.isCrouching = false;
         state.isFallFlying = false;
         state.isVisuallySwimming = false;
@@ -1466,7 +1468,7 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean action) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mx = event.x();
             double my = event.y();
             int pX = panelX();
@@ -2148,7 +2150,7 @@ public class CosmeticsScreen extends Screen {
     @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (this.pendingPurchaseItem != null) {
                 this.pendingPurchaseItem = null;
                 return true;

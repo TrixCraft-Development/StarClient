@@ -1,7 +1,13 @@
 package net.starclient.mixin;
 
 import com.mojang.blaze3d.platform.NativeImage;
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+*/
+//?} else {
 import com.mojang.blaze3d.textures.GpuTextureView;
+//?}
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.starclient.module.HitColorState;

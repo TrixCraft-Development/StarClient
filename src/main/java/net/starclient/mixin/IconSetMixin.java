@@ -2,7 +2,13 @@ package net.starclient.mixin;
 
 import com.mojang.blaze3d.platform.IconSet;
 import net.fabricmc.loader.api.FabricLoader;
+//? if >=26.3 {
+/*
+import net.minecraft.server.packs.PackMetadataResources;
+*/
+//?} else {
 import net.minecraft.server.packs.PackResources;
+//?}
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.starclient.StarClient;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +28,13 @@ import java.util.Optional;
 public abstract class IconSetMixin {
 
     @Inject(method = "getStandardIcons", at = @At("HEAD"), cancellable = true)
+    //? if >=26.3 {
+    /*
+    private void customStandardIcons(PackMetadataResources resources, CallbackInfoReturnable<List<IoSupplier<InputStream>>> cir) {
+    */
+    //?} else {
     private void customStandardIcons(PackResources resources, CallbackInfoReturnable<List<IoSupplier<InputStream>>> cir) {
+    //?}
         cir.setReturnValue(List.of(
                 getStarIcon("icon_16x16.png"),
                 getStarIcon("icon_32x32.png"),

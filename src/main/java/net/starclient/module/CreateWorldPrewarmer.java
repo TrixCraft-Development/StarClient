@@ -57,7 +57,13 @@ public final class CreateWorldPrewarmer {
                         dataLoadContext -> {
                             WorldGenSettings settings = new WorldGenSettings(
                                     WorldOptions.defaultWithRandomSeed(),
+                                    //? if >=26.3 {
+                                    /*
+                                    WorldPresets.createNormalWorldDimensions(dataLoadContext.datapackWorldRegistries()));
+                                    */
+                                    //?} else {
                                     WorldPresets.createNormalWorldDimensions(dataLoadContext.datapackWorldgen()));
+                                    //?}
                             return new WorldLoader.DataLoadOutput<>(
                                     new DataPackReloadCookie(settings, dataLoadContext.dataConfiguration()),
                                     dataLoadContext.datapackDimensions());

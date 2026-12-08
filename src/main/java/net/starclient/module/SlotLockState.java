@@ -1,5 +1,7 @@
 package net.starclient.module;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import net.minecraft.client.Minecraft;
@@ -17,7 +19,6 @@ import net.starclient.gui.ToastNotificationManager;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ColorModeSetting;
 import net.starclient.setting.Setting;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -59,9 +60,9 @@ public final class SlotLockState {
     }
 
     public static int getLockKeyBind() {
-        if (module == null) return GLFW.GLFW_KEY_L;
+        if (module == null) return InputConstants.KEY_L;
         int key = module.getKeyBind();
-        return key == GLFW.GLFW_KEY_UNKNOWN ? GLFW.GLFW_KEY_L : key;
+        return key == InputCompat.KEY_UNKNOWN ? InputConstants.KEY_L : key;
     }
 
     public static boolean isBlockDropEnabled() {

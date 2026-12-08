@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.CharacterEvent;
@@ -8,7 +9,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.PreeditEvent;
 import net.starclient.gui.InventorySearchHolder;
 import net.starclient.gui.InventorySearchManager;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -57,7 +57,7 @@ public abstract class CreativeModeInventoryScreenMixin {
             EditBox box = holder.starclient$getSearchBox();
             if (box != null && box.isFocused()) {
                 int key = event.key();
-                if (key == GLFW.GLFW_KEY_ESCAPE) {
+                if (key == InputConstants.KEY_ESCAPE) {
                     if (!box.getValue().isEmpty()) {
                         box.setValue("");
                         box.setFocused(false);
@@ -65,7 +65,7 @@ public abstract class CreativeModeInventoryScreenMixin {
                         cir.setReturnValue(true);
                         return;
                     }
-                } else if (key == GLFW.GLFW_KEY_ENTER) {
+                } else if (key == InputConstants.KEY_RETURN) {
                     box.setFocused(false);
                     InventorySearchManager.setSearchFocused(false);
                     cir.setReturnValue(true);

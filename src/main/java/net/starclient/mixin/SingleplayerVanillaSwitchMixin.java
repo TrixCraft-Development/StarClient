@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -47,7 +48,7 @@ public abstract class SingleplayerVanillaSwitchMixin extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean action) {
-        if (starclient$isSwitchEnabled() && event.button() == 0) {
+        if (starclient$isSwitchEnabled() && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             int bx = this.width - 80;
             int by = 8;
             int bw = 72;

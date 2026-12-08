@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -47,7 +48,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
         if (this.starclient$accountSwitcher.mouseClicked(this, event)) {
             return true;
         }
-        if (starclient$shouldShowStarViewButton() && event.button() == 0) {
+        if (starclient$shouldShowStarViewButton() && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             int bx = this.width - 80;
             int by = 8;
             int bw = 72;

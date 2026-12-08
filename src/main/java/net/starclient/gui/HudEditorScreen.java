@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -13,7 +14,6 @@ import net.starclient.StarClient;
 import net.starclient.module.Module;
 import net.starclient.module.ModuleManager;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
@@ -383,7 +383,7 @@ public class HudEditorScreen extends Screen {
         HudLayout layout = StarClient.getInstance().getHudLayout();
 
         // Toolbar Buttons
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             if (hovered(snapX, btnY, SNAP_BTN_WIDTH, mouseX, mouseY)) {
                 layout.setSnapGuides(!layout.isSnapGuides());
                 StarClient.getInstance().getConfigManager().saveConfig();
@@ -407,13 +407,13 @@ public class HudEditorScreen extends Screen {
             if (!isHudElementVisible(r.id())) continue;
             if (r.contains(mouseX, mouseY)) {
                 // Right-click immediately resets this individual element's position and scale
-                if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                     layout.resetElement(r.id());
                     StarClient.getInstance().getConfigManager().saveConfig();
                     return true;
                 }
 
-                if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                     // Double-click reset check
                     long now = System.currentTimeMillis();
                     if (r.id().equals(lastClickedId) && (now - lastClickTime) < 300) {
@@ -617,7 +617,7 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             Minecraft.getInstance().gui.setScreen(parent);
             return true;
         }

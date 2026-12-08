@@ -1,9 +1,17 @@
 package net.starclient.mixin;
 
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+*/
+//?} else {
 import com.mojang.blaze3d.GpuFormat;
-import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+//?}
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -51,6 +59,16 @@ public interface RenderTargetAccessor {
     @Accessor("depthTextureView")
     void starclient$setDepthTextureView(GpuTextureView view);
 
+    //? if >=26.3 {
+    /*
+    @Accessor("colorFormat")
+    GpuFormat starclient$getFormat();
+
+    @Accessor("depthFormat")
+    GpuFormat starclient$getDepthFormat();
+    */
+    //?} else {
     @Accessor("format")
     GpuFormat starclient$getFormat();
+    //?}
 }

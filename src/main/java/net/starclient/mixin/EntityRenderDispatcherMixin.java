@@ -25,6 +25,18 @@ public class EntityRenderDispatcherMixin {
     }
 
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    //? if >=26.3 {
+    /*
+    private <E extends Entity> void starclient$cullEntityByDistance(
+            E entity,
+            Frustum culler,
+            double camX,
+            double camY,
+            double camZ,
+            float partialTicks,
+            CallbackInfoReturnable<Boolean> cir) {
+    */
+    //?} else {
     private <E extends Entity> void starclient$cullEntityByDistance(
             E entity,
             Frustum culler,
@@ -32,6 +44,7 @@ public class EntityRenderDispatcherMixin {
             double camY,
             double camZ,
             CallbackInfoReturnable<Boolean> cir) {
+    //?}
         if (PerformanceState.shouldSkipEntity(entity, camX, camY, camZ)) {
             cir.setReturnValue(false);
         }

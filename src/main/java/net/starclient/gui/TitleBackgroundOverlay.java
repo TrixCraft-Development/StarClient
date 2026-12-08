@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -9,7 +10,6 @@ import net.minecraft.resources.Identifier;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -229,7 +229,7 @@ public final class TitleBackgroundOverlay {
     }
 
     public boolean mouseClicked(@NonNull MouseButtonEvent event) {
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         double mouseX = event.x();
         double mouseY = event.y();
 

@@ -1,11 +1,11 @@
 package net.starclient.module;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.NumberSetting;
-import org.lwjgl.glfw.GLFW;
 
 public final class ZoomState {
     private static Module zoomModule;
@@ -36,8 +36,8 @@ public final class ZoomState {
             return false;
         }
         int key = zoomModule.getKeyBind();
-        if (key != GLFW.GLFW_KEY_UNKNOWN && zoomModule.isHoldKey()) {
-            return InputConstants.isKeyDown(mc.getWindow(), key);
+        if (key != InputCompat.KEY_UNKNOWN && zoomModule.isHoldKey()) {
+            return InputCompat.isKeyDown(mc.getWindow(), key);
         }
         return true;
     }
@@ -49,7 +49,7 @@ public final class ZoomState {
     }
 
     public static int getZoomKeyBind() {
-        return zoomModule != null ? zoomModule.getKeyBind() : GLFW.GLFW_KEY_UNKNOWN;
+        return zoomModule != null ? zoomModule.getKeyBind() : InputCompat.KEY_UNKNOWN;
     }
 
     public static void onScroll(double amount) {

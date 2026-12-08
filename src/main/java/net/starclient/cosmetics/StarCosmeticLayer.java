@@ -20,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.equipment.Equippable;
 import net.starclient.module.PerformanceState;
+import net.starclient.util.PoseCompat;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.NonNull;
 
@@ -222,7 +223,13 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
             poseStack.translate(0.0f, -0.053125f, 0.06875f);
         }
         RenderType renderType = RenderTypes.entitySolid(cape.textureId());
+        //? if >=26.3 {
+        /*
+        submitNodeCollector.submitModel(this.vanillaCapeModel, state, poseStack, renderType, packedLight, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        */
+        //?} else {
         submitNodeCollector.submitModel(this.vanillaCapeModel, state, poseStack, renderType, packedLight, OverlayTexture.NO_OVERLAY, state.outlineColor, null);
+        //?}
         poseStack.popPose();
     }
 
@@ -249,14 +256,14 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // Left Wing
         poseStack.pushPose();
         poseStack.translate(-0.06f, 0.0f, 0.0f);
-        poseStack.mulPose(new Quaternionf().rotateY(baseSpread + flapAngle));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateY(baseSpread + flapAngle));
         drawWing(poseStack, submitNodeCollector, renderType, packedLight, wingsId, false);
         poseStack.popPose();
 
         // Right Wing (mirrored)
         poseStack.pushPose();
         poseStack.translate(0.06f, 0.0f, 0.0f);
-        poseStack.mulPose(new Quaternionf().rotateY(-baseSpread - flapAngle));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateY(-baseSpread - flapAngle));
         drawWing(poseStack, submitNodeCollector, renderType, packedLight, wingsId, true);
         poseStack.popPose();
 
@@ -355,7 +362,7 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         poseStack.translate(0.0f, bob, 0.0f);
 
         // Horizontal ring
-        poseStack.mulPose(new Quaternionf().rotateX((float) Math.toRadians(85.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateX((float) Math.toRadians(85.0f)));
 
         collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
             float r = 0.35f;
@@ -376,16 +383,16 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // Left Horn
         poseStack.pushPose();
         poseStack.translate(-0.25f, -0.55f, -0.1f);
-        poseStack.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-20.0f)));
-        poseStack.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-15.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(-20.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateX((float) Math.toRadians(-15.0f)));
         drawHorn(poseStack, collector, renderType, light);
         poseStack.popPose();
 
         // Right Horn
         poseStack.pushPose();
         poseStack.translate(0.25f, -0.55f, -0.1f);
-        poseStack.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(20.0f)));
-        poseStack.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-15.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(20.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateX((float) Math.toRadians(-15.0f)));
         drawHorn(poseStack, collector, renderType, light);
         poseStack.popPose();
     }
@@ -470,14 +477,14 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // Left Ear
         poseStack.pushPose();
         poseStack.translate(-0.20f, -0.52f, 0.0f);
-        poseStack.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(-12.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(-12.0f)));
         drawCatEar(poseStack, collector, renderType, light);
         poseStack.popPose();
 
         // Right Ear
         poseStack.pushPose();
         poseStack.translate(0.20f, -0.52f, 0.0f);
-        poseStack.mulPose(new Quaternionf().rotateZ((float) Math.toRadians(12.0f)));
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(12.0f)));
         drawCatEar(poseStack, collector, renderType, light);
         poseStack.popPose();
     }

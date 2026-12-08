@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
@@ -9,7 +11,6 @@ import net.starclient.StarClient;
 import net.starclient.config.ClientProfile;
 import net.starclient.config.ConfigManager;
 import net.starclient.config.ProfileManager;
-import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -491,7 +492,7 @@ public class ProfilesViewRenderer {
         GuiRenderUtils.drawRoundedOutline(extractor, keyBtnX, btnY, keyBtnW, btnH, 5,
                 isBindingThis ? 0xFFFACC15 : (keyHover ? accent : border));
         GuiRenderUtils.drawCenteredText(extractor, font, keyLabel, keyBtnX + keyBtnW / 2, btnY + 6,
-                isBindingThis ? 0xFFFACC15 : (profile.getKeyBind() == GLFW.GLFW_KEY_UNKNOWN ? 0xFF64748B : accent));
+                isBindingThis ? 0xFFFACC15 : (profile.getKeyBind() == InputCompat.KEY_UNKNOWN ? 0xFF64748B : accent));
         rightEdge = keyBtnX - 3;
 
         // 6. Link Worlds / Servers button (🔗 Links)
@@ -900,8 +901,8 @@ public class ProfilesViewRenderer {
         int keyBtnW = Math.max(46, GuiRenderUtils.textWidth(font, keyLabel) + 10);
         int keyBtnX = rightEdge - keyBtnW;
         if (isHovered(mouseX, mouseY, keyBtnX, btnY, keyBtnW, btnH)) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                pm.setProfileKeyBind(profile.getId(), GLFW.GLFW_KEY_UNKNOWN);
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+                pm.setProfileKeyBind(profile.getId(), InputCompat.KEY_UNKNOWN);
                 clearFocus();
                 showStatus("Cleared hotkey for '" + profile.getName() + "'", 0xFF94A3B8);
             } else if (isBindingThis) {
@@ -1038,12 +1039,12 @@ public class ProfilesViewRenderer {
 
         if (focusedInput == FocusedInput.BIND_PROFILE_KEY) {
             if (bindingProfileId != null && pm != null) {
-                if (key == GLFW.GLFW_KEY_ESCAPE) {
+                if (key == InputConstants.KEY_ESCAPE) {
                     clearFocus();
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
-                    pm.setProfileKeyBind(bindingProfileId, GLFW.GLFW_KEY_UNKNOWN);
+                if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) {
+                    pm.setProfileKeyBind(bindingProfileId, InputCompat.KEY_UNKNOWN);
                     showStatus("Cleared profile hotkey.", 0xFF94A3B8);
                 } else {
                     pm.setProfileKeyBind(bindingProfileId, key);
@@ -1054,12 +1055,12 @@ public class ProfilesViewRenderer {
             return true;
         }
 
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             clearFocus();
             return true;
         }
 
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             if (pm != null) {
                 switch (focusedInput) {
                     case NEW_PROFILE_NAME -> {
@@ -1095,7 +1096,7 @@ public class ProfilesViewRenderer {
             return true;
         }
 
-        if (key == GLFW.GLFW_KEY_BACKSPACE) {
+        if (key == InputConstants.KEY_BACKSPACE) {
             switch (focusedInput) {
                 case NEW_PROFILE_NAME -> {
                     if (!newProfileName.isEmpty()) {
@@ -1155,35 +1156,35 @@ public class ProfilesViewRenderer {
 
     private static String formatKey(int key) {
         if (key <= 0) return "None";
-        String name = GLFW.glfwGetKeyName(key, 0);
+        String name = InputCompat.getKeyName(key);
         if (name != null && !name.isBlank()) {
             return name.toUpperCase();
         }
         return switch (key) {
-            case GLFW.GLFW_KEY_SPACE -> "SPACE";
-            case GLFW.GLFW_KEY_TAB -> "TAB";
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> "LSHIFT";
-            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "RSHIFT";
-            case GLFW.GLFW_KEY_LEFT_CONTROL -> "LCTRL";
-            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "RCTRL";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "LALT";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "RALT";
-            case GLFW.GLFW_KEY_UP -> "UP";
-            case GLFW.GLFW_KEY_DOWN -> "DOWN";
-            case GLFW.GLFW_KEY_LEFT -> "LEFT";
-            case GLFW.GLFW_KEY_RIGHT -> "RIGHT";
-            case GLFW.GLFW_KEY_F1 -> "F1";
-            case GLFW.GLFW_KEY_F2 -> "F2";
-            case GLFW.GLFW_KEY_F3 -> "F3";
-            case GLFW.GLFW_KEY_F4 -> "F4";
-            case GLFW.GLFW_KEY_F5 -> "F5";
-            case GLFW.GLFW_KEY_F6 -> "F6";
-            case GLFW.GLFW_KEY_F7 -> "F7";
-            case GLFW.GLFW_KEY_F8 -> "F8";
-            case GLFW.GLFW_KEY_F9 -> "F9";
-            case GLFW.GLFW_KEY_F10 -> "F10";
-            case GLFW.GLFW_KEY_F11 -> "F11";
-            case GLFW.GLFW_KEY_F12 -> "F12";
+            case InputConstants.KEY_SPACE -> "SPACE";
+            case InputConstants.KEY_TAB -> "TAB";
+            case InputConstants.KEY_LSHIFT -> "LSHIFT";
+            case InputConstants.KEY_RSHIFT -> "RSHIFT";
+            case InputConstants.KEY_LCONTROL -> "LCTRL";
+            case InputConstants.KEY_RCONTROL -> "RCTRL";
+            case InputConstants.KEY_LALT -> "LALT";
+            case InputConstants.KEY_RALT -> "RALT";
+            case InputConstants.KEY_UP -> "UP";
+            case InputConstants.KEY_DOWN -> "DOWN";
+            case InputConstants.KEY_LEFT -> "LEFT";
+            case InputConstants.KEY_RIGHT -> "RIGHT";
+            case InputConstants.KEY_F1 -> "F1";
+            case InputConstants.KEY_F2 -> "F2";
+            case InputConstants.KEY_F3 -> "F3";
+            case InputConstants.KEY_F4 -> "F4";
+            case InputConstants.KEY_F5 -> "F5";
+            case InputConstants.KEY_F6 -> "F6";
+            case InputConstants.KEY_F7 -> "F7";
+            case InputConstants.KEY_F8 -> "F8";
+            case InputConstants.KEY_F9 -> "F9";
+            case InputConstants.KEY_F10 -> "F10";
+            case InputConstants.KEY_F11 -> "F11";
+            case InputConstants.KEY_F12 -> "F12";
             default -> "K" + key;
         };
     }

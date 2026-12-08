@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 public class OfflineAccountScreen extends Screen {
     private static final int PANEL_WIDTH = 340;
@@ -92,7 +92,7 @@ public class OfflineAccountScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean action) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mouseX = event.x();
             double mouseY = event.y();
             int pX = panelX();
@@ -113,11 +113,11 @@ public class OfflineAccountScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
             submit();
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             Minecraft.getInstance().gui.setScreen(parent);
             return true;
         }

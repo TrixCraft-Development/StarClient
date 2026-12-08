@@ -7,12 +7,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
 import net.starclient.StarClient;
 import net.starclient.cosmetics.CosmeticEconomyManager;
 import net.starclient.cosmetics.CosmeticManager;
 import net.starclient.gui.ToastNotificationManager;
 import net.starclient.rank.RankManager;
+import net.starclient.util.PlatformCompat;
 
 import java.io.File;
 import java.io.FileReader;
@@ -157,7 +157,7 @@ public final class StarBackendClient {
     public static void openUrl(String url) {
         if (url == null || url.isBlank()) return;
         try {
-            Util.getPlatform().openUri(url);
+            PlatformCompat.openUri(url);
         } catch (Exception e) {
             StarClient.LOGGER.warn("Failed to open browser URL: {}", url, e);
         }

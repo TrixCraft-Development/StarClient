@@ -18,7 +18,7 @@ use crate::models::{
     StarCoinsBundlePurchaseResponse, StarCosmeticPreset, StarCosmeticsBundle, StarWalletInfo,
     WardrobeSkin,
 };
-use crate::storage::find_latest_dev_starclient_jar;
+use crate::storage::find_all_dev_starclient_jars;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -587,7 +587,7 @@ fn resolve_account_rank(
             }
         }
     }
-    if let Some(dev_jar) = find_latest_dev_starclient_jar(settings) {
+    for dev_jar in find_all_dev_starclient_jars(settings) {
         jar_candidates.push(PathBuf::from(dev_jar.path));
     }
     for jar_path in jar_candidates {
@@ -997,7 +997,7 @@ fn build_star_cosmetic_presets(
 
     // Also inspect any StarClient-*.jar in profile/mods or dev build/libs for bundled capes
     let mut jar_candidates: Vec<PathBuf> = Vec::new();
-    if let Some(dev_jar) = find_latest_dev_starclient_jar(settings) {
+    for dev_jar in find_all_dev_starclient_jars(settings) {
         jar_candidates.push(PathBuf::from(dev_jar.path));
     }
     let mods_dir = profile_dir.join("mods");

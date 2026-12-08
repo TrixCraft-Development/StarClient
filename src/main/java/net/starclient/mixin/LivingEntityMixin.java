@@ -25,8 +25,15 @@ public abstract class LivingEntityMixin {
     @Shadow
     private static EntityDataAccessor<Float> DATA_HEALTH_ID;
 
+    //? if >=26.3 {
+    /*
+    @Inject(method = "getModifiedSwingDuration", at = @At("RETURN"), cancellable = true)
+    private void starclient$modifySwingDuration(net.minecraft.world.item.component.SwingAnimation animation, CallbackInfoReturnable<Integer> cir) {
+    */
+    //?} else {
     @Inject(method = "getCurrentSwingDuration", at = @At("RETURN"), cancellable = true)
     private void starclient$modifySwingDuration(CallbackInfoReturnable<Integer> cir) {
+    //?}
         if (!HandCustomizerState.isActive()) return;
         Minecraft client = Minecraft.getInstance();
         if ((Object) this == client.player) {
@@ -64,7 +71,13 @@ public abstract class LivingEntityMixin {
     }
 
     @Inject(method = "onEquippedItemBroken", at = @At("HEAD"))
+    //? if >=26.3 {
+    /*
+    private void onEquippedItemBroken(ItemStack brokenItem, EquipmentSlot inSlot, CallbackInfo ci) {
+    */
+    //?} else {
     private void onEquippedItemBroken(Item brokenItem, EquipmentSlot inSlot, CallbackInfo ci) {
+    //?}
         Minecraft client = Minecraft.getInstance();
         if ((Object) this == client.player) {
             ClientStatsManager.getInstance().onItemBroken();

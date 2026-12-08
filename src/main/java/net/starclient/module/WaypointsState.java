@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.InputCompat;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -20,7 +21,6 @@ import net.starclient.gui.WaypointsScreen;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ModeSetting;
 import net.starclient.setting.NumberSetting;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.io.FileReader;
@@ -158,7 +158,7 @@ public final class WaypointsState {
     private static Module waypointsModule;
     private static final List<Waypoint> waypoints = new ArrayList<>();
     private static boolean loaded;
-    private static int quickAddKey = GLFW.GLFW_KEY_INSERT;
+    private static int quickAddKey = InputConstants.KEY_INSERT;
     private static boolean quickAddHeldLastTick;
     private static boolean wasOnDeathScreen;
 
@@ -474,7 +474,7 @@ public final class WaypointsState {
 
         if (client.player != null && client.level != null && client.gui.screen() == null && isActive()) {
             if (quickAddKey > 0) {
-                boolean down = InputConstants.isKeyDown(client.getWindow(), quickAddKey);
+                boolean down = InputCompat.isKeyDown(client.getWindow(), quickAddKey);
                 if (down && !quickAddHeldLastTick) {
                     if ("Instant Save".equals(getQuickAddAction())) {
                         Waypoint wp = addQuickWaypointHere(client);

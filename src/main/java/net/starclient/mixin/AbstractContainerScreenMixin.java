@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -38,7 +39,6 @@ import net.starclient.module.SlotLockState;
 import net.starclient.module.StorageFinderManager;
 import net.starclient.module.TooltipFeaturesState;
 import org.joml.Matrix3x2fStack;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -274,15 +274,15 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
             return;
         }
         if (this.hoveredSlot != null && this.hoveredSlot.hasItem() && this.minecraft != null) {
-            boolean shiftHeld = InputConstants.isKeyDown(this.minecraft.getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT)
-                    || InputConstants.isKeyDown(this.minecraft.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+            boolean shiftHeld = InputCompat.isKeyDown(this.minecraft.getWindow(), InputConstants.KEY_LSHIFT)
+                    || InputCompat.isKeyDown(this.minecraft.getWindow(), InputConstants.KEY_RSHIFT);
             if (TooltipFeaturesState.onMouseScroll(horizontalAmount, verticalAmount, shiftHeld)) {
                 cir.setReturnValue(true);
             }
         }
     }
 
-    @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
     private void starclient$onSlotClicked(Slot slot, int slotId, int button, ContainerInput input, CallbackInfo ci) {
         if (SlotLockState.shouldBlockContainerClick(slot, button, input)) {
             ci.cancel();
@@ -363,7 +363,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
     private void starclient$onKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         if (this.starclient$searchBox != null && this.starclient$searchBox.isFocused()) {
             int key = event.key();
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 if (!this.starclient$searchBox.getValue().isEmpty()) {
                     this.starclient$searchBox.setValue("");
                     this.starclient$searchBox.setFocused(false);
@@ -372,7 +372,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
                     cir.setReturnValue(true);
                     return;
                 }
-            } else if (key == GLFW.GLFW_KEY_ENTER) {
+            } else if (key == InputConstants.KEY_RETURN) {
                 this.starclient$searchBox.setFocused(false);
                 this.setFocused(null);
                 InventorySearchManager.setSearchFocused(false);

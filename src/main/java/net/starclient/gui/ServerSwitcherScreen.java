@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,7 +24,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.net.UnknownHostException;
 import java.util.ArrayList;
@@ -447,7 +447,7 @@ public class ServerSwitcherScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
         double mx = event.x();
@@ -581,11 +581,11 @@ public class ServerSwitcherScreen extends Screen {
     @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             if (this.filteredEntries.size() == 1 && !this.query.trim().contains(".")) {
                 playClick();
                 switchToServer(this.filteredEntries.get(0).data);

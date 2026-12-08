@@ -21,7 +21,7 @@ use crate::models::{
     Profile, RunningInstanceState,
 };
 use crate::storage::{
-    find_latest_dev_starclient_jar, get_data_dir, get_instance_dir, save_launcher_data,
+    find_dev_starclient_jar_for_mc, get_data_dir, get_instance_dir, save_launcher_data,
 };
 use crate::versions::{ensure_fabric_profile_json, ensure_mojang_version_json, fetch_fabric_loaders};
 
@@ -432,8 +432,9 @@ fn classify_log_level(line: &str, stream: &str) -> String {
 fn sync_dev_starclient_jar(
     profile_dir: &Path,
     settings: &crate::models::LauncherSettings,
+    mc_version: &str,
 ) -> Result<Option<String>, String> {
-    let Some(dev_jar) = find_latest_dev_starclient_jar(settings) else {
+    let Some(dev_jar) = find_dev_starclient_jar_for_mc(settings, mc_version) else {
         return Ok(None);
     };
     let mods_dir = profile_dir.join("mods");
@@ -689,7 +690,7 @@ pub async fn launch_profile_task(
                     indeterminate: true,
                 },
             );
-            let _ = sync_dev_starclient_jar(&profile_dir, &settings);
+            let _ = sync_dev_starclient_jar(&profile_dir, &settings, &profile.mc_version);
         }
     }
 

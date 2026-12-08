@@ -1,6 +1,7 @@
 package net.starclient.mixin;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.Version;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -31,6 +32,9 @@ public final class StarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if ("net.starclient.mixin.FirstPersonHandsAndItemsMixin".equals(mixinClassName)) {
+            return isMinecraftAtLeast(26, 3);
+        }
         if ("net.starclient.mixin.SodiumWorldRendererCompatMixin".equals(mixinClassName)
                 || "net.starclient.mixin.SodiumRenderSectionManagerCompatMixin".equals(mixinClassName)) {
             if (!this.hasSodium) {
@@ -48,6 +52,27 @@ public final class StarMixinPlugin implements IMixinConfigPlugin {
             }
         }
         return true;
+    }
+
+    /** Returns the running Minecraft version string (e.g. "26.2" or "26.3"), or "" if unavailable. */
+    public static String getMinecraftVersion() {
+        return FabricLoader.getInstance()
+                .getModContainer("minecraft")
+                .map(c -> c.getMetadata().getVersion().getFriendlyString())
+                .orElse("");
+    }
+
+    /** Returns true when the running Minecraft version is >= major.minor. */
+    public static boolean isMinecraftAtLeast(int major, int minor) {
+        try {
+            Version target = Version.parse(major + "." + minor);
+            return FabricLoader.getInstance()
+                    .getModContainer("minecraft")
+                    .map(c -> c.getMetadata().getVersion().compareTo(target) >= 0)
+                    .orElse(false);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @Override

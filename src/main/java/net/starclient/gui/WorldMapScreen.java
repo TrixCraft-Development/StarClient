@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,7 +21,6 @@ import net.starclient.friend.FriendManager;
 import net.starclient.module.WaypointsState;
 import net.starclient.module.WorldMapManager;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -507,13 +508,13 @@ public class WorldMapScreen extends Screen {
                 return true;
             }
             this.contextOpen = false;
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 return true;
             }
         }
 
         // Toolbar button clicks
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && my >= this.tbY && my <= this.tbY + 22) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && my >= this.tbY && my <= this.tbY + 22) {
             if (hovered(mx, my, this.tbCenterX, this.tbY, 58, 22)) {
                 playClick();
                 if (mc.player != null) {
@@ -550,7 +551,7 @@ public class WorldMapScreen extends Screen {
         }
 
         // Right-click opens context menu at clicked world position
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             playClick();
             this.ctxX = (int) Math.round(mx);
             this.ctxY = (int) Math.round(my);
@@ -566,7 +567,7 @@ public class WorldMapScreen extends Screen {
             return true;
         }
 
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             this.dragging = true;
             return true;
         }
@@ -635,7 +636,7 @@ public class WorldMapScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             this.dragging = false;
         }
         return super.mouseReleased(event);
@@ -643,7 +644,7 @@ public class WorldMapScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (this.dragging && event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (this.dragging && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             this.centerX -= dx / Math.max(0.1, this.zoom);
             this.centerZ -= dy / Math.max(0.1, this.zoom);
             return true;
@@ -676,7 +677,7 @@ public class WorldMapScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (this.contextOpen) {
                 this.contextOpen = false;
                 return true;
@@ -690,23 +691,23 @@ public class WorldMapScreen extends Screen {
         }
         double panStep = 36.0 / Math.max(0.25, this.zoom);
         switch (key) {
-            case GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP -> {
+            case InputConstants.KEY_W, InputConstants.KEY_UP -> {
                 this.centerZ -= panStep;
                 return true;
             }
-            case GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN -> {
+            case InputConstants.KEY_S, InputConstants.KEY_DOWN -> {
                 this.centerZ += panStep;
                 return true;
             }
-            case GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_LEFT -> {
+            case InputConstants.KEY_A, InputConstants.KEY_LEFT -> {
                 this.centerX -= panStep;
                 return true;
             }
-            case GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_RIGHT -> {
+            case InputConstants.KEY_D, InputConstants.KEY_RIGHT -> {
                 this.centerX += panStep;
                 return true;
             }
-            case GLFW.GLFW_KEY_SPACE, GLFW.GLFW_KEY_C -> {
+            case InputConstants.KEY_SPACE, InputConstants.KEY_C -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player != null) {
                     this.centerX = mc.player.getX();
@@ -714,15 +715,15 @@ public class WorldMapScreen extends Screen {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_G -> {
+            case InputConstants.KEY_G -> {
                 WorldMapManager.toggleChunkGrid();
                 return true;
             }
-            case GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_KP_ADD -> {
+            case InputConstants.KEY_EQUALS, InputConstants.KEY_ADD -> {
                 applyZoom(this.zoom * 1.25, this.width / 2.0, this.height / 2.0);
                 return true;
             }
-            case GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_KP_SUBTRACT -> {
+            case InputConstants.KEY_MINUS, InputCompat.KEY_KP_SUBTRACT -> {
                 applyZoom(this.zoom / 1.25, this.width / 2.0, this.height / 2.0);
                 return true;
             }

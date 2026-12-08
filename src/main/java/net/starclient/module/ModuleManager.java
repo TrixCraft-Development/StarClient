@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -79,7 +80,6 @@ import net.starclient.setting.NumberSetting;
 import net.starclient.setting.Setting;
 import net.starclient.setting.TextSetting;
 import net.starclient.setting.WaypointListSetting;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -116,7 +116,7 @@ public class ModuleManager {
 
     public ModuleManager() {
         // Register Default Client Modules
-        register(new Module("Fullbright", "Grants maximum vision in the dark.", Category.RENDER, GLFW.GLFW_KEY_B) {
+        register(new Module("Fullbright", "Grants maximum vision in the dark.", Category.RENDER, InputConstants.KEY_B) {
             private double previousGamma = 1.0;
 
             {
@@ -239,7 +239,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Zoom", "Hold to zoom in with smooth FOV interpolation and scroll wheel zoom control.", Category.UI, GLFW.GLFW_KEY_C) {
+        register(new Module("Zoom", "Hold to zoom in with smooth FOV interpolation and scroll wheel zoom control.", Category.UI, InputConstants.KEY_C) {
             private static final double DEFAULT_ZOOM_FOV = 30.0;
 
             {
@@ -278,7 +278,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Toggle Sprint", "Automatically holds sprint mode.", Category.MOVEMENT, GLFW.GLFW_KEY_V) {
+        register(new Module("Toggle Sprint", "Automatically holds sprint mode.", Category.MOVEMENT, InputConstants.KEY_V) {
             @Override
             public void onTick(Minecraft client) {
                 if (client.player != null && client.options.keyUp.isDown()) {
@@ -287,7 +287,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Fly", "Allows free motion flight in creative or survival.", Category.CHEATS, GLFW.GLFW_KEY_F) {
+        register(new Module("Fly", "Allows free motion flight in creative or survival.", Category.CHEATS, InputConstants.KEY_F) {
             private static final float BASE_FLY_SPEED = 0.05f;
 
             {
@@ -316,7 +316,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Entity ESP", "Draws boxes, Chams, tracer lines & labels around entities.", Category.CHEATS, GLFW.GLFW_KEY_Y) {
+        register(new Module("Entity ESP", "Draws boxes, Chams, tracer lines & labels around entities.", Category.CHEATS, InputConstants.KEY_Y) {
             {
                 addSetting(new BooleanSetting("Players Only", "Highlight only players", true));
                 addSetting(new ModeSetting("Style", "ESP render style", "Glowing", List.of("Glowing", "Box 2D", "Box 3D", "Chams")));
@@ -394,7 +394,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Anti Knockback", "Reduces or removes knockback taken.", Category.CHEATS, GLFW.GLFW_KEY_K) {
+        register(new Module("Anti Knockback", "Reduces or removes knockback taken.", Category.CHEATS, InputConstants.KEY_K) {
             {
                 addSetting(new NumberSetting("Reduction", "How much knockback is reduced (%)", 100.0, 0.0, 100.0, 5.0));
             }
@@ -421,7 +421,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Walk on Water", "Walk across water as if it were solid ground.", Category.CHEATS, GLFW.GLFW_KEY_J) {
+        register(new Module("Walk on Water", "Walk across water as if it were solid ground.", Category.CHEATS, InputConstants.KEY_J) {
             @Override
             public void onTick(Minecraft client) {
                 if (client.player == null || client.level == null) return;
@@ -443,7 +443,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Speed", "Increases your ground movement speed.", Category.CHEATS, GLFW.GLFW_KEY_N) {
+        register(new Module("Speed", "Increases your ground movement speed.", Category.CHEATS, InputConstants.KEY_N) {
             {
                 addSetting(new NumberSetting("Speed", "Ground speed multiplier", 2.0, 1.0, 10.0, 0.5));
             }
@@ -515,7 +515,13 @@ public class ModuleManager {
                 }
 
                 client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
+                //? if >=26.3 {
+                /*
+                client.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                */
+                //?} else {
                 client.player.swing(InteractionHand.MAIN_HAND);
+                //?}
                 placeCooldown = 2;
             }
 
@@ -558,7 +564,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Free Cam", "Detaches the camera so you can fly freely around your body.", Category.CHEATS, GLFW.GLFW_KEY_U) {
+        register(new Module("Free Cam", "Detaches the camera so you can fly freely around your body.", Category.CHEATS, InputConstants.KEY_U) {
             private Vec3 originalPos = Vec3.ZERO;
 
             {
@@ -620,7 +626,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Free Look", "Hold to orbit the camera around your body while it keeps moving.", Category.PLAYER, GLFW.GLFW_KEY_G) {
+        register(new Module("Free Look", "Hold to orbit the camera around your body while it keeps moving.", Category.PLAYER, InputConstants.KEY_G) {
             {
                 FreeLookState.setFreeLookModule(this);
             }
@@ -653,7 +659,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Aimbot", "Automatically aims at players & mobs.", Category.CHEATS, GLFW.GLFW_KEY_H) {            private int cooldownTicks;
+        register(new Module("Aimbot", "Automatically aims at players & mobs.", Category.CHEATS, InputConstants.KEY_H) {            private int cooldownTicks;
 
             {
                 addSetting(new ModeSetting("Targets", "Which entities to target", "Players & Mobs", List.of("Players & Mobs", "Players Only", "Mobs Only")));
@@ -713,7 +719,13 @@ public class ModuleManager {
                 assert client.gameMode != null;
                 client.gameMode.attack(client.player, target);
                 if (resetCooldown) client.player.resetAttackStrengthTicker();
+                //? if >=26.3 {
+                /*
+                client.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                */
+                //?} else {
                 client.player.swing(InteractionHand.MAIN_HAND);
+                //?}
             }
 
             private Entity findTarget(Minecraft client) {
@@ -822,7 +834,13 @@ public class ModuleManager {
                 assert client.gameMode != null;
                 client.gameMode.attack(client.player, target);
                 client.player.resetAttackStrengthTicker();
+                //? if >=26.3 {
+                /*
+                client.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                */
+                //?} else {
                 client.player.swing(InteractionHand.MAIN_HAND);
+                //?}
             }
 
             private Entity findTarget(Minecraft client) {
@@ -920,7 +938,13 @@ public class ModuleManager {
 
                 client.gameMode.attack(player, target);
                 player.resetAttackStrengthTicker();
+                //? if >=26.3 {
+                /*
+                player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                */
+                //?} else {
                 player.swing(InteractionHand.MAIN_HAND);
+                //?}
                 cooldownTicks = Math.max(1, (int) Math.round(20.0 / getCps()));
             }
 
@@ -1386,7 +1410,7 @@ public class ModuleManager {
             }
         });
 
-        register(new Module("Time Changer", "Forces the client-side time of day, changing the sky and lighting just for you.", Category.WORLD, GLFW.GLFW_KEY_T) {
+        register(new Module("Time Changer", "Forces the client-side time of day, changing the sky and lighting just for you.", Category.WORLD, InputConstants.KEY_T) {
             {
                 addSetting(new ModeSetting("Preset", "Time of day preset", "Noon", List.of("Custom", "Sunrise", "Morning", "Noon", "Afternoon", "Sunset", "Night", "Midnight")));
                 addSetting(new NumberSetting("Time", "Custom time of day in ticks (0-24000)", 6000.0, 0.0, 24000.0, 100.0));
@@ -2496,7 +2520,7 @@ public class ModuleManager {
 
         register(new Module("Radial Quick-Swap", "Glassmorphic 8-slice circular wheel to quickly equip tools, pearls, water, or food without scrolling.", Category.PLAYER) {
             {
-                setKeyBind(org.lwjgl.glfw.GLFW.GLFW_KEY_R);
+                setKeyBind(InputConstants.KEY_R);
                 RadialMenuState.setModule(this);
                 addSetting(new ModeSetting("Mode", "Selection layout mapping", "Smart Survival", List.of("Smart Survival", "Hotbar Slots (1-8)")));
                 addSetting(new NumberSetting("Radius", "Circular wheel distance in pixels", 85.0, 60.0, 130.0, 5.0));
@@ -3170,7 +3194,7 @@ public class ModuleManager {
 
         register(new Module("Tactical Ping",
                 "Apex-style 3D tactical crosshair ping marker (press hotkey, Sneak+Key to clear) identifying enemies, TNT, beds, loot, and locations.",
-                Category.WORLD, GLFW.GLFW_KEY_Z) {
+                Category.WORLD, InputConstants.KEY_Z) {
             {
                 addSetting(new NumberSetting("Duration (s)", "Seconds each tactical ping remains active", 15.0, 5.0, 60.0, 5.0));
                 addSetting(new NumberSetting("Max Range", "Maximum crosshair raycast distance in blocks", 150.0, 30.0, 250.0, 10.0));
@@ -3294,7 +3318,7 @@ public class ModuleManager {
 
         register(new Module("Slot Lock",
                 "Lock hotbar, inventory, armor, or offhand slots (press hotkey while hovering a slot or holding it in-game) so you never accidentally drop, move, or swap prized items.",
-                Category.PLAYER, GLFW.GLFW_KEY_L) {
+                Category.PLAYER, InputConstants.KEY_L) {
             {
                 SlotLockState.setModule(this);
                 addSetting(new BooleanSetting("Block Dropping (Q)", "Prevent dropping locked items with Q / Ctrl+Q in-world or inside containers", true));
@@ -3395,7 +3419,7 @@ public class ModuleManager {
 
         register(new Module("Crafting Calculator",
                 "Bulk Crafting Material Calculator (press hotkey in-game or while hovering any item in an inventory) showing exact raw materials, stack counts, and live inventory comparison.",
-                Category.PLAYER, GLFW.GLFW_KEY_O) {
+                Category.PLAYER, InputConstants.KEY_O) {
             {
                 CraftingCalculatorScreen.setModule(this);
                 addSetting(new BooleanSetting("Open Calculator", "Click to open the Crafting Material Calculator immediately", false));
@@ -3486,7 +3510,7 @@ public class ModuleManager {
 
         register(new Module("World Map",
                 "Fullscreen zoomable & pannable interactive World Map (Hotkey: M) that caches explored terrain per world/dimension, displays Waypoints & players, shows biome & coords under cursor, and supports right-click Waypoint creation.",
-                Category.WORLD, GLFW.GLFW_KEY_M) {
+                Category.WORLD, InputConstants.KEY_M) {
             {
                 WorldMapManager.setModule(this);
                 addSetting(new BooleanSetting("Open World Map", "Click to open the Fullscreen Interactive World Map immediately", false));
@@ -3532,7 +3556,7 @@ public class ModuleManager {
 
         register(new Module("Storage Finder",
                 "Automatically indexes opened Chests, Double Chests, Barrels, Shulker Boxes (including nested Shulker items), Hoppers, and Dispensers — press X to search any item, enchant, or potion and highlight matching containers in 3D.",
-                Category.WORLD, GLFW.GLFW_KEY_X) {
+                Category.WORLD, InputConstants.KEY_X) {
             {
                 StorageFinderManager.setModule(this);
                 addSetting(new BooleanSetting("Open Storage Finder", "Click to open the Base Storage Search overlay immediately", false));
@@ -3570,7 +3594,7 @@ public class ModuleManager {
 
         register(new Module("Death History",
                 "Persistent per-world timeline logging every death — killer/cause, coordinates, dimension, lost XP, and a full visual snapshot of dropped armor & inventory items with 1-click Waypoint restore (Hotkey: ]).",
-                Category.PLAYER, GLFW.GLFW_KEY_RIGHT_BRACKET) {
+                Category.PLAYER, InputConstants.KEY_RBRACKET) {
             {
                 DeathHistoryManager.setModule(this);
                 addSetting(new BooleanSetting("Open Death History", "Click to open the Death History & Loot Log immediately", false));
@@ -3594,7 +3618,7 @@ public class ModuleManager {
 
         register(new Module("Sign Templates",
                 "Adds Copy, Paste, Save, Templates, and Clear controls to the Sign Editor plus a quick-copy hotkey ([) when aiming at any placed Sign (front or back).",
-                Category.WORLD, GLFW.GLFW_KEY_LEFT_BRACKET) {
+                Category.WORLD, InputConstants.KEY_LBRACKET) {
             {
                 SignTemplatesManager.setModule(this);
                 addSetting(new BooleanSetting("Show Sign Editor Bar", "Display the glassmorphic Copy/Paste/Templates toolbar inside the Sign Editor", true));
@@ -3616,7 +3640,7 @@ public class ModuleManager {
 
         register(new Module("Lag Inspector",
                 "Pinpoints FPS killers in your base or server lobby by breaking down loaded Entities, Block Entities, and Hottest Chunks with 1-click 3D hotspot highlighting (Hotkey: ;).",
-                Category.WORLD, GLFW.GLFW_KEY_SEMICOLON) {
+                Category.WORLD, InputConstants.KEY_SEMICOLON) {
             {
                 LagInspectorManager.setModule(this);
                 addSetting(new BooleanSetting("Open Lag Inspector", "Click to scan and open the Lag & Entity Hotspot Inspector immediately", false));
@@ -3678,7 +3702,7 @@ public class ModuleManager {
 
         register(new Module("Mob Cap & Spheres",
                 "Displays live nearby Hostile/Passive/Water/Ambient mob counts against Minecraft's mob caps (70/10/25/15) and draws 3D 24m no-spawn, 32m random-despawn, and 128m instant-despawn spheres around you or a pinned AFK spot (press ' to pin/unpin).",
-                Category.WORLD, GLFW.GLFW_KEY_APOSTROPHE) {
+                Category.WORLD, InputConstants.KEY_APOSTROPHE) {
             {
                 MobCapState.setModule(this);
                 addSetting(new BooleanSetting("Show Mob Cap HUD", "Display the live local mob cap progress card on your HUD", true));
@@ -3797,7 +3821,7 @@ public class ModuleManager {
         List<Module> hold = new ArrayList<>();
         for (int i = 0, len = modules.size(); i < len; i++) {
             Module m = modules.get(i);
-            if (m.getKeyBind() != GLFW.GLFW_KEY_UNKNOWN || m.isHoldKey()) {
+            if (m.getKeyBind() != InputCompat.KEY_UNKNOWN || m.isHoldKey()) {
                 bound.add(m);
             }
             if (m.isHoldKey()) {
@@ -3839,8 +3863,8 @@ public class ModuleManager {
             }
             int key = module.getKeyBind();
             boolean down = false;
-            if (key != GLFW.GLFW_KEY_UNKNOWN) {
-                down = InputConstants.isKeyDown(client.getWindow(), key);
+            if (key != InputCompat.KEY_UNKNOWN) {
+                down = InputCompat.isKeyDown(client.getWindow(), key);
             }
             boolean pressed = down && !module.isKeyDownLastTick();
             if (module.isHoldKey()) {

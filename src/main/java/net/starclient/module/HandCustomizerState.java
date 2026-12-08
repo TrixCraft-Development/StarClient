@@ -2,6 +2,7 @@ package net.starclient.module;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.starclient.util.PoseCompat;
 
 public final class HandCustomizerState {
     private static boolean active;
@@ -58,13 +59,13 @@ public final class HandCustomizerState {
         if (isMainHand) {
             poseStack.translate((float) mainX, (float) mainY, (float) mainZ);
             if (Math.abs(mainYaw) > 0.01) {
-                poseStack.mulPose(Axis.YP.rotationDegrees((float) mainYaw));
+                PoseCompat.rotateDegrees(poseStack, Axis.YP, (float) mainYaw);
             }
             if (Math.abs(mainPitch) > 0.01) {
-                poseStack.mulPose(Axis.XP.rotationDegrees((float) mainPitch));
+                PoseCompat.rotateDegrees(poseStack, Axis.XP, (float) mainPitch);
             }
             if (Math.abs(mainRoll) > 0.01) {
-                poseStack.mulPose(Axis.ZP.rotationDegrees((float) mainRoll));
+                PoseCompat.rotateDegrees(poseStack, Axis.ZP, (float) mainRoll);
             }
             if (Math.abs(mainScale - 1.0) > 0.001) {
                 float s = (float) mainScale;
@@ -78,13 +79,13 @@ public final class HandCustomizerState {
             poseStack.translate((float) tx, (float) ty, (float) tz);
             if (mirrorOffhand) {
                 if (Math.abs(mainYaw) > 0.01) {
-                    poseStack.mulPose(Axis.YP.rotationDegrees((float) -mainYaw));
+                    PoseCompat.rotateDegrees(poseStack, Axis.YP, (float) -mainYaw);
                 }
                 if (Math.abs(mainPitch) > 0.01) {
-                    poseStack.mulPose(Axis.XP.rotationDegrees((float) mainPitch));
+                    PoseCompat.rotateDegrees(poseStack, Axis.XP, (float) mainPitch);
                 }
                 if (Math.abs(mainRoll) > 0.01) {
-                    poseStack.mulPose(Axis.ZP.rotationDegrees((float) -mainRoll));
+                    PoseCompat.rotateDegrees(poseStack, Axis.ZP, (float) -mainRoll);
                 }
             }
             if (Math.abs(sc - 1.0) > 0.001) {

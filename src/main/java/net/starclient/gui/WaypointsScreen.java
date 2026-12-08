@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -13,7 +15,6 @@ import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.module.WaypointsState;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
@@ -604,12 +605,12 @@ public class WaypointsScreen extends Screen {
     public boolean keyPressed(@NonNull KeyEvent event) {
         int key = event.key();
         if (bindingQuickKey) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 bindingQuickKey = false;
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
-                WaypointsState.setQuickAddKey(GLFW.GLFW_KEY_UNKNOWN);
+            if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE) {
+                WaypointsState.setQuickAddKey(InputCompat.KEY_UNKNOWN);
                 bindingQuickKey = false;
                 return true;
             }
@@ -618,12 +619,12 @@ public class WaypointsScreen extends Screen {
             return true;
         }
 
-        if (this.editorOpen && key == GLFW.GLFW_KEY_ENTER) {
+        if (this.editorOpen && key == InputConstants.KEY_RETURN) {
             saveEditorWaypoint();
             return true;
         }
 
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (this.editorOpen) {
                 this.editorOpen = false;
                 this.editingWaypoint = null;
@@ -656,14 +657,14 @@ public class WaypointsScreen extends Screen {
     }
 
     private static String keyName(int key) {
-        String name = GLFW.glfwGetKeyName(key, 0);
+        String name = InputCompat.getKeyName(key);
         if (name != null) return name.toUpperCase(Locale.ROOT);
         return switch (key) {
-            case GLFW.GLFW_KEY_INSERT -> "INS";
-            case GLFW.GLFW_KEY_HOME -> "HOME";
-            case GLFW.GLFW_KEY_END -> "END";
-            case GLFW.GLFW_KEY_PAGE_UP -> "PGUP";
-            case GLFW.GLFW_KEY_PAGE_DOWN -> "PGDN";
+            case InputConstants.KEY_INSERT -> "INS";
+            case InputConstants.KEY_HOME -> "HOME";
+            case InputConstants.KEY_END -> "END";
+            case InputConstants.KEY_PAGEUP -> "PGUP";
+            case InputConstants.KEY_PAGEDOWN -> "PGDN";
             default -> "K" + key;
         };
     }

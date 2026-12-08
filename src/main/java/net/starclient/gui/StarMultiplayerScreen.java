@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -29,7 +30,6 @@ import net.starclient.StarClient;
 import net.starclient.friend.FriendManager;
 import net.starclient.module.ServerMetadataManager;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1019,7 +1019,7 @@ public class StarMultiplayerScreen extends Screen {
 
     @Override
     public boolean mouseDragged(@NonNull MouseButtonEvent event, double dx, double dy) {
-        if (this.modalMode == ModalMode.NONE && this.dragSourceServerIndex >= 0 && event.button() == 0) {
+        if (this.modalMode == ModalMode.NONE && this.dragSourceServerIndex >= 0 && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (Math.abs(event.y() - this.dragStartY) > 6.0) {
                 this.draggingActive = true;
             }
@@ -1078,23 +1078,23 @@ public class StarMultiplayerScreen extends Screen {
     public boolean keyPressed(@NonNull KeyEvent event) {
         int key = event.key();
         if (this.modalMode != ModalMode.NONE) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 closeModal();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 saveModal();
                 return true;
             }
             return super.keyPressed(event);
         }
 
-        if (key == GLFW.GLFW_KEY_F5) {
+        if (key == InputConstants.KEY_F5) {
             pingAllServers();
             playClick();
             return true;
         }
-        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)
+        if ((key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)
                 && (this.searchBox == null || !this.searchBox.isFocused())
                 && this.selectedServer != null) {
             joinServer(this.selectedServer);

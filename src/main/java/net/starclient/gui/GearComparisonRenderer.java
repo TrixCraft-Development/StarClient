@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -28,7 +29,6 @@ import net.starclient.module.Module;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ModeSetting;
 import net.starclient.setting.Setting;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -575,12 +575,12 @@ public final class GearComparisonRenderer {
         Window window = client.getWindow();
         String keyMode = getMode("Compare Key", "Shift");
         return switch (keyMode) {
-            case "Ctrl" -> InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL)
-                    || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
-            case "Alt" -> InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_ALT)
-                    || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_ALT);
-            default -> InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SHIFT)
-                    || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SHIFT);
+            case "Ctrl" -> InputCompat.isKeyDown(window, InputConstants.KEY_LCONTROL)
+                    || InputCompat.isKeyDown(window, InputConstants.KEY_RCONTROL);
+            case "Alt" -> InputCompat.isKeyDown(window, InputConstants.KEY_LALT)
+                    || InputCompat.isKeyDown(window, InputConstants.KEY_RALT);
+            default -> InputCompat.isKeyDown(window, InputConstants.KEY_LSHIFT)
+                    || InputCompat.isKeyDown(window, InputConstants.KEY_RSHIFT);
         };
     }
 

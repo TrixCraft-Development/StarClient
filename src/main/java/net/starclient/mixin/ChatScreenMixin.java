@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -14,7 +15,6 @@ import net.starclient.StarClient;
 import net.starclient.gui.ChatSearchOverlay;
 import net.starclient.gui.GuiRenderUtils;
 import net.starclient.module.ChatCalculatorState;
-import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -97,7 +97,7 @@ public abstract class ChatScreenMixin extends Screen {
             return;
         }
         if (this.input == null || !ChatCalculatorState.isTabToInsert()) return;
-        if (event.key() != GLFW.GLFW_KEY_TAB) return;
+        if (event.key() != InputConstants.KEY_TAB) return;
 
         Minecraft mc = Minecraft.getInstance();
         ChatCalculatorState.CalcResult res = ChatCalculatorState.evaluate(mc, this.input.getValue());

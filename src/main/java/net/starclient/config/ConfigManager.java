@@ -7,12 +7,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Util;
 import net.starclient.StarClient;
 import net.starclient.StartupOptimizer;
 import net.starclient.changelog.ChangelogManager;
 import net.starclient.gui.ToastNotificationManager;
 import net.starclient.module.Module;
+import net.starclient.setting.*;
+import net.starclient.util.PlatformCompat;
 import net.starclient.setting.BannedWordListSetting;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.FriendListSetting;
@@ -732,7 +733,7 @@ public class ConfigManager {
             if (!backupsDir.exists()) {
                 backupsDir.mkdirs();
             }
-            Util.getPlatform().openFile(backupsDir);
+            PlatformCompat.openFile(backupsDir);
             ToastNotificationManager.pushToast(
                     "config:backupdir",
                     "Backups Folder Opened",

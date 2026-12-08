@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Minecraft;
@@ -21,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FileUtil;
 import net.minecraft.util.Util;
+import net.starclient.util.PlatformCompat;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -34,7 +36,6 @@ import net.starclient.StarClient;
 import net.starclient.module.CreateWorldPrewarmer;
 import net.starclient.module.WorldMetadataManager;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -926,7 +927,7 @@ public class StarSingleplayerScreen extends Screen {
 
     @Override
     public boolean mouseDragged(@NonNull MouseButtonEvent event, double dx, double dy) {
-        if (this.modalMode == ModalMode.NONE && this.dragLevelId != null && event.button() == 0) {
+        if (this.modalMode == ModalMode.NONE && this.dragLevelId != null && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (Math.abs(event.y() - this.dragStartY) > 6.0) {
                 this.draggingActive = true;
             }
@@ -965,22 +966,22 @@ public class StarSingleplayerScreen extends Screen {
     public boolean keyPressed(@NonNull KeyEvent event) {
         int key = event.key();
         if (this.modalMode != ModalMode.NONE) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 closeModal();
                 return true;
             }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 saveModal();
                 return true;
             }
             return super.keyPressed(event);
         }
-        if (key == GLFW.GLFW_KEY_F5) {
+        if (key == InputConstants.KEY_F5) {
             reloadWorlds();
             playClick();
             return true;
         }
-        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)
+        if ((key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)
                 && (this.searchBox == null || !this.searchBox.isFocused())
                 && this.selectedWorld != null
                 && this.selectedWorld.primaryActionActive()) {
@@ -1059,7 +1060,7 @@ public class StarSingleplayerScreen extends Screen {
         }
         if (id.startsWith("w_open_")) {
             String lvlId = id.substring("w_open_".length());
-            Util.getPlatform().openPath(client.getLevelSource().getLevelPath(lvlId));
+            PlatformCompat.openPath(client.getLevelSource().getLevelPath(lvlId));
             return true;
         }
         if (id.startsWith("w_backup_")) {

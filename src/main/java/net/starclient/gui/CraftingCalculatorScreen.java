@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -28,7 +30,6 @@ import net.starclient.module.Module;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.Setting;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -115,9 +116,9 @@ public class CraftingCalculatorScreen extends Screen {
     }
 
     public static int getHotkey() {
-        if (module == null) return GLFW.GLFW_KEY_O;
+        if (module == null) return InputConstants.KEY_O;
         int k = module.getKeyBind();
-        return k == GLFW.GLFW_KEY_UNKNOWN ? GLFW.GLFW_KEY_O : k;
+        return k == InputCompat.KEY_UNKNOWN ? InputConstants.KEY_O : k;
     }
 
     public static void onTick(Minecraft client, Module mod) {
@@ -697,7 +698,7 @@ public class CraftingCalculatorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
         double mx = event.x();
@@ -865,7 +866,7 @@ public class CraftingCalculatorScreen extends Screen {
 
     @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }

@@ -71,8 +71,15 @@ public abstract class GameRendererFreeLookMixin {
     @Unique
     private long starclient$lastFrameNanos;
 
+    //? if >=26.3 {
+    /*
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+    private void hideHandDuringFreeLook(CallbackInfo ci) {
+    */
+    //?} else {
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void hideHandDuringFreeLook(CameraRenderState cameraState, float deltaPartialTick, Matrix4fc modelViewMatrix, CallbackInfo ci) {
+    //?}
         if (FreeLookState.isActive()) {
             ci.cancel();
         }
@@ -85,8 +92,15 @@ public abstract class GameRendererFreeLookMixin {
         }
     }
 
+    //? if >=26.3 {
+    /*
+    @Inject(method = "extractCamera", at = @At("RETURN"))
+    private void starclient$customizeCameraFogState(DeltaTracker deltaTracker, float partialTicks, CallbackInfo ci) {
+    */
+    //?} else {
     @Inject(method = "extractCamera", at = @At("RETURN"))
     private void starclient$customizeCameraFogState(DeltaTracker deltaTracker, float worldPartialTicks, float cameraEntityPartialTicks, CallbackInfo ci) {
+    //?}
         if (!FogCustomizerState.isActive() || this.gameRenderState == null) {
             return;
         }
@@ -115,8 +129,15 @@ public abstract class GameRendererFreeLookMixin {
         }
     }
 
+    //? if >=26.3 {
+    /*
+    @Inject(method = "renderLevel()V", at = @At("TAIL"))
+    private void starclient$applyMotionBlur(CallbackInfo ci) {
+    */
+    //?} else {
     @Inject(method = "renderLevel", at = @At("TAIL"))
     private void starclient$applyMotionBlur(DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
         if (!MotionBlurState.isActive() || this.minecraft.level == null || this.mainCamera == null) {
             this.starclient$smoothedDegPerSec = 0.0F;
             this.starclient$lastFrameNanos = 0L;

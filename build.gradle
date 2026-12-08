@@ -3,8 +3,15 @@ plugins {
     id 'maven-publish'
 }
 
-version = project.mod_version
+def mcVersion = project.property('minecraft_version').toString()
+def mcDependency = (project.findProperty('mc_dependency') ?: "~${mcVersion}").toString()
+
+version = "${project.mod_version}+mc${mcVersion}"
 group = project.mod_group
+
+base {
+    archivesName = 'StarClient'
+}
 
 repositories {
     mavenCentral()
@@ -12,25 +19,39 @@ repositories {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    minecraft "com.mojang:minecraft:${mcVersion}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.property('fabric_version')}"
 
     // GSON for settings serialization
     implementation 'com.google.code.gson:gson:2.10.1'
 }
 
 processResources {
-    inputs.property "version", project.version
+    inputs.property 'version', project.version
+    inputs.property 'mc_version', mcVersion
+    inputs.property 'mc_dependency', mcDependency
+    inputs.property 'loader_version', project.loader_version
+    inputs.property 'java_version', project.java_version
 
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
+    filesMatching('fabric.mod.json') {
+        expand(
+            version: project.version,
+            mc_version: mcVersion,
+            mc_dependency: mcDependency,
+            loader_version: project.loader_version,
+            java_version: project.java_version,
+        )
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.fork = true
-    options.forkOptions.executable = "C:/Program Files/Java/jdk-25.0.3/bin/javac.exe"
+    def jdk25Javac = 'C:/Program Files/Java/jdk-25.0.3/bin/javac.exe'
+    if (file(jdk25Javac).exists()) {
+        options.fork = true
+        options.forkOptions.executable = jdk25Javac
+    }
+    options.encoding = 'UTF-8'
 }
 
 java {
@@ -38,5 +59,13 @@ java {
 }
 
 jar {
-    // Packaged as executable Fabric Mod JAR for MC 26.2 (Java 25)
+    // Packaged as executable Fabric Mod JAR for MC 26.2+ (Java 25)
+}
+
+tasks.register('buildAndCollect', Copy) {
+    group = 'starclient'
+    description = "Builds StarClient for MC ${mcVersion} and copies the JAR into root build/libs."
+    dependsOn tasks.named('build')
+    from tasks.named('jar').flatMap { it.archiveFile }
+    into rootProject.layout.buildDirectory.dir('libs')
 }

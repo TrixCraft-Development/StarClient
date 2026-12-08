@@ -1,6 +1,12 @@
 package net.starclient.mixin;
 
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
+*/
+//?} else {
 import com.mojang.blaze3d.vulkan.VulkanGpuTexture;
+//?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 

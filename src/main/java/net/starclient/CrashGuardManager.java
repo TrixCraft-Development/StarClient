@@ -291,7 +291,13 @@ public final class CrashGuardManager {
                         client.gameRenderer.gameRenderState().levelRenderState.reset();
                     }
                 }
+                //? if >=26.3 {
+                /*
+                client.gameRenderer.clearSpectatedEntityPostEffect();
+                */
+                //?} else {
                 client.gameRenderer.clearPostEffect();
+                //?}
                 client.gameRenderer.resetData();
             }
         } catch (Throwable ignored) {

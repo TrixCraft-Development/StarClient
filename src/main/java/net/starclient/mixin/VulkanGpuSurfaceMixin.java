@@ -1,6 +1,12 @@
 package net.starclient.mixin;
 
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuSurface;
+*/
+//?} else {
 import com.mojang.blaze3d.vulkan.VulkanGpuSurface;
+//?}
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.starclient.module.VulkanDlssBridge;
 import org.spongepowered.asm.mixin.Mixin;

@@ -14,6 +14,11 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
+//? if >=26.3 {
+/*
+import net.minecraft.world.level.block.entity.SignTextSlot;
+*/
+//?}
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.starclient.StarClient;
@@ -100,6 +105,22 @@ public final class SignTemplatesManager {
             return;
         }
 
+        //? if >=26.3 {
+        /*
+        SignTextSlot slot = signBe.getSlotPlayerIsFacing(client.player);
+        boolean front = slot == SignTextSlot.FRONT;
+        SignText signText = signBe.getText(slot);
+        List<Component> msgList = signText.getMessages(false);
+        String[] lines = new String[4];
+        boolean anyNonEmpty = false;
+        for (int i = 0; i < 4; i++) {
+            Component comp = i < msgList.size() ? msgList.get(i) : null;
+            String txt = comp != null ? comp.getString() : "";
+            lines[i] = txt;
+            if (!txt.isBlank()) anyNonEmpty = true;
+        }
+        */
+        //?} else {
         boolean front = signBe.isFacingFrontText(client.player);
         SignText signText = signBe.getText(front);
         String[] lines = new String[4];
@@ -110,6 +131,7 @@ public final class SignTemplatesManager {
             lines[i] = txt;
             if (!txt.isBlank()) anyNonEmpty = true;
         }
+        //?}
 
         if (!anyNonEmpty) {
             notifyHud(client, "§7That side of the Sign is blank");

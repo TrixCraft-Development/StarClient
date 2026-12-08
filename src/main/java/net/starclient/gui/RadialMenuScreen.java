@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -11,7 +13,6 @@ import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.module.RadialMenuState;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Transparent glassmorphic 8-slice radial quick-swap wheel screen.
@@ -138,7 +139,7 @@ public class RadialMenuScreen extends Screen {
 
     @Override
     public boolean keyReleased(@NonNull KeyEvent event) {
-        if (event.key() == this.triggerKey || this.triggerKey == GLFW.GLFW_KEY_UNKNOWN) {
+        if (event.key() == this.triggerKey || this.triggerKey == InputCompat.KEY_UNKNOWN) {
             executeAndClose();
             return true;
         }
@@ -147,7 +148,7 @@ public class RadialMenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(@NonNull KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             onClose();
             return true;
         }

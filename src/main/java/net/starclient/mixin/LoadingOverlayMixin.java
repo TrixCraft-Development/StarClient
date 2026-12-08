@@ -1,6 +1,12 @@
 package net.starclient.mixin;
 
+//? if >=26.3 {
+/*
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*/
+//?} else {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+//?}
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -56,7 +62,13 @@ public abstract class LoadingOverlayMixin {
             method = "extractRenderState",
             at = @At(
                     value = "INVOKE",
+                    //? if >=26.3 {
+                    /*
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"
+                    */
+                    //?} else {
                     target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"
+                    //?}
             )
     )
     private void replaceMojangLogo(
