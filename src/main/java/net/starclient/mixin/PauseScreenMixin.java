@@ -61,7 +61,16 @@ public abstract class PauseScreenMixin extends Screen {
     private AbstractWidget starclient$createGlassPill(int x, int y, int width, int height, String label, Runnable action) {
         return new AbstractWidget(x, y, width, height, Component.literal(label)) {
             @Override
+            //? if >=26.4 {
+            /*
+            protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+                int mouseX = graphics.mouseX();
+                int mouseY = graphics.mouseY();
+                float delta = graphics.partialTicks();
+            */
+            //?} else {
             protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            //?}
                 Minecraft client = Minecraft.getInstance();
                 StarClient sc = StarClient.getInstance();
                 ClientSettings cs = sc != null ? sc.getClientSettings() : null;

@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.DyeColorCompat;
+import net.starclient.util.SoundCompat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -171,7 +173,7 @@ public final class TacticalPingRenderer {
         if (client.player.isShiftKeyDown() && !ACTIVE_PINGS.isEmpty()) {
             ACTIVE_PINGS.clear();
             if (getBool(mod, "Sound Effect", true)) {
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 0.85F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 0.85F));
             }
             ToastNotificationManager.pushToast("tactical_ping", "Tactical Ping", "Cleared all active markers", "CLEAR", 0xFF94A3B8, 1600L);
             return;
@@ -299,7 +301,7 @@ public final class TacticalPingRenderer {
         AABB box = new AABB(pos).inflate(0.01);
 
         if (block instanceof BedBlock bedBlock) {
-            int rawRgb = bedBlock.getColor().getTextColor();
+            int rawRgb = DyeColorCompat.getTextColor(bedBlock.getColor());
             int bedColor = brightenDarkColor(rawRgb);
             boolean exposed = isBlockExposedToAir(level, pos);
             String title = "🛏 " + rawName + (exposed ? " (Exposed)" : "");
@@ -366,9 +368,9 @@ public final class TacticalPingRenderer {
     private static void playPingEffects(Minecraft client, Module mod, PingEntry entry) {
         if (getBool(mod, "Sound Effect", true)) {
             if (entry.category.urgentSound) {
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.45F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.45F));
             } else {
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.15F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.15F));
             }
         }
 
@@ -407,8 +409,8 @@ public final class TacticalPingRenderer {
         for (PingEntry entry : ACTIVE_PINGS) {
             long ageMs = Math.max(0L, now - entry.createdAtMs);
             long remainingMs = Math.max(0L, entry.durationMs - ageMs);
-            float lifeFraction = entry.durationMs > 0 ? Mth.clamp(remainingMs / (float) entry.durationMs, 0.0F, 1.0F) : 1.0F;
-            float fadeOutAlpha = remainingMs < 600L ? Mth.clamp(remainingMs / 600.0F, 0.0F, 1.0F) : 1.0F;
+            float lifeFraction = entry.durationMs > 0 ? Math.clamp(remainingMs / (float) entry.durationMs, 0.0F, 1.0F) : 1.0F;
+            float fadeOutAlpha = remainingMs < 600L ? Math.clamp(remainingMs / 600.0F, 0.0F, 1.0F) : 1.0F;
             if (fadeOutAlpha <= 0.03F) continue;
 
             int baseColor = resolvePingColor(mod, entry);

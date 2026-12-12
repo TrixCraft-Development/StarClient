@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -172,7 +173,7 @@ public final class KeywordAlertsState {
             default -> SoundEvents.NOTE_BLOCK_PLING.value();
         };
         float pitch = "Level Up".equals(type) ? 1.0F : 1.35F;
-        client.execute(() -> client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch)));
+        client.execute(() -> client.getSoundManager().play(SoundCompat.forUI(sound, pitch)));
     }
 
     private static boolean isOwnPlayerMessage(String plain) {

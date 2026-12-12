@@ -5,6 +5,8 @@ import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.starclient.StarClient;
+import net.starclient.cosmetics.BadgeRegistry;
+import net.starclient.cosmetics.CosmeticManager;
 import net.starclient.friend.FriendManager;
 import net.starclient.module.NickToolState;
 import net.starclient.rank.Rank;
@@ -42,7 +44,16 @@ public abstract class NickTabMixin {
         if (FriendManager.isShowFriendBadge() && FriendManager.isFriend(info.getProfile().name())) {
             int fRgb = FriendManager.getFriendRgb();
             Component badge = Component.literal(FriendManager.getFriendBadgePrefix()).withStyle(style -> style.withColor(fRgb));
-            cir.setReturnValue(Component.literal("").append(badge).append(current));
+            current = Component.literal("").append(badge).append(current);
+            cir.setReturnValue(current);
+        }
+        if (client.player != null && mod != null && mod.getCosmeticManager() != null) {
+            boolean isSelf = info.getProfile().id().equals(client.player.getUUID());
+            String badgeId = mod.getCosmeticManager().getEffectiveBadge(info.getProfile().id(), info.getProfile().name(), isSelf);
+            Component cosmeticBadge = BadgeRegistry.buildBadgeComponent(badgeId);
+            if (cosmeticBadge != null) {
+                cir.setReturnValue(Component.literal("").append(current).append(Component.literal(" ")).append(cosmeticBadge));
+            }
         }
     }
 }

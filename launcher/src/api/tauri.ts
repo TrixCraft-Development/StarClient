@@ -31,6 +31,7 @@ import type {
   StarClientModuleProfile,
   StarCoinsBundlePurchaseResponse,
   StarCosmeticsBundle,
+  StarPassState,
   StartupTiming,
   SystemInfo,
   WardrobeSkin,
@@ -85,6 +86,11 @@ export const launcherApi = {
   openProfileFolder: (profileId: string) => invoke<void>('open_profile_folder', { profileId }),
   openDlssFolder: (profileId: string) => invoke<void>('open_dlss_folder', { profileId }),
   openLauncherDataFolder: () => invoke<void>('open_launcher_data_folder'),
+  disableProfileMod: (profileId: string, jarFilename: string) =>
+    invoke<string>('disable_profile_mod', { profileId, jarFilename }),
+  updateProfileRam: (profileId: string, ramMb: number) =>
+    invoke<Profile>('update_profile_ram', { profileId, ramMb }),
+  openCrashLogFile: (path: string) => invoke<void>('open_crash_log_file', { path }),
   openExternalUrl: (url: string) => openUrl(url),
 
   getSettings: () => invoke<LauncherSettings>('get_settings'),
@@ -204,6 +210,26 @@ export const launcherApi = {
     }),
   getStarclientStoreUrl: (profileId: string) =>
     invoke<string>('cmd_get_starclient_store_url', { profileId }),
+  getStarPassState: (profileId: string, accountUuid: string) =>
+    invoke<StarPassState>('get_star_pass_state', { profileId, accountUuid }),
+  claimStarPassReward: (
+    profileId: string,
+    accountUuid: string,
+    tierNumber: number,
+    premiumTrack: boolean,
+  ) =>
+    invoke<StarPassState>('claim_star_pass_reward', {
+      profileId,
+      accountUuid,
+      tierNumber,
+      premiumTrack,
+    }),
+  claimAllStarPassRewards: (profileId: string, accountUuid: string) =>
+    invoke<StarPassState>('claim_all_star_pass_rewards', { profileId, accountUuid }),
+  buyStarPassPremium: (profileId: string, accountUuid: string) =>
+    invoke<StarPassState>('buy_star_pass_premium', { profileId, accountUuid }),
+  buyStarPassTierSkip: (profileId: string, accountUuid: string) =>
+    invoke<StarPassState>('buy_star_pass_tier_skip', { profileId, accountUuid }),
 
   // Milestone 4
   listWorlds: (profileId: string) => invoke<WorldSummary[]>('cmd_list_worlds', { profileId }),

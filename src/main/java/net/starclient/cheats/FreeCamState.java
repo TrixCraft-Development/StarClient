@@ -1,4 +1,6 @@
-package net.starclient.module;
+package net.starclient.cheats;
+
+import net.starclient.module.Module;
 
 public final class FreeCamState {
     private static Module freeCamModule;

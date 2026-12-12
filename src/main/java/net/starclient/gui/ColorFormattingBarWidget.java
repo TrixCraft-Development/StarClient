@@ -96,7 +96,16 @@ public class ColorFormattingBarWidget extends AbstractWidget {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
+    */
+    //?} else {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    //?}
         Minecraft client = Minecraft.getInstance();
         Font font = client.font;
         StarClient sc = StarClient.getInstance();

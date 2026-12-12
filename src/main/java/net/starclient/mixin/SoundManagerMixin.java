@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -55,7 +56,7 @@ public abstract class SoundManagerMixin {
                     // Play classic 1.8 ding (XP orb pickup chime at pitch 0.5F)
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.player != null) {
-                        this.play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.5F));
+                        this.play(SoundCompat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.5F));
                     }
                 } finally {
                     starclient$playingDing = false;

@@ -49,7 +49,13 @@ public final class FogCustomizerState {
             return;
         }
 
+        //? if >=26.4 {
+        /*
+        FogType fluid = camera.getFogType();
+        */
+        //?} else {
         FogType fluid = camera.getFluidInCamera();
+        //?}
         if (fluid == FogType.WATER) {
             if (isBool("Disable Water Fog", true)) {
                 pushFogFar(fog);

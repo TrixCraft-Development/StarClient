@@ -7,7 +7,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
+//? if >=26.4 {
+/*
+import net.minecraft.client.gui.GuiPipeline;
+*/
+//?} else {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,6 +42,11 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+//? if >=26.4 {
+/*
+import org.spongepowered.asm.mixin.injection.Redirect;
+*/
+//?}
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Hud.class)
@@ -68,7 +79,13 @@ public abstract class HudMixin {
     }
 
     @Inject(method = "extractItemHotbar", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$renderSlotLockHotbarIcons(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void starclient$renderSlotLockHotbarIcons(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
             SlotLockState.renderHotbarOverlays(graphics, client.player);
@@ -86,7 +103,13 @@ public abstract class HudMixin {
             Identifier.withDefaultNamespace("hud/crosshair_attack_indicator_progress");
 
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
+    //? if >=26.4 {
+    /*
+    private void hideVanillaEffects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void hideVanillaEffects(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
         StarClient mod = StarClient.getInstance();
         if (mod == null || mod.getModuleManager() == null) return;
         Module potions = mod.getModuleManager().getModuleByName("Potion Effects");
@@ -110,7 +133,13 @@ public abstract class HudMixin {
     }
 
     @Inject(method = "extractBossOverlay", at = @At("HEAD"), cancellable = true)
+    //? if >=26.4 {
+    /*
+    private void extractCustomBossOverlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void extractCustomBossOverlay(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
         StarClient mod = StarClient.getInstance();
         if (mod == null || mod.getModuleManager() == null) return;
         Module bossBarMod = mod.getModuleManager().getModuleByName("Boss Bar");
@@ -120,6 +149,38 @@ public abstract class HudMixin {
         }
     }
 
+    //? if >=26.4 {
+    /*
+    @Redirect(
+            method = "extractRenderState",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
+            )
+    )
+    private void extractCustomTabList(PlayerTabOverlay tabOverlay, GuiGraphicsExtractor graphics) {
+        StarClient mod = StarClient.getInstance();
+        Module tabMod = (mod != null && mod.getModuleManager() != null)
+                ? mod.getModuleManager().getModuleByName("Tab")
+                : null;
+        if (tabMod != null && tabMod.isEnabled()) {
+            Minecraft client = Minecraft.getInstance();
+            if (client.player == null) return;
+            if (client.options.keyPlayerList.isDown()) {
+                tabOverlay.setVisible(true);
+                graphics.nextStratum();
+                Scoreboard scoreboard = client.level != null ? client.level.getScoreboard() : null;
+                Objective objective = scoreboard != null ? scoreboard.getDisplayObjective(DisplaySlot.LIST) : null;
+                TabListRenderer.render(graphics, tabOverlay, scoreboard, objective, tabMod);
+            } else {
+                tabOverlay.setVisible(false);
+            }
+            return;
+        }
+        tabOverlay.extractRenderState(graphics);
+    }
+    */
+    //?} else {
     @Inject(method = "extractTabList", at = @At("HEAD"), cancellable = true)
     private void extractCustomTabList(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         StarClient mod = StarClient.getInstance();
@@ -140,9 +201,16 @@ public abstract class HudMixin {
             ci.cancel();
         }
     }
+    //?}
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    //? if >=26.4 {
+    /*
+    private void renderCustomCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void renderCustomCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
         if (!CustomCrosshairState.isActive()) return;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !client.options.getCameraType().isFirstPerson()) {
@@ -252,6 +320,17 @@ public abstract class HudMixin {
         int x = graphics.guiWidth() / 2 - 8;
         int y = graphics.guiHeight() / 2 - 7 + 16 + Math.max(0, bottomOffset - 7);
 
+        //? if >=26.4 {
+        /*
+        if (showFull) {
+            graphics.blitSprite(GuiPipeline.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_FULL_SPRITE, x, y, 16, 16);
+        } else if (strength < 1.0F) {
+            int progressWidth = (int) (strength * 17.0F);
+            graphics.blitSprite(GuiPipeline.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_BACKGROUND_SPRITE, x, y, 16, 4);
+            graphics.blitSprite(GuiPipeline.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_PROGRESS_SPRITE, 16, 4, 0, 0, x, y, progressWidth, 4);
+        }
+        */
+        //?} else {
         if (showFull) {
             graphics.blitSprite(RenderPipelines.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_FULL_SPRITE, x, y, 16, 16);
         } else if (strength < 1.0F) {
@@ -259,6 +338,7 @@ public abstract class HudMixin {
             graphics.blitSprite(RenderPipelines.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_BACKGROUND_SPRITE, x, y, 16, 4);
             graphics.blitSprite(RenderPipelines.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_PROGRESS_SPRITE, 16, 4, 0, 0, x, y, progressWidth, 4);
         }
+        //?}
     }
 
     @Unique

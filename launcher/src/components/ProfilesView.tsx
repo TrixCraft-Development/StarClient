@@ -239,9 +239,15 @@ export function ProfilesView({
                     </div>
 
                     {p.starClientCompatible && (
-                      <span className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 flex items-center gap-1 shrink-0">
+                      <span
+                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1 shrink-0 ${
+                          p.starClientEdition === 'lite'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25'
+                            : 'bg-sky-500/15 text-sky-300 border-sky-400/25'
+                        }`}
+                      >
                         <Sparkles className="w-3 h-3" />
-                        Star Client
+                        {p.starClientEdition === 'lite' ? 'Lite' : 'Full'}
                       </span>
                     )}
                   </div>
@@ -425,22 +431,49 @@ export function ProfilesView({
               />
             </div>
 
-            {/* Star Client Dev Sync */}
+            {/* Star Client Edition & Dev Sync */}
             {editing.starClientCompatible && (
-              <label className="flex items-center justify-between p-3 rounded-xl surface-subtle cursor-pointer">
-                <div>
-                  <div className="text-xs font-semibold text-white">Auto-Sync Dev StarClient Jar</div>
-                  <div className="text-[11px] text-slate-400">
-                    Copies latest build/libs/StarClient-*.jar into mods/ before launch
+              <div className="space-y-2.5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-300">Star Client Build Edition</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => setEditing({ ...editing, starClientEdition: 'full' })}
+                      className={`py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        (editing.starClientEdition ?? 'full') === 'full'
+                          ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
+                          : 'surface-subtle text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      Star Client Full
+                    </button>
+                    <button
+                      onClick={() => setEditing({ ...editing, starClientEdition: 'lite' })}
+                      className={`py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        editing.starClientEdition === 'lite'
+                          ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                          : 'surface-subtle text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      🛡 Star Client Lite
+                    </button>
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={editing.autoSyncDevJar}
-                  onChange={(e) => setEditing({ ...editing, autoSyncDevJar: e.target.checked })}
-                  className="w-4 h-4 accent-sky-400"
-                />
-              </label>
+                <label className="flex items-center justify-between p-3 rounded-xl surface-subtle cursor-pointer">
+                  <div>
+                    <div className="text-xs font-semibold text-white">Auto-Sync Dev StarClient Jar</div>
+                    <div className="text-[11px] text-slate-400">
+                      Copies latest build/libs/StarClient-{(editing.starClientEdition ?? 'full') === 'lite' ? 'Lite' : 'Full'}-*.jar into mods/ before launch
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={editing.autoSyncDevJar}
+                    onChange={(e) => setEditing({ ...editing, autoSyncDevJar: e.target.checked })}
+                    className="w-4 h-4 accent-sky-400"
+                  />
+                </label>
+              </div>
             )}
 
             {/* Vulkan / DLSS Setup Helper */}

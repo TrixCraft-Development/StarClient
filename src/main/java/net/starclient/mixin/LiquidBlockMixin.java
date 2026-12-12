@@ -22,11 +22,22 @@ public abstract class LiquidBlockMixin {
             BlockState adjacentState,
             Direction side,
             CallbackInfoReturnable<Boolean> cir) {
+        //? if >=26.4 {
+        /*
+        if (PerformanceState.isExpandedFaceCulling()
+                && side != Direction.UP
+                && (adjacentState.getFluidState().getType() == state.getFluidState().getType()
+                        || (adjacentState.canOcclude() && adjacentState.isSolidRender()))) {
+            cir.setReturnValue(true);
+        }
+        */
+        //?} else {
         if (PerformanceState.isExpandedFaceCulling()
                 && side != Direction.UP
                 && (adjacentState.getFluidState().getType().isSame(state.getFluidState().getType())
                         || (adjacentState.canOcclude() && adjacentState.isSolidRender()))) {
             cir.setReturnValue(true);
         }
+        //?}
     }
 }

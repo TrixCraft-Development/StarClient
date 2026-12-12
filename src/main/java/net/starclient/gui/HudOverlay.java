@@ -1,10 +1,18 @@
 package net.starclient.gui;
 
+import net.starclient.util.InputCompat;
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.AbstractClientPlayer;
+//? if >=26.4 {
+/*
+import net.minecraft.client.gui.GuiPipeline;
+*/
+//?} else {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -14,14 +22,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
+import net.starclient.BuildEdition;
 import net.starclient.StarClient;
-import net.starclient.module.ChestEspState;
 import net.starclient.module.ClientProfiler;
 import net.starclient.module.CombatStatsTracker;
 import net.starclient.module.DurabilityGuardState;
 import net.starclient.module.Module;
 import net.starclient.module.ModuleManager;
-import net.starclient.module.OreEspState;
 import net.starclient.module.PerformanceState;
 import net.starclient.module.ServerSessionTracker;
 import net.starclient.setting.Setting;
@@ -82,7 +89,7 @@ public class HudOverlay {
     private static Module mServerInfo, mMemory, mMinimap, mWorldInfo, mItemCounter, mBlockInfo;
     private static Module mPinnedNotes, mStopwatch, mSoundRadar, mTeamHealth, mBwTimers, mBwUpgrades;
     private static Module mLootFeed, mMediaHud, mBottleneckHud, mPotions, mTargetHud, mActiveMods, mKeystrokes, mArmor, mInv;
-    private static Module mEsp, mItemEsp, mChestEsp, mOreEsp, mLevelHead, mHitboxes, mTrajectories;
+    private static Module mLevelHead, mHitboxes, mTrajectories;
     private static Module mLightOverlay, mChunkBorders, mSpawnerOverlay, mBeaconHelper, mRedstoneInspector;
     private static Module mMobCap, mStorageFinder, mLagInspector, mBedDefense, mFireballAlert, mBaseAlert;
     private static Module mLowBlocks, mTntBlast, mTacticalPing, mLowHealth, mAutoReconnect;
@@ -90,8 +97,6 @@ public class HudOverlay {
     private static Setting<?> sCpsShowRight, sReachReset, sSpeedUnit, sComboReset;
     private static Setting<?> sPingJitter, sPingSpark, sSrvFreezeBanner, sSrvFreezeSound, sRecFreezeBanner;
     private static Setting<?> sClockFormat, sClockSeconds, sClockOnlyTime, sClockIcon, sClockText;
-    private static Setting<?> sChestBoxes, sChestTracers, sChestLabels;
-    private static Setting<?> sOreBoxes, sOreTracers, sOreLabels;
     private static Setting<?> sLhType, sLhColor, sLhPrefix, sLhBg, sLhDistScale, sLhSelf, sLhHypixel, sLhRange, sLhYOffset;
 
     private static void ensureModulesBound() {
@@ -130,10 +135,6 @@ public class HudOverlay {
         mKeystrokes = mm.getModuleByName("Keystrokes");
         mArmor = mm.getModuleByName("Armor HUD");
         mInv = mm.getModuleByName("Inventory HUD");
-        mEsp = mm.getModuleByName("Entity ESP");
-        mItemEsp = mm.getModuleByName("Item ESP");
-        mChestEsp = mm.getModuleByName("Chest ESP");
-        mOreEsp = mm.getModuleByName("Ore ESP");
         mLevelHead = mm.getModuleByName("Hypixel Level Head");
         mHitboxes = mm.getModuleByName("Hitboxes");
         mTrajectories = mm.getModuleByName("Trajectories");
@@ -176,16 +177,6 @@ public class HudOverlay {
             sClockOnlyTime = mClock.getSetting("Only Time");
             sClockIcon = mClock.getSetting("Show Icon");
             sClockText = mClock.getSetting("Show Text");
-        }
-        if (mChestEsp != null) {
-            sChestBoxes = mChestEsp.getSetting("Boxes");
-            sChestTracers = mChestEsp.getSetting("Tracers");
-            sChestLabels = mChestEsp.getSetting("Labels");
-        }
-        if (mOreEsp != null) {
-            sOreBoxes = mOreEsp.getSetting("Boxes");
-            sOreTracers = mOreEsp.getSetting("Tracers");
-            sOreLabels = mOreEsp.getSetting("Labels");
         }
         if (mLevelHead != null) {
             sLhType = mLevelHead.getSetting("Level Type");
@@ -783,35 +774,8 @@ public class HudOverlay {
         }
 
         long overlays3dStartNs = System.nanoTime();
-        // 7. Entity ESP (Tracer lines & highlights)
-        Module espMod = mEsp;
-        if (espMod != null && espMod.isEnabled()) {
-            EntityEsp.render(extractor, client, espMod);
-        }
-
-        // 7b. Item ESP (Dropped items highlighted with box/lines/labels)
-        Module itemEspMod = mItemEsp;
-        if (itemEspMod != null && itemEspMod.isEnabled()) {
-            ItemEsp.render(extractor, client, itemEspMod);
-        }
-
-        // 8. Chest ESP (storage blocks highlighted through walls)
-        Module chestEspMod = mChestEsp;
-        if (chestEspMod != null && chestEspMod.isEnabled()) {
-            boolean chestBoxes = sChestBoxes == null || (boolean) sChestBoxes.getValue();
-            boolean chestTracers = sChestTracers == null || (boolean) sChestTracers.getValue();
-            boolean chestLabels = sChestLabels == null || (boolean) sChestLabels.getValue();
-            ChestEsp.render(extractor, client, ChestEspState.getEntries(), chestBoxes, chestTracers, chestLabels);
-        }
-
-        // 9. Ore ESP (ore blocks highlighted through walls)
-        Module oreEspMod = mOreEsp;
-        if (oreEspMod != null && oreEspMod.isEnabled()) {
-            boolean oreBoxes = sOreBoxes == null || (boolean) sOreBoxes.getValue();
-            boolean oreTracers = sOreTracers == null || (boolean) sOreTracers.getValue();
-            boolean oreLabels = sOreLabels == null || (boolean) sOreLabels.getValue();
-            OreEsp.render(extractor, client, OreEspState.getEntries(), oreBoxes, oreTracers, oreLabels);
-        }
+        // 7-9. Full-edition ESP Overlays (no-op in Fair-Play Lite builds)
+        BuildEdition.renderExtraOverlays(extractor, client);
 
         // 10. Hypixel Level Head (server module, drawn above players' heads)
         Module levelHeadMod = mLevelHead;
@@ -992,7 +956,7 @@ public class HudOverlay {
             hudText(extractor, client, freezeMsg, pillX + 9, pillY + 5, 0xFFFFFFFF);
             if (!freezeAlertSoundPlayed && sSrvFreezeSound != null && Boolean.TRUE.equals(sSrvFreezeSound.getValue())) {
                 freezeAlertSoundPlayed = true;
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7F));
             }
         } else {
             freezeAlertSoundPlayed = false;
@@ -1113,8 +1077,8 @@ public class HudOverlay {
     private static void updateClickCps() {
         Minecraft client = Minecraft.getInstance();
         long now = System.currentTimeMillis();
-        boolean left = client.mouseHandler.isLeftPressed();
-        boolean right = client.mouseHandler.isRightPressed();
+        boolean left = InputCompat.isLeftMouseDown(client);
+        boolean right = InputCompat.isRightMouseDown(client);
         if (left && !prevLeftDown) leftClickTimes.addLast(now);
         if (right && !prevRightDown) rightClickTimes.addLast(now);
         prevLeftDown = left;
@@ -1142,8 +1106,8 @@ public class HudOverlay {
         boolean showMouse = showMouseSetting == null || (boolean) showMouseSetting.getValue();
         if (showMouse) {
             int mbY = kY + 44;
-            drawMouse(extractor, client, "LMB", leftClickTimes.size(), kX, mbY, client.mouseHandler.isLeftPressed(), transparent, bgColor, textColor);
-            drawMouse(extractor, client, "RMB", rightClickTimes.size(), kX + 33, mbY, client.mouseHandler.isRightPressed(), transparent, bgColor, textColor);
+            drawMouse(extractor, client, "LMB", leftClickTimes.size(), kX, mbY, InputCompat.isLeftMouseDown(client), transparent, bgColor, textColor);
+            drawMouse(extractor, client, "RMB", rightClickTimes.size(), kX + 33, mbY, InputCompat.isRightMouseDown(client), transparent, bgColor, textColor);
         }
     }
 
@@ -1329,7 +1293,13 @@ public class HudOverlay {
                 GuiRenderUtils.drawRoundedOutline(extractor, pX, rowY, HudLayout.POTIONS_WIDTH, 22, 4, boxBorderColor());
             }
             Identifier sprite = Hud.getMobEffectSprite(effect.getEffect());
+            //? if >=26.4 {
+            /*
+            extractor.blitSprite(GuiPipeline.TEXTURED, sprite, pX + 3, rowY + 2, 18, 18);
+            */
+            //?} else {
             extractor.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, pX + 3, rowY + 2, 18, 18);
+            //?}
 
             String effectName = effect.getEffect().value().getDisplayName().getString();
             int amp = effect.getAmplifier();

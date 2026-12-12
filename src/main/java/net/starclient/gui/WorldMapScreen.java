@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.DynamicTextureCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -8,7 +10,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -40,7 +41,7 @@ public class WorldMapScreen extends Screen {
     private static final Identifier WORLDMAP_TEX_ID =
             Identifier.fromNamespaceAndPath(StarClient.MOD_ID, "worldmap_fullscreen_dynamic");
 
-    private static DynamicTexture dynamicTexture;
+    private static DynamicTextureCompat dynamicTexture;
     private static NativeImage nativeImage;
 
     private final Screen parent;
@@ -98,8 +99,8 @@ public class WorldMapScreen extends Screen {
     private static void ensureTexture(Minecraft client) {
         if (dynamicTexture != null && nativeImage != null) return;
         nativeImage = new NativeImage(TEX_W, TEX_H, true);
-        dynamicTexture = new DynamicTexture(() -> "starclient_worldmap", nativeImage);
-        client.getTextureManager().register(WORLDMAP_TEX_ID, dynamicTexture);
+        dynamicTexture = new DynamicTextureCompat(() -> "starclient_worldmap", nativeImage);
+        dynamicTexture.register(client.getTextureManager(), WORLDMAP_TEX_ID);
     }
 
     private void invalidateRaster() {
@@ -118,7 +119,16 @@ public class WorldMapScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float a = graphics.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    //?}
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             this.onClose();
@@ -758,7 +768,7 @@ public class WorldMapScreen extends Screen {
     }
 
     private static void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private static boolean hovered(double mx, double my, int x, int y, int w, int h) {

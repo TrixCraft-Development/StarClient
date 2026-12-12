@@ -192,7 +192,7 @@ function CosmeticVisualPreview({ preset }: { preset: StarCosmeticPreset }) {
   );
 }
 
-type CosmeticCategoryFilter = 'ALL' | 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL';
+type CosmeticCategoryFilter = 'ALL' | 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL' | 'BADGE';
 
 export function SkinStudioView({
   activeProfile,
@@ -245,6 +245,7 @@ export function SkinStudioView({
     equippedWings: null,
     equippedHeadwear: null,
     equippedTrail: null,
+    equippedBadge: null,
     trailMode: 'Always',
     capeWaveSpeed: 1.0,
     capeWaveAmplitude: 1.0,
@@ -532,6 +533,7 @@ export function SkinStudioView({
     if (cat === 'WINGS') return cosmetics.equippedWings;
     if (cat === 'HEADWEAR') return cosmetics.equippedHeadwear;
     if (cat === 'TRAIL') return cosmetics.equippedTrail;
+    if (cat === 'BADGE') return cosmetics.equippedBadge;
     return null;
   };
 
@@ -545,6 +547,7 @@ export function SkinStudioView({
     if (cat === 'WINGS') next.equippedWings = nextId;
     if (cat === 'HEADWEAR') next.equippedHeadwear = nextId;
     if (cat === 'TRAIL') next.equippedTrail = nextId;
+    if (cat === 'BADGE') next.equippedBadge = nextId;
     if (previewItem && item && previewItem.id === item.id) {
       setPreviewItem(null);
     }
@@ -582,6 +585,7 @@ export function SkinStudioView({
       if (item.category === 'WINGS') next.equippedWings = item.id;
       if (item.category === 'HEADWEAR') next.equippedHeadwear = item.id;
       if (item.category === 'TRAIL') next.equippedTrail = item.id;
+      if (item.category === 'BADGE') next.equippedBadge = item.id;
       const itemPrice = typeof item.price === 'number' ? item.price : 0;
       await saveStarCosmetics(
         next,
@@ -886,6 +890,33 @@ export function SkinStudioView({
               </div>
             )}
 
+            {(() => {
+              const activeBadgeId =
+                previewItem?.category === 'BADGE' ? previewItem.id : cosmetics.equippedBadge;
+              const badgePreset = activeBadgeId
+                ? starPresets.find((p) => p.id === activeBadgeId)
+                : null;
+              if (!badgePreset && cosmeticCategory !== 'BADGE') return null;
+              const art = badgePreset ? getNonCapeArtwork(badgePreset) : null;
+              return (
+                <div className="absolute bottom-9 left-1/2 -translate-x-1/2 px-3 py-1 rounded-lg bg-slate-950/90 border border-slate-700/70 backdrop-blur-md flex items-center gap-1.5 text-xs pointer-events-none shadow">
+                  <span className="text-amber-300">⭐</span>
+                  <span className="font-semibold text-white">
+                    {activeAccount?.username || 'Player'}
+                  </span>
+                  {art && (
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[11px] font-bold"
+                      style={{ color: art.primary, backgroundColor: `${art.secondary}99` }}
+                      title={badgePreset?.name}
+                    >
+                      {art.glyph}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] text-slate-400 pointer-events-none">
               <span>
                 {rightTab === 'painter' && paintOn3D
@@ -908,13 +939,14 @@ export function SkinStudioView({
 
           {/* Equipped Loadout Summary Strip */}
           {activeProfile && activeAccount && (
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-1.5 text-[11px] shrink-0">
+            <div className="grid grid-cols-2 xl:grid-cols-5 gap-1.5 text-[11px] shrink-0">
               {(
                 [
                   ['Cape', cosmetics.equippedCape],
                   ['Wings', cosmetics.equippedWings],
                   ['Head', cosmetics.equippedHeadwear],
                   ['Trail', cosmetics.equippedTrail],
+                  ['Badge', cosmetics.equippedBadge],
                 ] as const
               ).map(([label, equippedId]) => {
                 const match = equippedId ? starPresets.find((p) => p.id === equippedId) : null;
@@ -1463,6 +1495,7 @@ export function SkinStudioView({
                           ['WINGS', 'Wings'],
                           ['HEADWEAR', 'Headwear'],
                           ['TRAIL', 'Trails'],
+                          ['BADGE', 'Badges'],
                         ] as const
                       ).map(([cat, label]) => {
                         const count = starPresets.filter((p) => {

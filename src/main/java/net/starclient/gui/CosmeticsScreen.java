@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,6 +28,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.starclient.StarClient;
+import net.starclient.cosmetics.BadgeRegistry;
 import net.starclient.cosmetics.CapeCosmetic;
 import net.starclient.cosmetics.CosmeticEconomyManager;
 import net.starclient.cosmetics.CosmeticItem;
@@ -77,6 +80,7 @@ public class CosmeticsScreen extends Screen {
     private static final int CARD_GAP = 5;
     private static final int COLUMN_GAP = 10;
     private static final float DEFAULT_SCALE = 54.0f;
+    private static final Identifier BADGES_TEXTURE = Identifier.fromNamespaceAndPath("starclient", "textures/font/badges.png");
 
     private final Screen parent;
 
@@ -279,7 +283,16 @@ public class CosmeticsScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
         // 1. Dark semi-transparent blurred backdrop
         extractor.fill(0, 0, this.width, this.height, 0xCC090D16);
 
@@ -360,11 +373,11 @@ public class CosmeticsScreen extends Screen {
 
         // Category Tabs Bar
         CosmeticType[] types = CosmeticType.values();
-        String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "✨ Trails", "⚙ Physics"};
+        String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "✨ Trails", "🏅 Badges", "⚙ Physics"};
         int tabH = 20;
         int[] tabWidths = new int[types.length];
         for (int i = 0; i < types.length; i++) {
-            tabWidths[i] = this.font.width(shortTabNames[i]) + 12;
+            tabWidths[i] = this.font.width(shortTabNames[i]) + 8;
         }
 
         int searchBoxW = 100;
@@ -412,7 +425,7 @@ public class CosmeticsScreen extends Screen {
             this.searchBox.setY(searchY + 1);
             this.searchBox.setWidth(searchBoxW - (searchQuery.isEmpty() ? 20 : 30));
             this.searchBox.setHeight(searchH - 2);
-            this.searchBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.searchBox, extractor, mouseX, mouseY, delta);
         }
 
         // Search Clear '✕' Button
@@ -467,6 +480,15 @@ public class CosmeticsScreen extends Screen {
         GuiRenderUtils.fillRoundedRect(extractor, plusX, pillY, plusW, pillH, 4, plusHover ? 0x55FBBF24 : menuSurface());
         GuiRenderUtils.drawRoundedOutline(extractor, plusX, pillY, plusW, pillH, 4, plusHover ? 0xFFFBBF24 : menuBorder());
         GuiRenderUtils.drawCenteredText(extractor, this.font, "+", plusX + plusW / 2, pillY + 4, plusHover ? 0xFFFFFFFF : 0xFFFBBF24);
+
+        // [★ Pass] Star Pass button
+        int passX = plusX + plusW + 4;
+        String passTxt = "★ Pass";
+        int passW = this.font.width(passTxt) + 10;
+        boolean passHover = isHovered(mouseX, mouseY, passX, pillY, passW, pillH);
+        GuiRenderUtils.fillRoundedRect(extractor, passX, pillY, passW, pillH, 4, passHover ? 0x5538BDF8 : 0x2638BDF8);
+        GuiRenderUtils.drawRoundedOutline(extractor, passX, pillY, passW, pillH, 4, passHover ? 0xFF7DD3FC : 0xFF38BDF8);
+        GuiRenderUtils.drawCenteredText(extractor, this.font, passTxt, passX + passW / 2, pillY + 4, passHover ? 0xFFFFFFFF : 0xFF7DD3FC);
 
         // Rank Perk badge (right side of wallet strip)
         int rightEdge = x + width - 4;
@@ -613,6 +635,7 @@ public class CosmeticsScreen extends Screen {
             case WINGS -> cosmetics.getEquippedWings() != null;
             case HEADWEAR -> cosmetics.getEquippedHeadwear() != null;
             case TRAIL -> cosmetics.getEquippedTrail() != null;
+            case BADGE -> cosmetics.getEquippedBadge() != null;
             default -> false;
         };
     }
@@ -679,6 +702,11 @@ public class CosmeticsScreen extends Screen {
             int pX = previewBoxX + (previewBoxW - pSize) / 2;
             int pY = previewBoxY + (previewBoxH - pSize) / 2;
             extractor.blit(partTex, pX, pY, pX + pSize, pY + pSize, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.BADGE) {
+            int bSize = 22;
+            drawBadgeThumbnail(extractor, item.id(),
+                    previewBoxX + (previewBoxW - bSize) / 2,
+                    previewBoxY + (previewBoxH - bSize) / 2, bSize);
         }
 
         // Right Action Button geometry
@@ -910,6 +938,30 @@ public class CosmeticsScreen extends Screen {
         render3DPlayer(extractor, x + 4, playerViewportY, width - 8, playerViewportH,
                 previewScale, previewYaw, previewPitch, client);
 
+        // Live TAB / Nametag Badge preview pill when inspecting or wearing a Badge
+        String activeBadgeId = cosmetics != null ? cosmetics.getPreviewOrEquippedBadge() : null;
+        if (activeType == CosmeticType.BADGE || activeBadgeId != null) {
+            Rank selfRank = (StarClient.getInstance() != null && StarClient.getInstance().getRankManager() != null)
+                    ? StarClient.getInstance().getRankManager().getSelfRank() : Rank.USER;
+            String pname = NickToolState.rewriteNames(Component.literal(client.getUser().getName())).getString();
+            Component rankIcon = Component.literal("⭐").withStyle(s -> s.withColor(selfRank.getRgb()));
+            net.minecraft.network.chat.MutableComponent tagLine = Component.literal("")
+                    .append(rankIcon)
+                    .append(Component.literal(" " + pname));
+            Component badgeComp = BadgeRegistry.buildBadgeComponent(activeBadgeId);
+            if (badgeComp != null) {
+                tagLine.append(Component.literal(" ")).append(badgeComp);
+            }
+            int pillW = Math.min(width - 16, this.font.width(tagLine) + 14);
+            int pillX = pedCenterX - pillW / 2;
+            int pillY = y + 25;
+            GuiRenderUtils.fillRoundedRect(extractor, pillX, pillY, pillW, 15, 4, 0xCC0B111E);
+            GuiRenderUtils.drawRoundedOutline(extractor, pillX, pillY, pillW, 15, 4,
+                    badgeComp != null ? menuAccentAlpha(0xAA) : menuBorder());
+            int txtX = pedCenterX - this.font.width(tagLine) / 2;
+            extractor.text(this.font, tagLine, txtX, pillY + 4, 0xFFF8FAFC);
+        }
+
         // Subtitle hint / Active Locked Preview CTA at bottom of 3D Stage
         if (previewedLockedItem != null && cosmetics != null) {
             String prevName = GuiRenderUtils.truncate(this.font, "👁 " + previewedLockedItem.displayName(), width - 16);
@@ -1129,6 +1181,7 @@ public class CosmeticsScreen extends Screen {
         if (cosmetics.getEquippedWings() != null) sb.append("★ Wings ");
         if (cosmetics.getEquippedHeadwear() != null) sb.append("👑 Head ");
         if (cosmetics.getEquippedTrail() != null) sb.append("✨ Trail ");
+        if (cosmetics.getEquippedBadge() != null) sb.append("🏅 Badge ");
         return !sb.isEmpty() ? sb.toString().trim() : "None equipped";
     }
 
@@ -1195,6 +1248,8 @@ public class CosmeticsScreen extends Screen {
         } else if (item.type() == CosmeticType.TRAIL) {
             Identifier tex = resolveParticleTexture(item.id());
             extractor.blit(tex, thumbX + 8, thumbY + 9, thumbX + 26, thumbY + 27, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.BADGE) {
+            drawBadgeThumbnail(extractor, item.id(), thumbX + 7, thumbY + 8, 20);
         }
 
         int infoX = thumbX + 42;
@@ -1521,11 +1576,11 @@ public class CosmeticsScreen extends Screen {
 
             // Category Tabs
             CosmeticType[] types = CosmeticType.values();
-            String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "✨ Trails", "⚙ Physics"};
+            String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "✨ Trails", "🏅 Badges", "⚙ Physics"};
             int tabH = 20;
             int[] tabWidths = new int[types.length];
             for (int i = 0; i < types.length; i++) {
-                tabWidths[i] = this.font.width(shortTabNames[i]) + 12;
+                tabWidths[i] = this.font.width(shortTabNames[i]) + 8;
             }
             int curTabX = backBtnX + backBtnW + 8;
             int tabY = pY + (HEADER_HEIGHT - tabH) / 2;
@@ -1536,7 +1591,7 @@ public class CosmeticsScreen extends Screen {
                     this.activeType = types[i];
                     this.scroll = 0;
                     this.targetScroll = 0;
-                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     return true;
                 }
                 curTabX += tw + 3;
@@ -1578,13 +1633,13 @@ public class CosmeticsScreen extends Screen {
                         showToast("★ Premium Rank required to unlock animated capes!", 0xFFF59E0B);
                     } else {
                         this.pendingPurchaseItem = previewedLockedItem;
-                        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     }
                     return true;
                 }
                 if (isHovered(mx, my, clearX, actY, clearW, actH)) {
                     clearLockedPreview(cosmetics);
-                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+                    this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
                     return true;
                 }
             }
@@ -1639,7 +1694,7 @@ public class CosmeticsScreen extends Screen {
 
         if (isHovered(mx, my, cancelX, btnY, cancelW, btnH)) {
             this.pendingPurchaseItem = null;
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
             return true;
         }
 
@@ -1655,7 +1710,7 @@ public class CosmeticsScreen extends Screen {
                     clearLockedPreview(cosmetics);
                     equipCosmetic(cosmetics, target);
                     this.pendingPurchaseItem = null;
-                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.25F));
+                    this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.PLAYER_LEVELUP, 1.25F));
                     showToast("✓ Unlocked & equipped " + target.displayName() + "!", 0xFF34D399);
                     StarBackendClient.syncActiveAccountAsync(false, null);
                 } else {
@@ -1697,7 +1752,7 @@ public class CosmeticsScreen extends Screen {
             if (isHovered(mx, my, codeBoxX, codeBoxY, codeBoxW, codeBoxH)) {
                 Minecraft.getInstance().keyboardHandler.setClipboard(activeLinkCode);
                 StarBackendClient.openAccountInBrowser();
-                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
+                this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
                 showToast("🌐 Copied " + activeLinkCode + " & opened Website Account!", 0xFF34D399);
                 return true;
             }
@@ -1718,7 +1773,7 @@ public class CosmeticsScreen extends Screen {
         if (isHovered(mx, my, linkBtnX, wBtnY, wBtnW, wBtnH)) {
             if (!requestingLinkCode) {
                 requestingLinkCode = true;
-                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+                this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
                 StarBackendClient.requestLinkCodeAsync(res -> {
                     requestingLinkCode = false;
                     if (res != null && res.ok()) {
@@ -1733,7 +1788,7 @@ public class CosmeticsScreen extends Screen {
         }
 
         if (isHovered(mx, my, storeBtnX, wBtnY, wBtnW, wBtnH)) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
             StarBackendClient.openStoreInBrowser();
             showToast("🌐 Opening Star Client Web Store...", 0xFF38BDF8);
             return true;
@@ -1742,7 +1797,7 @@ public class CosmeticsScreen extends Screen {
         if (isHovered(mx, my, syncBtnX, wBtnY, wBtnW, wBtnH)) {
             if (!syncingBackend) {
                 syncingBackend = true;
-                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
+                this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
                 StarBackendClient.fetchGlobalRanksAsync();
                 StarBackendClient.syncActiveAccountAsync(false, feedback -> {
                     syncingBackend = false;
@@ -1775,7 +1830,7 @@ public class CosmeticsScreen extends Screen {
         if (isHovered(mx, my, copyX, btnY, copyW, btnH)) {
             String key = CosmeticManager.getActiveAccountKey();
             Minecraft.getInstance().keyboardHandler.setClipboard(key);
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.1F));
             showToast("📋 Copied Account UUID to clipboard!", 0xFF34D399);
             return true;
         }
@@ -1786,7 +1841,7 @@ public class CosmeticsScreen extends Screen {
     private void claimDailyWithFeedback() {
         CosmeticEconomyManager.DailyClaimResult res = CosmeticEconomyManager.getInstance().claimDailyRewardActive();
         if (res.claimed()) {
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.1F));
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.1F));
             showToast(String.format(Locale.ROOT, "🎁 +%,d Star Coins! (Day %d Streak 🔥)", res.coinsAwarded(), res.newStreak()), 0xFFFBBF24);
             StarBackendClient.syncActiveAccountAsync(false, null);
         } else {
@@ -1816,7 +1871,15 @@ public class CosmeticsScreen extends Screen {
         // Click balance pill or [+] opens Star Coins / Daily Streak modal
         if (isHovered(mx, my, coinPillX, pillY, coinPillW + 3 + plusW, pillH)) {
             this.showStoreModal = true;
-            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            return true;
+        }
+
+        int passX = plusX + plusW + 4;
+        int passW = this.font.width("★ Pass") + 10;
+        if (isHovered(mx, my, passX, pillY, passW, pillH)) {
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            this.minecraft.gui.setScreen(new StarPassScreen(this));
             return true;
         }
 
@@ -1837,7 +1900,7 @@ public class CosmeticsScreen extends Screen {
                 claimDailyWithFeedback();
             } else {
                 this.showStoreModal = true;
-                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
             }
             return true;
         }
@@ -1872,7 +1935,7 @@ public class CosmeticsScreen extends Screen {
                 this.shopFilter = f;
                 this.scroll = 0;
                 this.targetScroll = 0;
-                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 return true;
             }
             fx += fw + 4;
@@ -1920,7 +1983,7 @@ public class CosmeticsScreen extends Screen {
                 if (cosmetics.canEquip(item)) {
                     clearLockedPreview(cosmetics);
                     toggleEquip(cosmetics, item);
-                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     return true;
                 }
 
@@ -1940,7 +2003,7 @@ public class CosmeticsScreen extends Screen {
                         setLockedPreview(cosmetics, item);
                     }
                     this.pendingPurchaseItem = item;
-                    this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
+                    this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.05F));
                 } else {
                     toggleLockedPreview(cosmetics, item);
                 }
@@ -1958,7 +2021,7 @@ public class CosmeticsScreen extends Screen {
         } else {
             setLockedPreview(cosmetics, item);
         }
-        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private void setLockedPreview(CosmeticManager cosmetics, CosmeticItem item) {
@@ -1980,12 +2043,22 @@ public class CosmeticsScreen extends Screen {
         }
     }
 
+    private void drawBadgeThumbnail(GuiGraphicsExtractor extractor, String badgeId, int x, int y, int size) {
+        BadgeRegistry.BadgeSpec spec = BadgeRegistry.get(badgeId);
+        if (spec == null) return;
+        int slot = Math.clamp(spec.glyph() - '\uE100', 0, 15);
+        float u0 = slot / 16.0f;
+        float u1 = (slot + 1) / 16.0f;
+        extractor.blit(BADGES_TEXTURE, x, y, x + size, y + size, u0, u1, 0.0f, 1.0f);
+    }
+
     private void equipCosmetic(CosmeticManager cosmetics, CosmeticItem item) {
         switch (item.type()) {
             case CAPE -> cosmetics.setEquippedCape(item.id());
             case WINGS -> cosmetics.setEquippedWings(item.id());
             case HEADWEAR -> cosmetics.setEquippedHeadwear(item.id());
             case TRAIL -> cosmetics.setEquippedTrail(item.id());
+            case BADGE -> cosmetics.setEquippedBadge(item.id());
             default -> {}
         }
         if (StarClient.getInstance() != null && StarClient.getInstance().getConfigManager() != null) {
@@ -1999,6 +2072,7 @@ public class CosmeticsScreen extends Screen {
             case WINGS -> cosmetics.setEquippedWings(null);
             case HEADWEAR -> cosmetics.setEquippedHeadwear(null);
             case TRAIL -> cosmetics.setEquippedTrail(null);
+            case BADGE -> cosmetics.setEquippedBadge(null);
             default -> {}
         }
         if (StarClient.getInstance() != null && StarClient.getInstance().getConfigManager() != null) {
@@ -2015,6 +2089,7 @@ public class CosmeticsScreen extends Screen {
             case WINGS -> cosmetics.setEquippedWings(newId);
             case HEADWEAR -> cosmetics.setEquippedHeadwear(newId);
             case TRAIL -> cosmetics.setEquippedTrail(newId);
+            case BADGE -> cosmetics.setEquippedBadge(newId);
             default -> {}
         }
         if (StarClient.getInstance() != null && StarClient.getInstance().getConfigManager() != null) {
@@ -2029,6 +2104,7 @@ public class CosmeticsScreen extends Screen {
             case WINGS -> item.id().equalsIgnoreCase(cosmetics.getEquippedWings());
             case HEADWEAR -> item.id().equalsIgnoreCase(cosmetics.getEquippedHeadwear());
             case TRAIL -> item.id().equalsIgnoreCase(cosmetics.getEquippedTrail());
+            case BADGE -> item.id().equalsIgnoreCase(cosmetics.getEquippedBadge());
             default -> false;
         };
     }
@@ -2193,7 +2269,7 @@ public class CosmeticsScreen extends Screen {
             StarClient.getInstance().getConfigManager().saveConfig();
         }
         Minecraft client = Minecraft.getInstance();
-        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         if (this.parent != null) {
             client.gui.setScreen(this.parent);
         } else {

@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -157,8 +159,23 @@ public class StarCreateWorldScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(graphics);
+        */
+        //?} else {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        //?}
         graphics.fill(0, 0, this.width, this.height, 0x99040814);
 
         ClientSettings cs = StarClient.getInstance().getClientSettings();
@@ -265,7 +282,7 @@ public class StarCreateWorldScreen extends Screen {
         this.nameBox.setX(x + 6);
         this.nameBox.setY(ny + 17);
         this.nameBox.setWidth(w - 12);
-        this.nameBox.extractRenderState(graphics, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.nameBox, graphics, mouseX, mouseY, delta);
 
         // Game Mode & Difficulty Row
         int gy = ny + 40;
@@ -333,7 +350,7 @@ public class StarCreateWorldScreen extends Screen {
         this.noteBox.setX(x + 6);
         this.noteBox.setY(notey + 6);
         this.noteBox.setWidth(w - 12);
-        this.noteBox.extractRenderState(graphics, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.noteBox, graphics, mouseX, mouseY, delta);
     }
 
     private void renderWorldTab(
@@ -374,7 +391,7 @@ public class StarCreateWorldScreen extends Screen {
         this.seedBox.setX(x + 6);
         this.seedBox.setY(sy + 18);
         this.seedBox.setWidth(boxW - 12);
-        this.seedBox.extractRenderState(graphics, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.seedBox, graphics, mouseX, mouseY, delta);
 
         drawChipButton(graphics, "seed_random", "🎲 Random", x + boxW + 6, sy + 12, 62, 20, bgDark, surfaceHover, border, 0xFFE2E8F0, mouseX, mouseY);
         drawChipButton(graphics, "seed_bookmark", "★ Save", x + boxW + 72, sy + 12, 62, 20, accentDark, accent, accent, 0xFFFFFFFF, mouseX, mouseY);
@@ -648,7 +665,7 @@ public class StarCreateWorldScreen extends Screen {
     }
 
     private void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private record PanelBounds(int x, int y, int w, int h) {}

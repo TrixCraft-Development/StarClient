@@ -1,11 +1,11 @@
 package net.starclient.gui;
 
+import net.starclient.util.DynamicTextureCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
@@ -145,8 +145,8 @@ public final class TitleBackgroundOverlay {
         try (InputStream stream = StarClient.class.getResourceAsStream(resourcePath)) {
             if (stream != null) {
                 NativeImage image = NativeImage.read(stream);
-                DynamicTexture texture = new DynamicTexture(() -> StarClient.MOD_ID + "_title_bg", image);
-                Minecraft.getInstance().getTextureManager().register(CUSTOM_WALLPAPER_ID, texture);
+                DynamicTextureCompat texture = new DynamicTextureCompat(() -> StarClient.MOD_ID + "_title_bg", image);
+                texture.register(Minecraft.getInstance().getTextureManager(), CUSTOM_WALLPAPER_ID);
                 wallpaperRegistered = true;
             }
         } catch (Exception e) {

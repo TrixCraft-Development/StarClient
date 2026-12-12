@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -91,7 +92,7 @@ public final class LowBlocksWarningRenderer {
             default -> SoundEvents.NOTE_BLOCK_PLING.value();
         };
         float pitch = critical ? 1.6F : 1.1F;
-        client.getSoundManager().play(SimpleSoundInstance.forUI(se, pitch));
+        client.getSoundManager().play(SoundCompat.forUI(se, pitch));
     }
 
     public static void render(GuiGraphicsExtractor extractor, Minecraft client, Module mod) {

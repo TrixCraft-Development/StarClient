@@ -162,6 +162,7 @@ public class ClientStatsManager {
         if (obj.has("itemsBroken")) stats.itemsBroken = obj.get("itemsBroken").getAsLong();
         if (obj.has("blocksTraveled")) stats.blocksTraveled = obj.get("blocksTraveled").getAsDouble();
         if (obj.has("worldsCreated")) stats.worldsCreated = obj.get("worldsCreated").getAsLong();
+        if (obj.has("criticalHits")) stats.criticalHits = obj.get("criticalHits").getAsLong();
     }
 
     public void updatePlaytime(Minecraft mc) {
@@ -429,5 +430,9 @@ public class ClientStatsManager {
     public void onWorldCreated() {
         this.singleplayer.worldsCreated++;
         saveStats();
+    }
+
+    public void onCriticalHit() {
+        getActiveStats().criticalHits++;
     }
 }

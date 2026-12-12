@@ -297,8 +297,8 @@ public final class MobCapRenderer {
                 y = 12;
             }
         }
-        x = Mth.clamp(x, 6, Math.max(6, screenW - cardW - 6));
-        y = Mth.clamp(y, 6, Math.max(6, screenH - cardH - 6));
+        x = Math.clamp(x, 6, Math.max(6, screenW - cardW - 6));
+        y = Math.clamp(y, 6, Math.max(6, screenH - cardH - 6));
 
         GuiRenderUtils.drawDropShadow(extractor, x, y, cardW, cardH, 6, 3, 70);
         GuiRenderUtils.fillRoundedRect(extractor, x, y, cardW, cardH, 6, cardBg);
@@ -400,7 +400,7 @@ public final class MobCapRenderer {
 
         int trackY = y + 10;
         GuiRenderUtils.fillRoundedRect(extractor, x, trackY, width, 4, 2, 0xFF1E293B);
-        int fillW = (int) Math.round(width * Mth.clamp(ratio, 0.0, 1.0));
+        int fillW = (int) Math.round(width * Math.clamp(ratio, 0.0, 1.0));
         if (fillW > 0) {
             GuiRenderUtils.fillRoundedRect(extractor, x, trackY, Math.max(3, fillW), 4, 2, barColor);
         }

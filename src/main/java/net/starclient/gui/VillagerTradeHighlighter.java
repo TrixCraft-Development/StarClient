@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -407,7 +408,7 @@ public final class VillagerTradeHighlighter {
         if (alertSound) {
             Minecraft client = Minecraft.getInstance();
             if (client != null) {
-                client.getSoundManager().play(SimpleSoundInstance.forUI(
+                client.getSoundManager().play(SoundCompat.forUI(
                         bestHit.rating == PriceRating.GREAT ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_PLING.value(),
                         bestHit.rating == PriceRating.GREAT ? 1.15F : 1.45F));
             }

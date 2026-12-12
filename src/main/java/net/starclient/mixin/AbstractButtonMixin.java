@@ -33,7 +33,7 @@ public abstract class AbstractButtonMixin {
         int radius = Math.min(5, Math.min(w, h) / 2);
         float alpha = self.getAlpha();
         boolean active = self.isActive();
-        boolean hovered = active && self.isHoveredOrFocused();
+        boolean hovered = active && (self.isHovered() || self.isFocused());
 
         if (!active) {
             int bg = GuiRenderUtils.withAlphaFactor(0x440F172A, alpha);

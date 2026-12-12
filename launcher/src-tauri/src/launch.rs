@@ -13,12 +13,12 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::auth::{load_account_secrets, refresh_microsoft_account, sync_accounts_to_profile};
-use crate::diagnostics::{analyze_crash_lines, parse_startup_timing};
+use crate::diagnostics::{analyze_crash_with_profile, parse_startup_timing};
 use crate::downloader::resolve_and_download;
 use crate::java::{discover_java_runtimes, install_adoptium_jdk, pick_best_java_for_major};
 use crate::models::{
     AccountType, GameExitEvent, GameLogEvent, GcPreset, LaunchProgressEvent, LauncherData,
-    Profile, RunningInstanceState,
+    Profile, RunningInstanceState, StarClientEdition,
 };
 use crate::storage::{
     find_dev_starclient_jar_for_mc, get_data_dir, get_instance_dir, save_launcher_data,
@@ -433,8 +433,9 @@ fn sync_dev_starclient_jar(
     profile_dir: &Path,
     settings: &crate::models::LauncherSettings,
     mc_version: &str,
+    edition: StarClientEdition,
 ) -> Result<Option<String>, String> {
-    let Some(dev_jar) = find_dev_starclient_jar_for_mc(settings, mc_version) else {
+    let Some(dev_jar) = find_dev_starclient_jar_for_mc(settings, mc_version, Some(edition)) else {
         return Ok(None);
     };
     let mods_dir = profile_dir.join("mods");
@@ -679,18 +680,27 @@ pub async fn launch_profile_task(
             && profile.star_client_compatible
             && settings.auto_sync_dev_starclient
         {
+            let ed_label = match profile.star_client_edition {
+                StarClientEdition::Lite => "Lite",
+                StarClientEdition::Full => "Full",
+            };
             let _ = app.emit(
                 "launch-progress",
                 LaunchProgressEvent {
                     profile_id: profile.id.clone(),
                     stage: "sync".to_string(),
-                    message: "Syncing latest StarClient mod jar...".to_string(),
+                    message: format!("Syncing latest StarClient {ed_label} jar..."),
                     current: 0,
                     total: 1,
                     indeterminate: true,
                 },
             );
-            let _ = sync_dev_starclient_jar(&profile_dir, &settings, &profile.mc_version);
+            let _ = sync_dev_starclient_jar(
+                &profile_dir,
+                &settings,
+                &profile.mc_version,
+                profile.star_client_edition,
+            );
         }
     }
 
@@ -1028,8 +1038,17 @@ pub async fn launch_profile_task(
     }
 
     let snapshot: Vec<String> = tail_lines.lock().await.iter().cloned().collect();
-    if let Some(diagnosis) = analyze_crash_lines(&instance_id, &profile.id, &snapshot, exit_code)
-    {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_memory();
+    let total_ram_mb = (sys.total_memory() / (1024 * 1024)) as u32;
+    if let Some(diagnosis) = analyze_crash_with_profile(
+        &instance_id,
+        &profile.id,
+        &snapshot,
+        exit_code,
+        Some(&profile_dir),
+        total_ram_mb,
+    ) {
         let _ = app.emit("crash-diagnosis", diagnosis);
     }
     let _ = app.emit(

@@ -14,6 +14,15 @@ impl Default for GcPreset {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum StarClientEdition {
+    #[default]
+    Full,
+    #[serde(alias = "legit")]
+    Lite,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
@@ -22,6 +31,8 @@ pub struct Profile {
     pub mc_version: String,
     pub fabric_version: String,
     pub star_client_compatible: bool,
+    #[serde(default)]
+    pub star_client_edition: StarClientEdition,
     pub auto_sync_dev_jar: bool,
     pub ram_mb: u32,
     pub gc_preset: GcPreset,
@@ -189,6 +200,20 @@ pub struct CrashDiagnosis {
     pub explanation: String,
     pub recommendation: String,
     pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub severity: String,
+    #[serde(default)]
+    pub suspected_mod: Option<String>,
+    #[serde(default)]
+    pub suspected_jar: Option<String>,
+    #[serde(default)]
+    pub fix_steps: Vec<String>,
+    #[serde(default)]
+    pub suggested_ram_mb: Option<u32>,
+    #[serde(default)]
+    pub crash_report_path: Option<String>,
+    #[serde(default)]
+    pub raw_excerpt: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -400,6 +425,7 @@ pub struct StarAccountCosmetics {
     pub equipped_wings: Option<String>,
     pub equipped_headwear: Option<String>,
     pub equipped_trail: Option<String>,
+    pub equipped_badge: Option<String>,
     pub trail_mode: String,
     pub cape_wave_speed: f32,
     pub cape_wave_amplitude: f32,

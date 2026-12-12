@@ -25,9 +25,17 @@ public abstract class FogRendererMixin {
     }
 
     @Inject(method = "setupFog", at = @At("RETURN"))
+    //? if >=26.4 {
+    /*
+    private void starclient$customizeFog(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker,
+                                         float darkenWorldAmount, ClientLevel level, boolean isFoggy,
+                                         CallbackInfoReturnable<FogData> cir) {
+    */
+    //?} else {
     private void starclient$customizeFog(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker,
                                          float darkenWorldAmount, ClientLevel level,
                                          CallbackInfoReturnable<FogData> cir) {
+    //?}
         FogData data = cir.getReturnValue();
         SeamlessRenderDistanceState.applySmoothFog(camera, renderDistanceInChunks, data);
         FogCustomizerState.modifyFog(camera, data);

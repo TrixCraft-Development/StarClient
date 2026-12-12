@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use crate::models::{DevJarInfo, LauncherData, LauncherSettings};
+use crate::models::{DevJarInfo, LauncherData, LauncherSettings, StarClientEdition};
 
 pub const STARCLIENT_COMPAT_MC: &str = "26.2";
 
@@ -241,12 +241,46 @@ pub fn find_all_dev_starclient_jars(settings: &LauncherSettings) -> Vec<DevJarIn
     jars
 }
 
+fn jar_matches_edition(file_name: &str, edition: StarClientEdition) -> bool {
+    let lower = file_name.to_ascii_lowercase();
+    match edition {
+        StarClientEdition::Lite => {
+            lower.starts_with("starclient-lite-") || lower.starts_with("starclient-legit-")
+        }
+        StarClientEdition::Full => {
+            lower.starts_with("starclient-full-")
+                || (!lower.starts_with("starclient-lite-") && !lower.starts_with("starclient-legit-"))
+        }
+    }
+}
+
 pub fn find_dev_starclient_jar_for_mc(
     settings: &LauncherSettings,
     mc_version: &str,
+    edition: Option<StarClientEdition>,
 ) -> Option<DevJarInfo> {
     let mc_trimmed = mc_version.trim();
-    let jars = find_all_dev_starclient_jars(settings);
+    let all_jars = find_all_dev_starclient_jars(settings);
+    let jars: Vec<DevJarInfo> = match edition {
+        Some(ed) => {
+            let mut filtered: Vec<DevJarInfo> = all_jars
+                .iter()
+                .filter(|j| jar_matches_edition(&j.file_name, ed))
+                .cloned()
+                .collect();
+            if ed == StarClientEdition::Full {
+                filtered.sort_by_key(|j| {
+                    if j.file_name.to_ascii_lowercase().starts_with("starclient-full-") {
+                        0
+                    } else {
+                        1
+                    }
+                });
+            }
+            filtered
+        }
+        None => all_jars,
+    };
 
     if let Some(exact) = jars
         .iter()

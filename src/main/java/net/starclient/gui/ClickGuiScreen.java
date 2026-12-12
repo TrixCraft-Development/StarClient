@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
@@ -13,6 +15,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.starclient.BuildEdition;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.config.ClientProfile;
@@ -173,8 +176,23 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
 
         // Render normal in-game HUD underneath the ClickGUI (no editor boxes here; those belong to HudEditorScreen)
         HudOverlay.render(extractor);
@@ -207,7 +225,7 @@ public class ClickGuiScreen extends Screen {
 
         drawHeader(extractor, startX, startY, mouseX, mouseY, delta);
         drawSidebar(extractor, startX, startY, mouseX, mouseY);
-        drawSubheader(extractor, startX, startY);
+        drawSubheader(extractor, startX, startY, mouseX, mouseY);
 
         // Main content area
         int contentLeft = startX + SIDEBAR_WIDTH + 12;
@@ -321,6 +339,14 @@ public class ClickGuiScreen extends Screen {
         // Brand logo + version badge in left header section
         String brandTitle = "⭐ " + StarClient.CLIENT_NAME;
         GuiRenderUtils.drawText(extractor, this.font, brandTitle, startX + 12, startY + 11, menuAccent(), true);
+        if (BuildEdition.IS_LITE) {
+            int fpW = GuiRenderUtils.textWidth(this.font, "🛡 LITE") + 8;
+            int fpX = startX + 16 + GuiRenderUtils.textWidth(this.font, brandTitle);
+            int fpY = startY + 9;
+            GuiRenderUtils.fillRoundedRect(extractor, fpX, fpY, fpW, 12, 4, 0x2610B981);
+            GuiRenderUtils.drawRoundedOutline(extractor, fpX, fpY, fpW, 12, 4, 0xFF10B981);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "🛡 LITE", fpX + fpW / 2, fpY + 2, 0xFF34D399);
+        }
         String verText = StarClient.CLIENT_VERSION + " ● " + "MC-" + StarClient.MC_VERSION;
         GuiRenderUtils.drawText(extractor, this.font, verText, startX + 14, startY + 24, 0xFF64748B);
 
@@ -344,7 +370,7 @@ public class ClickGuiScreen extends Screen {
             this.searchBox.setY(searchY);
             this.searchBox.setHeight(SEARCH_HEIGHT);
             this.searchBox.setWidth(searchW - (isSearching() ? 31 : 19));
-            this.searchBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.searchBox, extractor, mouseX, mouseY, delta);
         }
 
         if (isSearching()) {
@@ -492,6 +518,9 @@ public class ClickGuiScreen extends Screen {
 
         // 2. Categories
         for (Category category : Category.values()) {
+            if (BuildEdition.IS_LITE && category == Category.CHEATS) {
+                continue;
+            }
             boolean selected = !isSearching()
                     && activeSidebarSection == SidebarSection.CATEGORY
                     && selectedCategory == category;
@@ -574,7 +603,7 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    private void drawSubheader(GuiGraphicsExtractor extractor, int startX, int startY) {
+    private void drawSubheader(GuiGraphicsExtractor extractor, int startX, int startY, int mouseX, int mouseY) {
         int subX = startX + SIDEBAR_WIDTH + 12;
         int subY = startY + HEADER_HEIGHT + 9;
         int drawerSpace = drawerVisibleWidth();
@@ -597,7 +626,24 @@ public class ClickGuiScreen extends Screen {
 
         } else if (isSettingsView()) {
             title = Category.SETTINGS.getIcon() + " Client Settings";
-            subtitle = "Global appearance, font style & integrations";
+            subtitle = "";
+            String docLabel = "🩺 Crash Doctor";
+            int docW = GuiRenderUtils.textWidth(this.font, docLabel) + 14;
+            int docH = 15;
+            int docX = subRight - docW;
+            int docY = subY - 3;
+            boolean docHov = isHovered(mouseX, mouseY, docX, docY, docW, docH);
+            GuiRenderUtils.fillRoundedRect(extractor, docX, docY, docW, docH, 4, docHov ? menuSurfaceHover() : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, docX, docY, docW, docH, 4, docHov ? menuAccent() : menuBorder());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, docLabel, docX + docW / 2, docY + 4, docHov ? menuAccent() : 0xFFE2E8F0);
+
+            String passLabel = "★ Star Pass";
+            int passW = GuiRenderUtils.textWidth(this.font, passLabel) + 14;
+            int passX = docX - passW - 6;
+            boolean passHov = isHovered(mouseX, mouseY, passX, docY, passW, docH);
+            GuiRenderUtils.fillRoundedRect(extractor, passX, docY, passW, docH, 4, passHov ? menuSurfaceHover() : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, passX, docY, passW, docH, 4, passHov ? 0xFFFBBF24 : menuBorder());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, passLabel, passX + passW / 2, docY + 4, passHov ? 0xFFFDE68A : 0xFFE2E8F0);
         } else if (isProfilesView()) {
             ProfileManager pm = StarClient.getInstance().getProfileManager();
             ClientProfile act = pm != null ? pm.getActiveProfile() : null;
@@ -1751,6 +1797,9 @@ public class ClickGuiScreen extends Screen {
         curY += itemH + 9;
 
         for (Category category : Category.values()) {
+            if (BuildEdition.IS_LITE && category == Category.CHEATS) {
+                continue;
+            }
             if (isHovered(mouseX, mouseY, itemX, curY, itemW, itemH)) {
                 if (category == Category.COSMETICS) {
                     Minecraft.getInstance().gui.setScreen(new CosmeticsScreen(this));
@@ -1779,12 +1828,12 @@ public class ClickGuiScreen extends Screen {
             int srvX = itemX + halfW + 4;
             int srvW = itemW - halfW - 4;
             if (isHovered(mouseX, mouseY, galX, toolY, halfW, toolH)) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 Minecraft.getInstance().gui.setScreen(new ScreenshotGalleryScreen(this));
                 return true;
             }
             if (isHovered(mouseX, mouseY, srvX, toolY, srvW, toolH)) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 Minecraft.getInstance().gui.setScreen(new ServerSwitcherScreen(this));
                 return true;
             }
@@ -1812,6 +1861,27 @@ public class ClickGuiScreen extends Screen {
         if (maxMainScroll > 0 && isHovered(mouseX, mouseY, sbX - 4, sbTop, 12, panelBottom - sbTop)) {
             startScrollbarDrag(mouseY, sbTop, panelBottom, moduleScroll, maxMainScroll, false);
             return true;
+        }
+
+        // 6c. Settings Subheader "Crash Doctor" & "Star Pass" buttons
+        if (isSettingsView()) {
+            int subRight = startX + guiWidth - 12 - drawerVisibleWidth();
+            int subY = startY + HEADER_HEIGHT + 9;
+            int docW = GuiRenderUtils.textWidth(this.font, "🩺 Crash Doctor") + 14;
+            int docX = subRight - docW;
+            int docY = subY - 3;
+            if (isHovered(mouseX, mouseY, docX, docY, docW, 15)) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new CrashDoctorScreen(this, net.starclient.CrashGuardManager.getLastDiagnosis()));
+                return true;
+            }
+            int passW = GuiRenderUtils.textWidth(this.font, "★ Star Pass") + 14;
+            int passX = docX - passW - 6;
+            if (isHovered(mouseX, mouseY, passX, docY, passW, 15)) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new StarPassScreen(this));
+                return true;
+            }
         }
 
         // 7. Check Main Content Area clicks
@@ -2665,7 +2735,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void closeExperimentalModal(boolean confirmed) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         if (confirmed) {
             BooleanSetting targetSetting = this.pendingExperimentalSetting;
             if (targetSetting == null) {

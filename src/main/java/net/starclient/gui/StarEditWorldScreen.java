@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -188,8 +190,23 @@ public class StarEditWorldScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(graphics);
+        */
+        //?} else {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        //?}
         graphics.fill(0, 0, this.width, this.height, 0x99040814);
 
         ClientSettings cs = StarClient.getInstance().getClientSettings();
@@ -263,7 +280,7 @@ public class StarEditWorldScreen extends Screen {
         this.nameBox.setX(x + 6);
         this.nameBox.setY(ny + 17);
         this.nameBox.setWidth(w - 88);
-        this.nameBox.extractRenderState(graphics, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.nameBox, graphics, mouseX, mouseY, delta);
 
         drawChipButton(graphics, "btn_pin", this.pinned ? "★ Pinned" : "☆ Pin", x + w - 70, ny + 11, 70, 20,
                 this.pinned ? 0x33FACC15 : bgDark, surfaceHover, this.pinned ? 0xFFFACC15 : border,
@@ -276,7 +293,7 @@ public class StarEditWorldScreen extends Screen {
         this.noteBox.setX(x + 6);
         this.noteBox.setY(notey + 17);
         this.noteBox.setWidth(w - 12);
-        this.noteBox.extractRenderState(graphics, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.noteBox, graphics, mouseX, mouseY, delta);
 
         int fRowY = notey + 39;
         int fx = x;
@@ -543,7 +560,7 @@ public class StarEditWorldScreen extends Screen {
     }
 
     private void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private record PanelBounds(int x, int y, int w, int h) {}

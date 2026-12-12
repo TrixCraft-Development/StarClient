@@ -1,9 +1,9 @@
 package net.starclient.cosmetics;
 
+import net.starclient.util.DynamicTextureCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.starclient.StarClient;
 import net.starclient.StartupOptimizer;
@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class PresetCosmetics {
-    private static final Map<String, DynamicTexture> PRESET_TEXTURES = new HashMap<>();
+    private static final Map<String, DynamicTextureCompat> PRESET_TEXTURES = new HashMap<>();
 
     private PresetCosmetics() {
     }
@@ -58,12 +58,16 @@ public final class PresetCosmetics {
             case "emerald_matrix" -> generateMatrixCape(img);
             case "animated_chroma" -> generateChromaCape(img, 0.0f);
             case "animated_cosmic" -> generateCosmicCape(img, 0.0f);
+            case "pass_frostfall_mythic" -> generateSeasonalPassCape(img, 0.0f, 0xFF0B1F3A, 0xFF38BDF8, 0xFFE0F2FE);
+            case "pass_astral_nova" -> generateSeasonalPassCape(img, 0.0f, 0xFF1A103D, 0xFFA855F7, 0xFF22D3EE);
+            case "pass_solstice_flare" -> generateSeasonalPassCape(img, 0.0f, 0xFF291406, 0xFFF97316, 0xFFFDE047);
+            case "pass_phantom_eclipse" -> generateSeasonalPassCape(img, 0.0f, 0xFF1E0B18, 0xFFEF4444, 0xFFFBBF24);
             default -> generateStarClientCape(img);
         }
         populateElytraFromCape(img);
 
-        DynamicTexture tex = new DynamicTexture(() -> "starclient_preset_cape_" + id, img);
-        client.getTextureManager().register(textureId, tex);
+        DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_preset_cape_" + id, img);
+        tex.register(client.getTextureManager(), textureId);
         PRESET_TEXTURES.put("cape_" + id, tex);
         return textureId;
     }
@@ -93,8 +97,8 @@ public final class PresetCosmetics {
             default -> generateAngelWings(img);
         }
 
-        DynamicTexture tex = new DynamicTexture(() -> "starclient_preset_wing_" + id, img);
-        client.getTextureManager().register(textureId, tex);
+        DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_preset_wing_" + id, img);
+        tex.register(client.getTextureManager(), textureId);
         PRESET_TEXTURES.put("wing_" + id, tex);
         return textureId;
     }
@@ -124,8 +128,8 @@ public final class PresetCosmetics {
             default -> generateHaloTexture(img);
         }
 
-        DynamicTexture tex = new DynamicTexture(() -> "starclient_preset_head_" + id, img);
-        client.getTextureManager().register(textureId, tex);
+        DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_preset_head_" + id, img);
+        tex.register(client.getTextureManager(), textureId);
         PRESET_TEXTURES.put("head_" + id, tex);
         return textureId;
     }
@@ -201,7 +205,7 @@ public final class PresetCosmetics {
 
     public static void tickAnimations(long ticks) {
         // Animated Chroma Cape (shifts colors smoothly)
-        DynamicTexture chromaTex = PRESET_TEXTURES.get("cape_animated_chroma");
+        DynamicTextureCompat chromaTex = PRESET_TEXTURES.get("cape_animated_chroma");
         if (chromaTex != null) {
             float phase = (ticks % 100) / 100.0f;
             generateChromaCape(chromaTex.getPixels(), phase);
@@ -210,13 +214,55 @@ public final class PresetCosmetics {
         }
 
         // Animated Cosmic Cape (pulsing star shimmer)
-        DynamicTexture cosmicTex = PRESET_TEXTURES.get("cape_animated_cosmic");
+        DynamicTextureCompat cosmicTex = PRESET_TEXTURES.get("cape_animated_cosmic");
         if (cosmicTex != null) {
             float pulse = (float) (Math.sin(ticks * 0.12) * 0.5 + 0.5);
             generateCosmicCape(cosmicTex.getPixels(), pulse);
             populateElytraFromCape(cosmicTex.getPixels());
             cosmicTex.upload();
         }
+
+        // Seasonal Star Pass Mythic Capes
+        tickSeasonalCape("cape_pass_frostfall_mythic", ticks, 0xFF0B1F3A, 0xFF38BDF8, 0xFFE0F2FE);
+        tickSeasonalCape("cape_pass_astral_nova", ticks, 0xFF1A103D, 0xFFA855F7, 0xFF22D3EE);
+        tickSeasonalCape("cape_pass_solstice_flare", ticks, 0xFF291406, 0xFFF97316, 0xFFFDE047);
+        tickSeasonalCape("cape_pass_phantom_eclipse", ticks, 0xFF1E0B18, 0xFFEF4444, 0xFFFBBF24);
+    }
+
+    private static void tickSeasonalCape(String key, long ticks, int bgArgb, int primaryArgb, int accentArgb) {
+        DynamicTextureCompat tex = PRESET_TEXTURES.get(key);
+        if (tex != null) {
+            float phase = (ticks % 120) / 120.0f;
+            generateSeasonalPassCape(tex.getPixels(), phase, bgArgb, primaryArgb, accentArgb);
+            populateElytraFromCape(tex.getPixels());
+            tex.upload();
+        }
+    }
+
+    private static void generateSeasonalPassCape(NativeImage img, float phase, int bgArgb, int primaryArgb, int accentArgb) {
+        fillBaseCape(img, bgArgb, primaryArgb);
+        int pR = (primaryArgb >>> 16) & 0xFF;
+        int pG = (primaryArgb >>> 8) & 0xFF;
+        int pB = primaryArgb & 0xFF;
+        int aR = (accentArgb >>> 16) & 0xFF;
+        int aG = (accentArgb >>> 8) & 0xFF;
+        int aB = accentArgb & 0xFF;
+        for (int y = 2; y <= 15; y++) {
+            float wave = (float) (Math.sin((phase * 6.283185f) + (y * 0.45f)) * 0.5 + 0.5);
+            int r = Math.clamp(Math.round(pR * (1.0f - wave) + aR * wave), 0, 255);
+            int g = Math.clamp(Math.round(pG * (1.0f - wave) + aG * wave), 0, 255);
+            int b = Math.clamp(Math.round(pB * (1.0f - wave) + aB * wave), 0, 255);
+            int rowCol = toAbgr(0xFF000000 | (r << 16) | (g << 8) | b);
+            for (int x = 2; x <= 9; x++) {
+                img.setPixel(x, y, rowCol);
+            }
+            for (int x = 13; x <= 20; x++) {
+                img.setPixel(x, y, rowCol);
+            }
+        }
+        int starCol = toAbgr(accentArgb);
+        drawCosmicStar(img, 5, starCol, toAbgr(primaryArgb));
+        drawCosmicStar(img, 16, starCol, toAbgr(primaryArgb));
     }
 
     private static void fillBaseCape(NativeImage img, int bgArgb, int trimArgb) {
@@ -654,6 +700,10 @@ public final class PresetCosmetics {
             exportCapeIfMissing(capesDir, "emerald_matrix", PresetCosmetics::generateMatrixCape);
             exportCapeIfMissing(capesDir, "animated_chroma", img -> generateChromaCape(img, 0.0f));
             exportCapeIfMissing(capesDir, "animated_cosmic", img -> generateCosmicCape(img, 0.0f));
+            exportCapeIfMissing(capesDir, "pass_frostfall_mythic", img -> generateSeasonalPassCape(img, 0.0f, 0xFF0B1F3A, 0xFF38BDF8, 0xFFE0F2FE));
+            exportCapeIfMissing(capesDir, "pass_astral_nova", img -> generateSeasonalPassCape(img, 0.0f, 0xFF1A103D, 0xFFA855F7, 0xFF22D3EE));
+            exportCapeIfMissing(capesDir, "pass_solstice_flare", img -> generateSeasonalPassCape(img, 0.0f, 0xFF291406, 0xFFF97316, 0xFFFDE047));
+            exportCapeIfMissing(capesDir, "pass_phantom_eclipse", img -> generateSeasonalPassCape(img, 0.0f, 0xFF1E0B18, 0xFFEF4444, 0xFFFBBF24));
 
             // Wings (64x64)
             exportWingIfMissing(wingsDir, "dragon_void", PresetCosmetics::generateDragonWings);

@@ -17,6 +17,7 @@ public class GameplayStats {
     public long itemsBroken;
     public double blocksTraveled;
     public long worldsCreated;
+    public long criticalHits;
 
     public void add(GameplayStats other) {
         if (other == null) return;
@@ -36,6 +37,7 @@ public class GameplayStats {
         this.itemsBroken += other.itemsBroken;
         this.blocksTraveled += other.blocksTraveled;
         this.worldsCreated += other.worldsCreated;
+        this.criticalHits += other.criticalHits;
     }
 
     public GameplayStats copy() {

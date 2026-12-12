@@ -1,4 +1,4 @@
-package net.starclient.gui;
+package net.starclient.cheats;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,6 +8,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.starclient.gui.EspRenderUtil;
+import net.starclient.gui.GuiRenderUtils;
 import net.starclient.module.Module;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ModeSetting;

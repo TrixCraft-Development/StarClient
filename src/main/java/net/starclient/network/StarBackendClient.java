@@ -234,6 +234,9 @@ public final class StarBackendClient {
                     unlockedArr.add(id);
                 }
                 payload.add("unlockedCosmetics", unlockedArr);
+                CosmeticManager cm = CosmeticManager.getInstance();
+                String equippedBadge = cm != null ? cm.getEquippedBadge() : null;
+                payload.addProperty("equippedBadge", equippedBadge == null ? "" : equippedBadge);
 
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create(getApiBaseUrl() + "/api/client/sync"))
@@ -281,6 +284,9 @@ public final class StarBackendClient {
                 if (star != null && star.getRankManager() != null) {
                     RankManager rm = star.getRankManager();
                     rankUpgraded = rm.applyRemotePlayerRank(accountKey, username, rank);
+                }
+                if (star != null && star.getCosmeticManager() != null && body.has("equippedBadges") && body.get("equippedBadges").isJsonObject()) {
+                    star.getCosmeticManager().mergeRemoteBadges(body.getAsJsonObject("equippedBadges"));
                 }
 
                 lastSyncConnected = true;

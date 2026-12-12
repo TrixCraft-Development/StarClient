@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.DyeColorCompat;
+import net.starclient.util.SoundCompat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -224,7 +226,7 @@ public final class BaseAlertRenderer {
             case "Ding" -> SoundEvents.EXPERIENCE_ORB_PICKUP;
             default -> SoundEvents.ANVIL_LAND;
         };
-        client.getSoundManager().play(SimpleSoundInstance.forUI(se, pitch));
+        client.getSoundManager().play(SoundCompat.forUI(se, pitch));
     }
 
     /**
@@ -320,7 +322,7 @@ public final class BaseAlertRenderer {
             homeBedCenter = closestCenter;
             homeBedColorName = closestBlock.getColor().getName().replace('_', ' ');
             homeBedColorName = Character.toUpperCase(homeBedColorName.charAt(0)) + homeBedColorName.substring(1);
-            homeBedRgb = closestBlock.getColor().getTextColor() | 0xFF000000;
+            homeBedRgb = DyeColorCompat.getTextColor(closestBlock.getColor()) | 0xFF000000;
             bedLocked = true;
             bedAlive = true;
 

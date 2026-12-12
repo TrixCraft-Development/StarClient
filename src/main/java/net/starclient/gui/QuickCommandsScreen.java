@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
@@ -65,8 +66,23 @@ public class QuickCommandsScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int accent = cs.getMenuAccentColor();
         int accentDark = cs.getMenuAccentDarkColor();
@@ -143,7 +159,7 @@ public class QuickCommandsScreen extends Screen {
             this.commandBox.setX(cmdBoxX + 6);
             this.commandBox.setY(cmdBoxY + 6);
             this.commandBox.setWidth(cmdBoxW - 12);
-            this.commandBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.commandBox, extractor, mouseX, mouseY, delta);
         }
 
         // Keybind selector button for new macro

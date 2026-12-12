@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.SharedConstants;
@@ -341,8 +343,23 @@ public class StarMultiplayerScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(graphics);
+        */
+        //?} else {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        //?}
 
         // Backdrop scrim for glass contrast
         graphics.fill(0, 0, this.width, this.height, 0x88040814);
@@ -407,7 +424,7 @@ public class StarMultiplayerScreen extends Screen {
             this.searchBox.setX(pb.x + 18);
             this.searchBox.setY(searchRowY + 6);
             this.searchBox.setWidth(searchW);
-            this.searchBox.extractRenderState(graphics, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.searchBox, graphics, mouseX, mouseY, delta);
         }
 
         // Filter Chips
@@ -804,7 +821,7 @@ public class StarMultiplayerScreen extends Screen {
             this.modalInputPrimary.setX(mx + 18);
             this.modalInputPrimary.setY(my + 45);
             this.modalInputPrimary.setWidth(mw - 36);
-            this.modalInputPrimary.extractRenderState(graphics, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.modalInputPrimary, graphics, mouseX, mouseY, delta);
         }
 
         if (this.modalMode == ModalMode.SERVER_DETAILS) {
@@ -816,7 +833,7 @@ public class StarMultiplayerScreen extends Screen {
                 this.modalInputSecondary.setX(mx + 18);
                 this.modalInputSecondary.setY(my + 85);
                 this.modalInputSecondary.setWidth(mw - 36);
-                this.modalInputSecondary.extractRenderState(graphics, mouseX, mouseY, delta);
+                GuiCompat.extractWidget(this.modalInputSecondary, graphics, mouseX, mouseY, delta);
             }
 
             GuiRenderUtils.drawText(graphics, this.font, "Folder:", mx + 14, my + 109, 0xFFCBD5E1, false);
@@ -1379,7 +1396,7 @@ public class StarMultiplayerScreen extends Screen {
     }
 
     private void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private record PanelBounds(int x, int y, int w, int h) {}

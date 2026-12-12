@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -221,8 +222,8 @@ public final class BedwarsTimersRenderer {
         if (eLeft == eInterval) eLeft = 0;
 
         float subSec = (now % 1000L) / 1000.0F;
-        float dProgress = isPreview ? 0.65F : Mth.clamp((dInterval - (dLeft - subSec)) / (float) dInterval, 0.0F, 1.0F);
-        float eProgress = isPreview ? 0.45F : Mth.clamp((eInterval - (eLeft - subSec)) / (float) eInterval, 0.0F, 1.0F);
+        float dProgress = isPreview ? 0.65F : Math.clamp((dInterval - (dLeft - subSec)) / (float) dInterval, 0.0F, 1.0F);
+        float eProgress = isPreview ? 0.45F : Math.clamp((eInterval - (eLeft - subSec)) / (float) eInterval, 0.0F, 1.0F);
 
         // Sound Alerts (3 seconds before spawn)
         if (!isPreview) {
@@ -360,6 +361,6 @@ public final class BedwarsTimersRenderer {
             case "Ding" -> SoundEvents.EXPERIENCE_ORB_PICKUP;
             default -> SoundEvents.NOTE_BLOCK_PLING.value();
         };
-        client.getSoundManager().play(SimpleSoundInstance.forUI(se, pitch));
+        client.getSoundManager().play(SoundCompat.forUI(se, pitch));
     }
 }

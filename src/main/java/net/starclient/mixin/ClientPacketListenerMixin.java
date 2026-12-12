@@ -7,18 +7,14 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.world.phys.Vec3;
 import net.starclient.StarClient;
 import net.starclient.config.ProfileManager;
 import net.starclient.gui.BaseAlertRenderer;
 import net.starclient.gui.BedwarsUpgradesRenderer;
 import net.starclient.gui.FireballAlertRenderer;
 import net.starclient.gui.TacticalPingRenderer;
-import net.starclient.module.AntiKnockbackState;
 import net.starclient.module.ChatPlusState;
 import net.starclient.module.ServerSessionTracker;
 import net.starclient.stats.ClientStatsManager;
@@ -29,21 +25,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
-
-    @Inject(method = "handleSetEntityMotion(Lnet/minecraft/network/protocol/game/ClientboundSetEntityMotionPacket;)V", at = @At("HEAD"), cancellable = true)
-    private void antiknockback(ClientboundSetEntityMotionPacket packet, CallbackInfo ci) {
-        if (!AntiKnockbackState.isActive()) return;
-        Minecraft client = Minecraft.getInstance();
-        ClientLevel level = client.level;
-        if (level == null || client.player == null) return;
-        Entity entity = level.getEntity(packet.id());
-        if (entity == client.player) {
-            Vec3 motion = packet.movement();
-            assert entity != null;
-            entity.lerpMotion(motion.scale(1.0 - AntiKnockbackState.getReduction() / 100.0));
-            ci.cancel();
-        }
-    }
 
     @Inject(method = "handleLogin", at = @At("TAIL"))
     private void onLogin(ClientboundLoginPacket packet, CallbackInfo ci) {

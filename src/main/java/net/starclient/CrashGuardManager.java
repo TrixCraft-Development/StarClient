@@ -23,12 +23,13 @@ import net.starclient.gui.SpawnerOverlayRenderer;
 import net.starclient.gui.TacticalPingRenderer;
 import net.starclient.mixin.BlockableEventLoopAccessor;
 import net.starclient.mixin.MinecraftAccessor;
-import net.starclient.module.FreeCamState;
 import net.starclient.module.FreeLookState;
 import net.starclient.module.LagInspectorManager;
 import net.starclient.module.StorageFinderManager;
 import net.starclient.module.WorldMapManager;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -53,6 +54,7 @@ public final class CrashGuardManager {
     // Last caught crash notice shown cleanly on TitleScreen
     private static volatile boolean noticeActive = false;
     private static volatile String lastCrashSummary = "";
+    private static volatile CrashDoctor.Diagnosis lastDiagnosis = null;
     private static volatile int preventedCount = 0;
 
     private CrashGuardManager() {
@@ -69,6 +71,10 @@ public final class CrashGuardManager {
 
     public static String getLastCrashSummary() {
         return lastCrashSummary;
+    }
+
+    public static CrashDoctor.Diagnosis getLastDiagnosis() {
+        return lastDiagnosis;
     }
 
     public static int getPreventedCount() {
@@ -162,6 +168,7 @@ public final class CrashGuardManager {
 
             // 3. Save the full crash report to crash-reports/ without shutting down sound or JVM
             saveCrashReportOnly(client, finalReport);
+            Path savedReportPath = findNewestCrashReportPath(client);
 
             // 4. Clean up Star Client overlays & broken render/world state, then return to Main Menu
             resetStarClientStates();
@@ -178,9 +185,15 @@ public final class CrashGuardManager {
                 System.gc();
             }
 
-            // 6. Record notice banner for Main Menu
+            // 6. Run Crash Doctor and record notice banner for Main Menu
             preventedCount++;
-            lastCrashSummary = formatCrashSummary(finalReport, root);
+            CrashDoctor.Diagnosis diagnosis = null;
+            try {
+                diagnosis = CrashDoctor.analyze(root, finalReport, savedReportPath);
+            } catch (Throwable ignored) {
+            }
+            lastDiagnosis = diagnosis;
+            lastCrashSummary = diagnosis != null ? diagnosis.title() : formatCrashSummary(finalReport, root);
             noticeActive = true;
 
             if (fromOuterRun) {
@@ -262,7 +275,7 @@ public final class CrashGuardManager {
         try { StorageFinderManager.clearActiveHighlight(); } catch (Throwable ignored) {}
         try { LagInspectorManager.clearHighlight(); } catch (Throwable ignored) {}
         try { LightOverlayRenderer.clear(); } catch (Throwable ignored) {}
-        try { FreeCamState.setInitialized(false); } catch (Throwable ignored) {}
+        try { BuildEdition.resetExtraStates(); } catch (Throwable ignored) {}
         try { FreeLookState.setInitialized(false); } catch (Throwable ignored) {}
     }
 
@@ -277,10 +290,12 @@ public final class CrashGuardManager {
             RenderSystem.getModelViewStack().clear();
         } catch (Throwable ignored) {
         }
+        //? if <26.4 {
         try {
             RenderSystem.disableScissorForRenderTypeDraws();
         } catch (Throwable ignored) {
         }
+        //?}
         try {
             if (client.gameRenderer != null) {
                 if (client.gameRenderer.gameRenderState() != null) {
@@ -412,6 +427,20 @@ public final class CrashGuardManager {
             }
             client.gui.setScreen(new TitleScreen());
         }
+    }
+
+    private static Path findNewestCrashReportPath(Minecraft client) {
+        if (client == null || client.gameDirectory == null) return null;
+        File dir = new File(client.gameDirectory, "crash-reports");
+        File[] files = dir.isDirectory() ? dir.listFiles((d, name) -> name.endsWith(".txt")) : null;
+        if (files == null || files.length == 0) return null;
+        File newest = files[0];
+        for (File f : files) {
+            if (f.lastModified() > newest.lastModified()) {
+                newest = f;
+            }
+        }
+        return newest.toPath();
     }
 
     private static String formatCrashSummary(CrashReport report, Throwable root) {

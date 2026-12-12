@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.starclient.StarClient;
+import net.starclient.cosmetics.BadgeRegistry;
 import net.starclient.friend.FriendManager;
 import net.starclient.module.NametagsPlusState;
 import net.starclient.module.NickToolState;
@@ -68,6 +69,15 @@ public abstract class NickTagMixin<T extends Entity> {
             Component badge = Component.literal(FriendManager.getFriendBadgePrefix()).withStyle(style -> style.withColor(fRgb));
             Component base = cir.getReturnValue() != null ? cir.getReturnValue() : display;
             cir.setReturnValue(Component.literal("").append(badge).append(base));
+        }
+        if (client.player != null && mod != null && mod.getCosmeticManager() != null) {
+            boolean isSelf = player == client.player;
+            String badgeId = mod.getCosmeticManager().getEffectiveBadge(player.getUUID(), player.getGameProfile().name(), isSelf);
+            Component cosmeticBadge = BadgeRegistry.buildBadgeComponent(badgeId);
+            if (cosmeticBadge != null) {
+                Component base = cir.getReturnValue() != null ? cir.getReturnValue() : display;
+                cir.setReturnValue(Component.literal("").append(base).append(Component.literal(" ")).append(cosmeticBadge));
+            }
         }
         Component decorated = NametagsPlusState.decoratePlayerNametag(player, cir.getReturnValue());
         if (decorated != cir.getReturnValue()) {

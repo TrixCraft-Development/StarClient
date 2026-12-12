@@ -1,4 +1,4 @@
-package net.starclient.module;
+package net.starclient.cheats;
 
 public final class AutoToolState {
     private static boolean active;

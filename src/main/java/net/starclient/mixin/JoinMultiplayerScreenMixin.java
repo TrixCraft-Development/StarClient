@@ -27,8 +27,23 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float a = graphics.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(graphics);
+        */
+        //?} else {
         super.extractRenderState(graphics, mouseX, mouseY, a);
+        //?}
         this.starclient$accountSwitcher.render(graphics, mouseX, mouseY);
         if (starclient$shouldShowStarViewButton()) {
             int bx = this.width - 80;

@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -50,8 +51,23 @@ public class OfflineAccountScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int pX = panelX();
         int pY = panelY();
@@ -63,7 +79,7 @@ public class OfflineAccountScreen extends Screen {
         extractor.text(this.font, "★ Add / Switch Offline Account", pX + 16, pY + 13, cs.getMenuAccentColor());
         extractor.text(this.font, "Username:", pX + 18, pY + 62, 0xFF94A3B8);
 
-        this.usernameBox.extractRenderState(extractor, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.usernameBox, extractor, mouseX, mouseY, delta);
 
         if (!errorMessage.isEmpty()) {
             extractor.text(this.font, errorMessage, pX + 18, pY + 106, 0xFFEF4444);

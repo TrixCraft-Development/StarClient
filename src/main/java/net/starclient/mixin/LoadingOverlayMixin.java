@@ -1,19 +1,24 @@
 package net.starclient.mixin;
 
-//? if >=26.3 {
+import net.starclient.util.DynamicTextureCompat;
+//? if >=26.4 {
+/*
+import net.minecraft.client.gui.GuiPipeline;
+*/
+//?} elif >=26.3 {
 /*
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 */
 //?} else {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 //?}
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LoadingOverlay;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.starclient.StarClient;
 import org.spongepowered.asm.mixin.Mixin;
@@ -62,7 +67,11 @@ public abstract class LoadingOverlayMixin {
             method = "extractRenderState",
             at = @At(
                     value = "INVOKE",
-                    //? if >=26.3 {
+                    //? if >=26.4 {
+                    /*
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"
+                    */
+                    //?} elif >=26.3 {
                     /*
                     target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"
                     */
@@ -73,7 +82,13 @@ public abstract class LoadingOverlayMixin {
     )
     private void replaceMojangLogo(
             GuiGraphicsExtractor graphics,
+            //? if >=26.4 {
+            /*
+            GuiPipeline guiPipeline,
+            */
+            //?} else {
             RenderPipeline renderPipeline,
+            //?}
             Identifier texture,
             int x,
             int y,
@@ -112,7 +127,13 @@ public abstract class LoadingOverlayMixin {
         int drawY = (graphics.guiHeight() - drawH) / 2;
 
         graphics.blit(
+                //? if >=26.4 {
+                /*
+                GuiPipeline.TEXTURED,
+                */
+                //?} else {
                 RenderPipelines.GUI_TEXTURED,
+                //?}
                 STAR_CLIENT_TITLE_TEXTURE,
                 drawX,
                 drawY,
@@ -139,8 +160,8 @@ public abstract class LoadingOverlayMixin {
                 return false;
             }
             NativeImage image = NativeImage.read(stream);
-            DynamicTexture texture = new DynamicTexture(() -> StarClient.MOD_ID + "_loading_title", image);
-            Minecraft.getInstance().getTextureManager().register(STAR_CLIENT_TITLE_TEXTURE, texture);
+            DynamicTextureCompat texture = new DynamicTextureCompat(() -> StarClient.MOD_ID + "_loading_title", image);
+            texture.register(Minecraft.getInstance().getTextureManager(), STAR_CLIENT_TITLE_TEXTURE);
             titleTextureRegistered = true;
             return true;
         } catch (Exception e) {
@@ -156,7 +177,8 @@ public abstract class LoadingOverlayMixin {
             return stream;
         }
         Optional<Path> modPath = FabricLoader.getInstance()
-                .getModContainer(StarClient.MOD_ID)
+                .getModContainer(net.starclient.BuildEdition.FABRIC_MOD_ID)
+                .or(() -> FabricLoader.getInstance().getModContainer(StarClient.MOD_ID))
                 .flatMap(container -> container.findPath(resourcePath));
         if (modPath.isPresent()) {
             return Files.newInputStream(modPath.get());

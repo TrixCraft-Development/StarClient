@@ -85,7 +85,13 @@ public abstract class GameRendererFreeLookMixin {
         }
     }
 
+    //? if >=26.4 {
+    /*
+    @Inject(method = "extract", at = @At("RETURN"))
+    */
+    //?} else {
     @Inject(method = "extractOptions", at = @At("RETURN"))
+    //?}
     private void starclient$customizeGlintOptions(CallbackInfo ci) {
         if (this.gameRenderState != null) {
             GlintCustomizerState.applyOptions(this.gameRenderState.optionsRenderState);

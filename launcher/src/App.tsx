@@ -4,12 +4,14 @@ import { launcherApi } from './api/tauri';
 import { AccountsView } from './components/AccountsView';
 import { ConsoleView } from './components/ConsoleView';
 import { ContentView } from './components/ContentView';
+import { CrashDoctorModal } from './components/CrashDoctorModal';
 import { HomePlayView } from './components/HomePlayView';
 import { ProfilesView } from './components/ProfilesView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { SkinStudioView } from './components/SkinStudioView';
 import { StarHubGalleryView } from './components/StarHubGalleryView';
+import { StarPassView } from './components/StarPassView';
 import { WorldEditorView } from './components/WorldEditorView';
 import type {
   AccountPublic,
@@ -91,6 +93,7 @@ export function App() {
   const [activeConsoleTab, setActiveConsoleTab] = useState<string>('ALL');
   const [latestStartupTiming, setLatestStartupTiming] = useState<StartupTiming | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [crashDoctorDiag, setCrashDoctorDiag] = useState<CrashDiagnosis | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -251,6 +254,7 @@ export function App() {
         });
         setActiveConsoleTab(diag.instanceId);
         setActiveTab('console');
+        setCrashDoctorDiag(diag);
       }),
       launcherApi.onGameExit((ev) => {
         setRunningInstances((prev) => prev.filter((i) => i.instanceId !== ev.instanceId));
@@ -426,6 +430,12 @@ export function App() {
               runningInstances={runningInstances}
               startupTiming={latestStartupTiming}
               onSelectProfile={handleSelectProfile}
+              onUpdateProfile={(updated) => {
+                launcherApi
+                  .updateProfile(updated)
+                  .then(() => refreshProfiles())
+                  .catch((e) => setErrorBanner(String(e)));
+              }}
               onLaunch={handleRequestLaunch}
               onKillInstance={(instanceId) =>
                 launcherApi.killRunningInstance(instanceId).catch((e) => setErrorBanner(String(e)))
@@ -510,6 +520,14 @@ export function App() {
             <StarHubGalleryView activeProfile={activeProfile} onError={setErrorBanner} />
           )}
 
+          {activeTab === 'starpass' && (
+            <StarPassView
+              activeProfile={activeProfile}
+              activeAccount={activeAccount}
+              onError={setErrorBanner}
+            />
+          )}
+
           {activeTab === 'console' && (
             <ConsoleView
               sessions={consoleSessions}
@@ -553,6 +571,7 @@ export function App() {
               onKillAll={() =>
                 launcherApi.killAllRunningInstances().catch((e) => setErrorBanner(String(e)))
               }
+              onOpenCrashDoctor={(diag) => setCrashDoctorDiag(diag)}
             />
           )}
 
@@ -575,6 +594,15 @@ export function App() {
       </main>
 
       {/* Secondary Instance Account Picker Modal */}
+      {crashDoctorDiag && (
+        <CrashDoctorModal
+          diagnosis={crashDoctorDiag}
+          onClose={() => setCrashDoctorDiag(null)}
+          onProfilesChanged={refreshProfiles}
+          onError={(msg) => setErrorBanner(msg)}
+        />
+      )}
+
       {pendingAccountPick && (
         <div
           onClick={() => setPendingAccountPick(null)}

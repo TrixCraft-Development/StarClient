@@ -1,5 +1,6 @@
 package net.starclient.mixin;
 
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,16 +9,19 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
+import net.starclient.BuildEdition;
 import net.starclient.CrashGuardManager;
 import net.starclient.StarClient;
 import net.starclient.StartupOptimizer;
 import net.starclient.changelog.ChangelogManager;
 import net.starclient.gui.AccountSwitcherOverlay;
 import net.starclient.gui.ChangelogScreen;
+import net.starclient.gui.CrashDoctorScreen;
 import net.starclient.gui.GuiRenderUtils;
 import net.starclient.gui.RewindPopupScreen;
 import net.starclient.gui.RewindScreen;
 import net.starclient.gui.ScreenshotGalleryScreen;
+import net.starclient.gui.StarPassScreen;
 import net.starclient.gui.TitleBackgroundOverlay;
 import net.starclient.stats.RewindManager;
 import org.joml.Matrix3x2fStack;
@@ -53,7 +57,16 @@ public abstract class TitleScreenMixin {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void renderClientName(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float a = graphics.partialTicks();
+    */
+    //?} else {
     private void renderClientName(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    //?}
         Minecraft client = Minecraft.getInstance();
 
         String name = StarClient.CLIENT_NAME;
@@ -112,7 +125,7 @@ public abstract class TitleScreenMixin {
 
         // Bottom-left version text interactive hover & tooltip
         Screen self = (Screen) (Object) this;
-        String verText = "StarClient-" + StarClient.MOD_VERSION;
+        String verText = (BuildEdition.IS_LITE ? "StarClient-Lite-" : "StarClient-") + StarClient.MOD_VERSION;
         int textW = client.font.width(verText);
         int textH = client.font.lineHeight;
         int verX = 2;
@@ -120,6 +133,16 @@ public abstract class TitleScreenMixin {
         int unreadBadgeW = client.font.width("NEW") + 8;
         int fullVerW = textW + (isUnread ? unreadBadgeW + 6 : 0);
         boolean verHovered = mouseX >= verX - 2 && mouseX <= verX + fullVerW + 4 && mouseY >= verY - 2 && mouseY <= verY + textH + 2;
+
+        if (BuildEdition.IS_LITE) {
+            String fpLabel = "🛡 Lite";
+            int fpW = client.font.width(fpLabel) + 10;
+            int fpX = verX + fullVerW + 6;
+            int fpY = verY - 2;
+            GuiRenderUtils.fillRoundedRect(graphics, fpX, fpY, fpW, 12, 4, 0xCC064E3B);
+            GuiRenderUtils.drawRoundedOutline(graphics, fpX, fpY, fpW, 12, 4, 0xFF10B981);
+            GuiRenderUtils.drawCenteredText(graphics, client.font, fpLabel, fpX + fpW / 2, fpY + 2, 0xFF6EE7B7);
+        }
 
         if (isUnread) {
             int badgeX = verX + textW + 5;
@@ -192,11 +215,11 @@ public abstract class TitleScreenMixin {
         this.starclient$backgroundOverlay.render(graphics, mouseX, mouseY);
 
         // Screenshot Gallery Main Menu Button (left of Background Switcher)
+        int galW = client.font.width("📷 Gallery") + 18;
+        int galX = this.starclient$backgroundOverlay.getLeftEdge() - galW - 6;
         {
             String galLabel = "📷 Gallery";
-            int galW = client.font.width(galLabel) + 18;
             int galH = 26;
-            int galX = this.starclient$backgroundOverlay.getLeftEdge() - galW - 6;
             int galY = 8;
             boolean galHovered = !this.starclient$backgroundOverlay.isDropdownOpen()
                     && mouseX >= galX && mouseX <= galX + galW && mouseY >= galY && mouseY <= galY + galH;
@@ -213,6 +236,29 @@ public abstract class TitleScreenMixin {
             GuiRenderUtils.drawCenteredText(graphics, client.font, galLabel,
                     galX + galW / 2, galY + (galH - client.font.lineHeight) / 2 + 1,
                     galHovered ? color : 0xFFFFFFFF);
+        }
+
+        // Seasonal Star Pass Main Menu Button (left of Gallery)
+        {
+            var passMgr = net.starclient.pass.StarPassManager.getInstance();
+            var passState = passMgr.getActiveState();
+            int passTier = net.starclient.pass.StarPassManager.getTierFromXp(passState.xp);
+            int claimable = passMgr.countClaimableRewards(passState);
+            String passLabel = claimable > 0 ? ("★ Pass (" + claimable + ")") : ("★ Pass T" + passTier);
+            int passW = client.font.width(passLabel) + 18;
+            int passH = 26;
+            int passX = galX - passW - 6;
+            int passY = 8;
+            boolean passHov = !this.starclient$backgroundOverlay.isDropdownOpen()
+                    && mouseX >= passX && mouseX <= passX + passW && mouseY >= passY && mouseY <= passY + passH;
+            int passBg = passHov ? (0x38000000 | (color & 0x00FFFFFF)) : 0xF20F172A;
+            int passBorder = claimable > 0 ? 0xFFFBBF24 : (passHov ? color : 0xFF38BDF8);
+            GuiRenderUtils.drawDropShadow(graphics, passX, passY, passW, passH, 6, 4, 90);
+            GuiRenderUtils.fillRoundedRect(graphics, passX, passY, passW, passH, 6, passBg);
+            GuiRenderUtils.drawRoundedOutline(graphics, passX, passY, passW, passH, 6, passBorder);
+            GuiRenderUtils.drawCenteredText(graphics, client.font, passLabel,
+                    passX + passW / 2, passY + (passH - client.font.lineHeight) / 2 + 1,
+                    claimable > 0 ? 0xFFFDE68A : (passHov ? color : 0xFFFFFFFF));
         }
 
         // Yearly Rewind Main Menu Button (active for the configured duration, e.g. 7d)
@@ -253,7 +299,7 @@ public abstract class TitleScreenMixin {
             GuiRenderUtils.fillRoundedRect(graphics, bannerX, bannerY, bannerW, bannerH, 6, 0xF416121A);
             GuiRenderUtils.drawRoundedOutline(graphics, bannerX, bannerY, bannerW, bannerH, 6, 0xFFF59E0B);
 
-            String header = "🛡 Game Crash Prevented — Returned to Main Menu";
+            String header = "🛡 Game Crash Prevented — Click for Crash Doctor";
             graphics.text(client.font, header, bannerX + 10, bannerY + 5, 0xFFFBBF24);
 
             String summary = CrashGuardManager.getLastCrashSummary();
@@ -301,7 +347,7 @@ public abstract class TitleScreenMixin {
                 double mx = event.x();
                 double my = event.y();
 
-                // Check Screenshot Gallery Main Menu Button click
+                // Check Screenshot Gallery & Star Pass Main Menu Button clicks
                 {
                     String galLabel = "📷 Gallery";
                     int galW = client.font.width(galLabel) + 18;
@@ -309,14 +355,28 @@ public abstract class TitleScreenMixin {
                     int galX = this.starclient$backgroundOverlay.getLeftEdge() - galW - 6;
                     int galY = 8;
                     if (mx >= galX && mx <= galX + galW && my >= galY && my <= galY + galH) {
-                        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                         client.gui.setScreen(new ScreenshotGalleryScreen(self));
+                        cir.setReturnValue(true);
+                        return;
+                    }
+
+                    var passMgr = net.starclient.pass.StarPassManager.getInstance();
+                    var passState = passMgr.getActiveState();
+                    int passTier = net.starclient.pass.StarPassManager.getTierFromXp(passState.xp);
+                    int claimable = passMgr.countClaimableRewards(passState);
+                    String passLabel = claimable > 0 ? ("★ Pass (" + claimable + ")") : ("★ Pass T" + passTier);
+                    int passW = client.font.width(passLabel) + 18;
+                    int passX = galX - passW - 6;
+                    if (mx >= passX && mx <= passX + passW && my >= galY && my <= galY + galH) {
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.gui.setScreen(new StarPassScreen(self));
                         cir.setReturnValue(true);
                         return;
                     }
                 }
 
-                // Check Crash Prevented Banner dismiss click
+                // Check Crash Prevented Banner dismiss or open Crash Doctor click
                 if (CrashGuardManager.hasActiveNotice()) {
                     int bannerW = Math.min(340, self.width - 20);
                     int bannerH = 28;
@@ -326,7 +386,13 @@ public abstract class TitleScreenMixin {
                     int closeY = bannerY + 6;
                     if (mx >= closeX - 2 && mx <= closeX + 14 && my >= closeY - 2 && my <= closeY + 14) {
                         CrashGuardManager.dismissNotice();
-                        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        cir.setReturnValue(true);
+                        return;
+                    }
+                    if (mx >= bannerX && mx <= bannerX + bannerW && my >= bannerY && my <= bannerY + bannerH) {
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.gui.setScreen(new CrashDoctorScreen(self, CrashGuardManager.getLastDiagnosis()));
                         cir.setReturnValue(true);
                         return;
                     }
@@ -344,7 +410,7 @@ public abstract class TitleScreenMixin {
                     int rwY = 8;
 
                     if (mx >= rwX && mx <= rwX + rwW && my >= rwY && my <= rwY + rwH) {
-                        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                         client.gui.setScreen(new RewindScreen(self));
                         cir.setReturnValue(true);
                         return;
@@ -362,20 +428,20 @@ public abstract class TitleScreenMixin {
                     int closeY = toastY + 4;
                     if (mx >= closeX - 3 && mx <= closeX + 11 && my >= closeY - 3 && my <= closeY + 11) {
                         ChangelogManager.getInstance().dismissToast();
-                        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                         cir.setReturnValue(true);
                         return;
                     }
 
                     if (mx >= toastX && mx <= toastX + toastW && my >= toastY && my <= toastY + toastH) {
-                        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                         client.gui.setScreen(new ChangelogScreen(self));
                         cir.setReturnValue(true);
                         return;
                     }
                 }
 
-                String verText = "StarClient-" + StarClient.MOD_VERSION;
+                String verText = (BuildEdition.IS_LITE ? "StarClient-Lite-" : "StarClient-") + StarClient.MOD_VERSION;
                 int textW = client.font.width(verText);
                 int textH = client.font.lineHeight;
                 int verX = 2;
@@ -385,7 +451,7 @@ public abstract class TitleScreenMixin {
 
                 // Click bottom-left version text
                 if (mx >= verX - 2 && mx <= verX + fullVerW + 4 && my >= verY - 2 && my <= verY + textH + 2) {
-                    client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     client.gui.setScreen(new ChangelogScreen(self));
                     cir.setReturnValue(true);
                     return;
@@ -399,7 +465,7 @@ public abstract class TitleScreenMixin {
                 int midY = 72 + (int) (client.font.lineHeight * 4.0f) + 4;
                 int centerAreaW = midW + (ChangelogManager.getInstance().isCurrentVersionUnread() ? 32 : 12);
                 if (mx >= midX - 6 && mx <= midX + centerAreaW && my >= midY - 2 && my <= midY + 12) {
-                    client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     client.gui.setScreen(new ChangelogScreen(self));
                     cir.setReturnValue(true);
                     return;

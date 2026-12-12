@@ -37,7 +37,16 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$renderChatOverlays(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float a = graphics.partialTicks();
+    */
+    //?} else {
     private void starclient$renderChatOverlays(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    //?}
         this.starclient$chatSearch.render(graphics, this.font, this.width, this.height, mouseX, mouseY, a);
         if (this.input == null || !ChatCalculatorState.isEnabled()) return;
 

@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.DyeColorCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
@@ -138,7 +139,7 @@ public final class BedDefenseRenderer {
                                 );
 
                                 String bedTitle = bedBlock.getName().getString();
-                                int bedColor = bedBlock.getColor().getTextColor() | 0xFF000000;
+                                int bedColor = DyeColorCompat.getTextColor(bedBlock.getColor()) | 0xFF000000;
 
                                 boolean exposed = isBedExposed(level, pos, footPos);
                                 List<DefenseLayer> layers = analyzeDefenseLayers(level, pos, footPos, maxLayers);

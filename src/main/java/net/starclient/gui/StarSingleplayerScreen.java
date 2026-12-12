@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.datafixers.util.Pair;
@@ -284,8 +286,23 @@ public class StarSingleplayerScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(graphics);
+        */
+        //?} else {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        //?}
         graphics.fill(0, 0, this.width, this.height, 0x88040814);
 
         ClientSettings cs = StarClient.getInstance().getClientSettings();
@@ -342,7 +359,7 @@ public class StarSingleplayerScreen extends Screen {
             this.searchBox.setX(pb.x + 18);
             this.searchBox.setY(searchRowY + 6);
             this.searchBox.setWidth(searchW);
-            this.searchBox.extractRenderState(graphics, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.searchBox, graphics, mouseX, mouseY, delta);
         }
 
         int chipX = pb.x + 12 + searchW + 18;
@@ -713,7 +730,7 @@ public class StarSingleplayerScreen extends Screen {
             this.modalInput.setX(mx + 18);
             this.modalInput.setY(my + 45);
             this.modalInput.setWidth(mw - 36);
-            this.modalInput.extractRenderState(graphics, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.modalInput, graphics, mouseX, mouseY, delta);
         }
 
         if (this.modalMode == ModalMode.WORLD_DETAILS) {
@@ -1323,7 +1340,7 @@ public class StarSingleplayerScreen extends Screen {
     }
 
     private void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private record PanelBounds(int x, int y, int w, int h) {}

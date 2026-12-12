@@ -1,9 +1,10 @@
-package net.starclient.module;
+package net.starclient.cheats;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.starclient.module.ScannerBudget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,8 +24,8 @@ public final class OreEspState {
         EMERALD("Emerald", 0xFF34D399, Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE),
         ANCIENT_DEBRIS("Ancient Debris", 0xFF92400E, Blocks.ANCIENT_DEBRIS);
 
-        final String label;
-        final int color;
+        public final String label;
+        public final int color;
         final Block[] blocks;
 
         Ore(String label, int color, Block... blocks) {

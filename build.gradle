@@ -1,16 +1,24 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.17'
+    id 'net.fabricmc.fabric-loom' version '1.20.1'
     id 'maven-publish'
 }
 
 def mcVersion = project.property('minecraft_version').toString()
 def mcDependency = (project.findProperty('mc_dependency') ?: "~${mcVersion}").toString()
+def mcVersionParts = mcVersion.tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+def useScreenTriangle = (mcVersionParts.size() >= 2 && (mcVersionParts[0] > 26 || (mcVersionParts[0] == 26 && mcVersionParts[1] >= 4)))
+def edition = (findProperty('edition') ?: 'both').toString().toLowerCase(java.util.Locale.ROOT)
+def isLiteOnly = (edition == 'lite' || edition == 'legit')
+def buildDualLite = (edition == 'both')
+def resolvedModId = isLiteOnly ? 'starclient_lite' : 'starclient'
+def resolvedModName = isLiteOnly ? 'Star Client (Lite)' : 'Star Client'
+def resolvedMixinsJson = isLiteOnly ? '"starclient.mixins.json"' : '"starclient.mixins.json", "starclient.cheats.mixins.json"'
 
 version = "${project.mod_version}+mc${mcVersion}"
 group = project.mod_group
 
 base {
-    archivesName = 'StarClient'
+    archivesName = isLiteOnly ? 'StarClient-Lite' : 'StarClient-Full'
 }
 
 repositories {
@@ -27,22 +35,54 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.10.1'
 }
 
-processResources {
-    inputs.property 'version', project.version
-    inputs.property 'mc_version', mcVersion
-    inputs.property 'mc_dependency', mcDependency
-    inputs.property 'loader_version', project.loader_version
-    inputs.property 'java_version', project.java_version
+def configureStarResources = { CopySpec spec, boolean lite ->
+    String edId = lite ? 'lite' : 'full'
+    String modId = lite ? 'starclient_lite' : 'starclient'
+    String modName = lite ? 'Star Client (Lite)' : 'Star Client'
+    String mixinsJson = lite ? '"starclient.mixins.json"' : '"starclient.mixins.json", "starclient.cheats.mixins.json"'
 
-    filesMatching('fabric.mod.json') {
+    if (lite) {
+        spec.exclude 'starclient.cheats.mixins.json'
+    }
+
+    spec.filesMatching('fabric.mod.json') {
         expand(
             version: project.version,
             mc_version: mcVersion,
             mc_dependency: mcDependency,
             loader_version: project.loader_version,
             java_version: project.java_version,
+            mod_id: modId,
+            mod_name: modName,
+            mixins_json: mixinsJson,
+            edition: edId,
+            is_lite: lite,
         )
     }
+
+    if (useScreenTriangle) {
+        spec.filesMatching('assets/starclient/post_effect/*.json') {
+            filter { String line ->
+                line.replace('"minecraft:core/screenquad"', '"minecraft:core/screentriangle"')
+            }
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    inputs.property 'mc_version', mcVersion
+    inputs.property 'mc_dependency', mcDependency
+    inputs.property 'loader_version', project.loader_version
+    inputs.property 'java_version', project.java_version
+    inputs.property 'use_screentriangle', useScreenTriangle
+    inputs.property 'edition', isLiteOnly ? 'lite' : 'full'
+    inputs.property 'is_lite', isLiteOnly
+    inputs.property 'mod_id', resolvedModId
+    inputs.property 'mod_name', resolvedModName
+    inputs.property 'mixins_json', resolvedMixinsJson
+
+    configureStarResources(delegate, isLiteOnly)
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -58,14 +98,198 @@ java {
     withSourcesJar()
 }
 
+def editionGenDir = layout.buildDirectory.dir('generated/starclient-edition/java')
+
+def writeBuildEditionSource = { File outDir, boolean lite ->
+    def pkgDir = new File(outDir, 'net/starclient')
+    pkgDir.mkdirs()
+    def target = new File(pkgDir, 'BuildEdition.java')
+    if (lite) {
+        target.text = '''package net.starclient;
+
+import net.minecraft.client.Minecraft;
+import net.starclient.module.ModuleManager;
+
+public final class BuildEdition {
+    public static final boolean IS_LITE = true;
+    public static final String EDITION_ID = "lite";
+    public static final String EDITION_NAME = "Lite";
+    public static final String FABRIC_MOD_ID = "starclient_lite";
+
+    private BuildEdition() {}
+
+    public static void registerExtraModules(ModuleManager mm) {}
+
+    public static void renderExtraOverlays(Object extractor, Minecraft client) {}
+
+    public static void resetExtraStates() {}
+
+    public static double overrideCamX(double fallback) { return fallback; }
+
+    public static double overrideCamY(double fallback) { return fallback; }
+
+    public static double overrideCamZ(double fallback) { return fallback; }
+}
+'''
+    } else {
+        target.text = '''package net.starclient;
+
+import net.minecraft.client.Minecraft;
+import net.starclient.cheats.CheatModuleRegistrar;
+import net.starclient.cheats.CheatRenderBridge;
+import net.starclient.module.ModuleManager;
+
+public final class BuildEdition {
+    public static final boolean IS_LITE = false;
+    public static final String EDITION_ID = "full";
+    public static final String EDITION_NAME = "Full";
+    public static final String FABRIC_MOD_ID = "starclient";
+
+    private BuildEdition() {}
+
+    public static void registerExtraModules(ModuleManager mm) {
+        CheatModuleRegistrar.registerAll(mm);
+    }
+
+    public static void renderExtraOverlays(Object extractor, Minecraft client) {
+        CheatRenderBridge.renderOverlays(extractor, client);
+    }
+
+    public static void resetExtraStates() {
+        CheatRenderBridge.resetStates();
+    }
+
+    public static double overrideCamX(double fallback) {
+        return CheatRenderBridge.overrideCamX(fallback);
+    }
+
+    public static double overrideCamY(double fallback) {
+        return CheatRenderBridge.overrideCamY(fallback);
+    }
+
+    public static double overrideCamZ(double fallback) {
+        return CheatRenderBridge.overrideCamZ(fallback);
+    }
+}
+'''
+    }
+}
+
+def generateBuildEdition = tasks.register('generateBuildEdition') {
+    inputs.property('isLiteOnly', isLiteOnly)
+    outputs.dir(editionGenDir)
+    doLast {
+        writeBuildEditionSource(editionGenDir.get().asFile, isLiteOnly)
+    }
+}
+
+sourceSets.main.java.srcDir(editionGenDir)
+
+tasks.named('compileJava').configure {
+    dependsOn generateBuildEdition
+    if (isLiteOnly) {
+        exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**', 'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**'
+    }
+}
+
+tasks.named('sourcesJar').configure {
+    dependsOn generateBuildEdition
+    if (isLiteOnly) {
+        exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**', 'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**'
+    }
+}
+
 jar {
     // Packaged as executable Fabric Mod JAR for MC 26.2+ (Java 25)
 }
 
+def liteJarTask = null
+if (buildDualLite) {
+    def liteEditionGenDir = layout.buildDirectory.dir('generated/starclient-lite-edition/java')
+    def generateLiteBuildEdition = tasks.register('generateLiteBuildEdition') {
+        inputs.property('edition', 'lite')
+        outputs.dir(liteEditionGenDir)
+        doLast {
+            writeBuildEditionSource(liteEditionGenDir.get().asFile, true)
+        }
+    }
+
+    def compileLiteJava = tasks.register('compileLiteJava', JavaCompile) {
+        group = 'starclient'
+        description = "Compiles the Lite (Fair-Play) sources for MC ${mcVersion}."
+        dependsOn generateLiteBuildEdition, tasks.named('compileJava')
+        source(sourceSets.main.java.matching {
+            exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**',
+                    'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**',
+                    '**/net/starclient/BuildEdition.java', 'net/starclient/BuildEdition.java'
+        })
+        source(liteEditionGenDir)
+        classpath = sourceSets.main.compileClasspath
+        destinationDirectory = layout.buildDirectory.dir('classes/java/lite')
+        sourceCompatibility = java.sourceCompatibility
+        targetCompatibility = java.targetCompatibility
+    }
+
+    def liteResourcesDir = layout.buildDirectory.dir('resources/lite')
+    def processLiteResources = tasks.register('processLiteResources', Copy) {
+        group = 'starclient'
+        description = "Processes resources for the Lite (Fair-Play) edition for MC ${mcVersion}."
+        dependsOn tasks.named('processResources')
+        inputs.property 'version', project.version
+        inputs.property 'mc_version', mcVersion
+        inputs.property 'mc_dependency', mcDependency
+        inputs.property 'loader_version', project.loader_version
+        inputs.property 'java_version', project.java_version
+        inputs.property 'use_screentriangle', useScreenTriangle
+        inputs.property 'edition', 'lite'
+
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        from(sourceSets.main.resources)
+        configureStarResources(delegate, true)
+        into liteResourcesDir
+    }
+
+    liteJarTask = tasks.register('liteJar', Jar) {
+        group = 'starclient'
+        description = "Packages StarClient-Lite-${project.version}.jar into versions/${mcVersion}/build/libs."
+        dependsOn compileLiteJava, processLiteResources, tasks.named('jar')
+        archiveBaseName = 'StarClient-Lite'
+        archiveVersion = project.version
+        archiveClassifier = ''
+        destinationDirectory = layout.buildDirectory.dir('libs')
+        from compileLiteJava.flatMap { it.destinationDirectory }
+        from liteResourcesDir
+        doFirst {
+            def fullJarFile = tasks.named('jar').get().archiveFile.get().asFile
+            if (fullJarFile.exists()) {
+                def jf = new java.util.jar.JarFile(fullJarFile)
+                try {
+                    def mainAttrs = jf.manifest?.mainAttributes
+                    if (mainAttrs != null) {
+                        mainAttrs.each { k, v ->
+                            manifest.attributes.put(k.toString(), v.toString())
+                        }
+                    }
+                } finally {
+                    jf.close()
+                }
+            }
+        }
+    }
+
+    tasks.named('assemble').configure {
+        dependsOn liteJarTask
+    }
+}
+
 tasks.register('buildAndCollect', Copy) {
     group = 'starclient'
-    description = "Builds StarClient for MC ${mcVersion} and copies the JAR into root build/libs."
+    description = "Builds StarClient for MC ${mcVersion} and copies the JAR(s) into root build/libs."
     dependsOn tasks.named('build')
     from tasks.named('jar').flatMap { it.archiveFile }
+    if (liteJarTask != null) {
+        dependsOn liteJarTask
+        from liteJarTask.flatMap { it.archiveFile }
+    }
     into rootProject.layout.buildDirectory.dir('libs')
 }

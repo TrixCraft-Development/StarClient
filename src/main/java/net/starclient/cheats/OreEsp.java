@@ -1,11 +1,11 @@
-package net.starclient.gui;
+package net.starclient.cheats;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import net.starclient.module.OreEspState;
+import net.starclient.gui.EspRenderUtil;
 
 import java.util.List;
 

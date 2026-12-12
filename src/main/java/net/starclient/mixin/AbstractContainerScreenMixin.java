@@ -1,9 +1,15 @@
 package net.starclient.mixin;
 
+import net.starclient.util.GuiCompat;
 import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
+//? if >=26.4 {
+/*
+import net.minecraft.client.gui.components.inventory.SlotWidget;
+*/
+//?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -57,9 +63,27 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
     @Shadow protected int imageWidth;
     @Final
     @Shadow protected int imageHeight;
+    //? if >=26.4 {
+    /*
+    @Shadow protected abstract SlotWidget getHoveredSlot();
+    */
+    //?} else {
     @Shadow protected Slot hoveredSlot;
+    //?}
     @Final
     @Shadow protected AbstractContainerMenu menu;
+
+    @Unique
+    private Slot starclient$resolveHoveredSlot() {
+        //? if >=26.4 {
+        /*
+        SlotWidget sw = this.getHoveredSlot();
+        return sw != null ? sw.slot() : null;
+        */
+        //?} else {
+        return this.hoveredSlot;
+        //?}
+    }
 
     @Unique
     private EditBox starclient$searchBox;
@@ -133,11 +157,23 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
             method = "extractContents",
             at = @At(
                     value = "INVOKE",
+                    //? if >=26.4 {
+                    /*
+                    target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+                    */
+                    //?} else {
                     target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+                    //?}
                     shift = At.Shift.AFTER
             )
     )
+    //? if >=26.4 {
+    /*
+    private void starclient$beginContainerAnim(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void starclient$beginContainerAnim(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    //?}
         this.starclient$animMatrixPushed = false;
         StarClient sc = StarClient.getInstance();
         if (sc == null || sc.getClientSettings() == null || !sc.getClientSettings().isContainerAnimations()) {
@@ -163,7 +199,16 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
     }
 
     @Inject(method = "extractContents", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$onExtractContents(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float a = graphics.partialTicks();
+    */
+    //?} else {
     private void starclient$onExtractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    //?}
         // Cache Ender Chest contents if viewing an Ender Chest
         if (this.title != null && this.menu != null) {
             TooltipFeaturesState.captureEnderChestIfOpen(this.title.getString(), this.menu);
@@ -198,7 +243,7 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
                 GuiRenderUtils.drawText(graphics, this.font, "🔍", barX + 5, barY + 5, focused ? accent : 0xFF94A3B8);
 
                 // EditBox text rendering
-                this.starclient$searchBox.extractRenderState(graphics, mouseX, mouseY, a);
+                GuiCompat.extractWidget(this.starclient$searchBox, graphics, mouseX, mouseY, a);
 
                 // Clear button '✕'
                 if (!this.starclient$searchBox.getValue().isEmpty()) {
@@ -243,42 +288,97 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
                     ((AbstractMountInventoryMenuAccessor) mountMenu).starclient$getMount(),
                     this.width, this.leftPos, this.topPos, this.imageWidth, this.imageHeight);
         }
+
+        //? if >=26.4 {
+        /*
+        starclient$updateTooltipPreview();
+        */
+        //?}
     }
 
-    @Inject(method = "extractTooltip", at = @At("TAIL"))
-    private void starclient$onExtractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    @Unique
+    private void starclient$updateTooltipPreview() {
         ContainerPreviewRenderer.clearPending();
         GearComparisonRenderer.clearPending();
-        TooltipFeaturesState.updateHoveredSlot(this.hoveredSlot);
-        if (this.hoveredSlot != null
-                && this.hoveredSlot.hasItem()
+        Slot hovered = starclient$resolveHoveredSlot();
+        TooltipFeaturesState.updateHoveredSlot(hovered);
+        if (hovered != null
+                && hovered.hasItem()
                 && this.menu.getCarried().isEmpty()
                 && this.minecraft != null) {
-            ContainerPreviewRenderer.queueForNextTooltip(this.hoveredSlot.getItem());
-            GearComparisonRenderer.queueForNextTooltip(this.hoveredSlot, this.hoveredSlot.getItem());
+            ContainerPreviewRenderer.queueForNextTooltip(hovered.getItem());
+            GearComparisonRenderer.queueForNextTooltip(hovered, hovered.getItem());
         }
     }
 
+    //? if <26.4 {
+    @Inject(method = "extractTooltip", at = @At("TAIL"))
+    private void starclient$onExtractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        starclient$updateTooltipPreview();
+    }
+    //?}
+
+    @Unique
+    private boolean starclient$handleMouseScrolled(double mouseX, double mouseY,
+                                                 double horizontalAmount, double verticalAmount) {
+        if (this.menu instanceof BrewingStandMenu
+                && BrewingGuidePanel.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        if (this.menu instanceof LoomMenu
+                && LoomDesignerPanel.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        Slot hovered = starclient$resolveHoveredSlot();
+        if (hovered != null && hovered.hasItem() && this.minecraft != null) {
+            boolean shiftHeld = InputCompat.isKeyDown(this.minecraft.getWindow(), InputConstants.KEY_LSHIFT)
+                    || InputCompat.isKeyDown(this.minecraft.getWindow(), InputConstants.KEY_RSHIFT);
+            if (TooltipFeaturesState.onMouseScroll(horizontalAmount, verticalAmount, shiftHeld)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    //? if >=26.4 {
+    /*
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (starclient$handleMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Inject(method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
+    private void starclient$onSlotClicked(SlotWidget slotWidget, int slotId, int button, ContainerInput input, CallbackInfo ci) {
+        Slot slot = slotWidget != null ? slotWidget.slot() : null;
+        if (SlotLockState.shouldBlockContainerClick(slot, button, input)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "extractSlots", at = @At("TAIL"))
+    private void starclient$onExtractSlots(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (this.menu == null || this.menu.slots == null) return;
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(this.leftPos, this.topPos);
+        for (Slot slot : this.menu.slots) {
+            if (slot != null && slot.isActive()) {
+                starclient$renderSlotOverlay(graphics, slot);
+            }
+        }
+        pose.popMatrix();
+    }
+    */
+    //?} else {
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void starclient$onMouseScrolled(double mouseX, double mouseY,
                                             double horizontalAmount, double verticalAmount,
                                             CallbackInfoReturnable<Boolean> cir) {
-        if (this.menu instanceof BrewingStandMenu
-                && BrewingGuidePanel.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
+        if (starclient$handleMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
             cir.setReturnValue(true);
-            return;
-        }
-        if (this.menu instanceof LoomMenu
-                && LoomDesignerPanel.handleMouseScroll(mouseX, mouseY, verticalAmount)) {
-            cir.setReturnValue(true);
-            return;
-        }
-        if (this.hoveredSlot != null && this.hoveredSlot.hasItem() && this.minecraft != null) {
-            boolean shiftHeld = InputCompat.isKeyDown(this.minecraft.getWindow(), InputConstants.KEY_LSHIFT)
-                    || InputCompat.isKeyDown(this.minecraft.getWindow(), InputConstants.KEY_RSHIFT);
-            if (TooltipFeaturesState.onMouseScroll(horizontalAmount, verticalAmount, shiftHeld)) {
-                cir.setReturnValue(true);
-            }
         }
     }
 
@@ -291,6 +391,12 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
 
     @Inject(method = "extractSlot", at = @At("TAIL"))
     private void starclient$onExtractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+        starclient$renderSlotOverlay(graphics, slot);
+    }
+    //?}
+
+    @Unique
+    private void starclient$renderSlotOverlay(GuiGraphicsExtractor graphics, Slot slot) {
         SlotLockState.renderContainerSlotOverlay(graphics, slot);
 
         if (!InventorySearchManager.isEnabled() || this.starclient$searchBox == null) return;
@@ -389,24 +495,25 @@ public abstract class AbstractContainerScreenMixin extends Screen implements Inv
             return;
         }
 
-        if (this.hoveredSlot != null && SlotLockState.isEnabled()
+        Slot hoveredSlotKey = starclient$resolveHoveredSlot();
+        if (hoveredSlotKey != null && SlotLockState.isEnabled()
                 && event.key() == SlotLockState.getLockKeyBind()
-                && SlotLockState.isPlayerInventorySlot(this.hoveredSlot)) {
-            SlotLockState.toggleLock(this.hoveredSlot.getContainerSlot());
+                && SlotLockState.isPlayerInventorySlot(hoveredSlotKey)) {
+            SlotLockState.toggleLock(hoveredSlotKey.getContainerSlot());
             cir.setReturnValue(true);
             return;
         }
 
-        if (this.hoveredSlot != null && this.hoveredSlot.hasItem()
+        if (hoveredSlotKey != null && hoveredSlotKey.hasItem()
                 && CraftingCalculatorScreen.isEnabled()
                 && event.key() == CraftingCalculatorScreen.getHotkey()
                 && this.minecraft != null) {
-            this.minecraft.gui.setScreen(new CraftingCalculatorScreen(this, this.hoveredSlot.getItem().getItem()));
+            this.minecraft.gui.setScreen(new CraftingCalculatorScreen(this, hoveredSlotKey.getItem().getItem()));
             cir.setReturnValue(true);
             return;
         }
 
-        if (this.hoveredSlot != null && this.hoveredSlot.hasItem()) {
+        if (hoveredSlotKey != null && hoveredSlotKey.hasItem()) {
             if (TooltipFeaturesState.onArrowKey(event.key())) {
                 cir.setReturnValue(true);
             }

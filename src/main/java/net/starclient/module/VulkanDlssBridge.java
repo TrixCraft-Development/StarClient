@@ -517,9 +517,9 @@ public final class VulkanDlssBridge {
             activeFgThisFrame = wantFg;
 
             if (slPclSetMarkerFn != null) {
-                slPclSetMarkerFn.invokeExact(PCL_SIMULATION_START, frameToken);
-                slPclSetMarkerFn.invokeExact(PCL_SIMULATION_END, frameToken);
-                slPclSetMarkerFn.invokeExact(PCL_RENDER_SUBMIT_START, frameToken);
+                int ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_SIMULATION_START, frameToken);
+                ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_SIMULATION_END, frameToken);
+                ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_RENDER_SUBMIT_START, frameToken);
             }
 
             if (slReflexSetOptionsFn != null && wantFg != lastReflexEnabled) {
@@ -717,7 +717,7 @@ public final class VulkanDlssBridge {
             enc.execute(cmdBuf);
 
             if (slPclSetMarkerFn != null) {
-                slPclSetMarkerFn.invokeExact(PCL_RENDER_SUBMIT_END, frameToken);
+                int ignoredPclEnd = (int) slPclSetMarkerFn.invokeExact(PCL_RENDER_SUBMIT_END, frameToken);
             }
 
             if (evalRes != 0) {
@@ -738,7 +738,7 @@ public final class VulkanDlssBridge {
             return;
         }
         try {
-            slPclSetMarkerFn.invokeExact(PCL_PRESENT_START, activeFrameToken);
+            int ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_PRESENT_START, activeFrameToken);
         } catch (Throwable ignored) {
         }
     }
@@ -753,10 +753,10 @@ public final class VulkanDlssBridge {
         }
         try {
             if (slPclSetMarkerFn != null) {
-                slPclSetMarkerFn.invokeExact(PCL_PRESENT_END, tok);
+                int ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_PRESENT_END, tok);
             }
             if (fgWasActive && slReflexSleepFn != null) {
-                slReflexSleepFn.invokeExact(tok);
+                int ignoredSleep = (int) slReflexSleepFn.invokeExact(tok);
             }
         } catch (Throwable ignored) {
         }
@@ -775,7 +775,7 @@ public final class VulkanDlssBridge {
                 writeBaseStructure(fgOpts, 0xFAC5F1CB, (short) 0x2DFD, (short) 0x4F36,
                         new byte[]{(byte) 0xA1, (byte) 0xE6, 0x3A, (byte) 0x9E, (byte) 0x86, 0x52, 0x56, (byte) 0xC5}, 5L);
                 fgOpts.set(ValueLayout.JAVA_INT, 32L, 0); // eOff
-                slDlssgSetOptionsFn.invokeExact(viewportHandleSeg, fgOpts);
+                int ignoredFgOff = (int) slDlssgSetOptionsFn.invokeExact(viewportHandleSeg, fgOpts);
                 lastFgEnabled = false;
             }
             if (lastReflexEnabled && slReflexSetOptionsFn != null) {
@@ -783,7 +783,7 @@ public final class VulkanDlssBridge {
                 writeBaseStructure(reflexOpts, 0xF03AF81A, (short) 0x6D0B, (short) 0x4902,
                         new byte[]{(byte) 0xA6, 0x51, (byte) 0xC4, (byte) 0x96, 0x5E, 0x21, 0x54, 0x34}, 1L);
                 reflexOpts.set(ValueLayout.JAVA_INT, 32L, 0); // eOff
-                slReflexSetOptionsFn.invokeExact(reflexOpts);
+                int ignoredRfOff = (int) slReflexSetOptionsFn.invokeExact(reflexOpts);
                 lastReflexEnabled = false;
             }
         } catch (Throwable ignored) {
@@ -806,7 +806,7 @@ public final class VulkanDlssBridge {
             writeBaseStructure(dlssOpts, 0x6AC826E4, (short) 0x4C61, (short) 0x4101,
                     new byte[]{(byte) 0xA9, 0x2D, 0x63, (byte) 0x8D, 0x42, 0x10, 0x57, (byte) 0xB8}, 3L);
             dlssOpts.set(ValueLayout.JAVA_INT, 32L, 0); // DLSSMode::eOff
-            slDlssSetOptionsFn.invokeExact(viewportHandleSeg, dlssOpts);
+            int ignoredDlssOff = (int) slDlssSetOptionsFn.invokeExact(viewportHandleSeg, dlssOpts);
         } catch (Throwable ignored) {
         }
     }
@@ -818,7 +818,7 @@ public final class VulkanDlssBridge {
         onResolutionScaleDisabled();
         if (slInitialized && slShutdownFn != null) {
             try {
-                slShutdownFn.invokeExact();
+                int ignoredShutdown = (int) slShutdownFn.invokeExact();
             } catch (Throwable ignored) {
             }
         }

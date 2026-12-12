@@ -32,7 +32,17 @@ public abstract class GuiGraphicsExtractorMixin {
     @Shadow
     public abstract int guiHeight();
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*
+    @Inject(
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;I)V",
+            at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;", shift = At.Shift.AFTER)
+    )
+    private void starclient$translateTooltipScroll(Font font, List<ClientTooltipComponent> lines,
+                                                   int xo, int yo, ClientTooltipPositioner positioner,
+                                                   Identifier style, int styleVariant, CallbackInfo ci) {
+    */
+    //?} elif >=26.3 {
     /*
     @Inject(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
@@ -69,7 +79,17 @@ public abstract class GuiGraphicsExtractorMixin {
         }
     }
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*
+    @Inject(
+            method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;I)V",
+            at = @At("TAIL")
+    )
+    private void starclient$renderAnchoredContainerPreview(Font font, List<ClientTooltipComponent> lines,
+                                                           int xo, int yo, ClientTooltipPositioner positioner,
+                                                           Identifier style, int styleVariant, CallbackInfo ci) {
+    */
+    //?} elif >=26.3 {
     /*
     @Inject(
             method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",

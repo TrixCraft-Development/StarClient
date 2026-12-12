@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.starclient.module.FreeCamState;
 import net.starclient.module.FreeLookState;
 import net.starclient.module.OldAnimationsState;
 import net.starclient.module.ZoomState;
@@ -68,17 +67,7 @@ public abstract class CameraMixin {
         LocalPlayer player = Minecraft.getInstance().player;
         CameraInvoker invoker = (CameraInvoker) this;
 
-        if (FreeCamState.isActive()) {
-            if (!FreeCamState.isInitialized()) {
-                if (player == null) return;
-                FreeCamState.setPosition(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-                FreeCamState.setRotation(player.getYRot(), player.getXRot());
-                FreeCamState.setInitialized(true);
-            }
-
-            invoker.starclient$setPosition(FreeCamState.getX(), FreeCamState.getY(), FreeCamState.getZ());
-            invoker.starclient$setRotation(FreeCamState.getYaw(), FreeCamState.getPitch());
-        } else if (FreeLookState.isActive()) {
+        if (FreeLookState.isActive()) {
             if (player == null) return;
             if (!FreeLookState.isInitialized()) {
                 FreeLookState.setRotation(player.getYRot() + 180.0F, 0.0F);

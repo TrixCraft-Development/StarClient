@@ -172,6 +172,7 @@ pub fn import_modrinth_profile_sync(
         mc_version,
         fabric_version,
         star_client_compatible: compat,
+        star_client_edition: crate::models::StarClientEdition::Full,
         auto_sync_dev_jar: compat,
         ram_mb: default_ram_mb,
         gc_preset: default_gc_preset,

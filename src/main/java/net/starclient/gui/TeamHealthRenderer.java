@@ -213,7 +213,7 @@ public final class TeamHealthRenderer {
 
                 GuiRenderUtils.fillRoundedRect(extractor, barX, barY, barW, barH, 2, 0x66000000);
 
-                float hpFraction = Mth.clamp(entry.health() / entry.maxHealth(), 0.0F, 1.0F);
+                float hpFraction = Math.clamp(entry.health() / entry.maxHealth(), 0.0F, 1.0F);
                 int fillW = Math.max(1, (int) Math.round(barW * hpFraction));
 
                 int barColor;
@@ -229,7 +229,7 @@ public final class TeamHealthRenderer {
 
                 // Absorption overlay
                 if (showAbsorption && entry.absorption() > 0.0F) {
-                    float absFraction = Mth.clamp(entry.absorption() / entry.maxHealth(), 0.0F, 1.0F);
+                    float absFraction = Math.clamp(entry.absorption() / entry.maxHealth(), 0.0F, 1.0F);
                     int absW = (int) Math.round(barW * absFraction);
                     if (absW > 0) {
                         GuiRenderUtils.fillRoundedRect(extractor, barX, barY + barH - 2, Math.min(barW, absW), 2, 1, 0xFFFBBF24);

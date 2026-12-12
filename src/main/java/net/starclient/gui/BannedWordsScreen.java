@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -56,8 +57,23 @@ public class BannedWordsScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
 
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int accent = cs.getMenuAccentColor();
@@ -113,7 +129,7 @@ public class BannedWordsScreen extends Screen {
         if (this.wordBox != null) {
             this.wordBox.setPosition(boxX + 6, boxY + 6);
             this.wordBox.setWidth(boxW - 12);
-            this.wordBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.wordBox, extractor, mouseX, mouseY, delta);
         }
 
         int addBtnX = boxX + boxW + 8;

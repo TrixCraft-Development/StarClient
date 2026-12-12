@@ -1,6 +1,6 @@
 package net.starclient.module;
 
-import net.minecraft.SharedConstants;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.DataPackReloadCookie;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
@@ -36,7 +36,7 @@ public final class CreateWorldPrewarmer {
     }
 
     public static void startPrewarmIfNeeded(Minecraft mc) {
-        if (mc == null || SharedConstants.IS_RUNNING_IN_IDE || !PerformanceState.isPreWarmCreateWorldEnabled()) {
+        if (mc == null || FabricLoader.getInstance().isDevelopmentEnvironment() || !PerformanceState.isPreWarmCreateWorldEnabled()) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -102,7 +102,7 @@ public final class CreateWorldPrewarmer {
 
     public static CompletableFuture<WorldCreationContext> claimIfAvailable(ResourceKey<WorldPreset> preset) {
         if (!PerformanceState.isPreWarmCreateWorldEnabled()
-                || SharedConstants.IS_RUNNING_IN_IDE
+                || FabricLoader.getInstance().isDevelopmentEnvironment()
                 || (preset != null && !WorldPresets.NORMAL.equals(preset))) {
             WorldLoadTelemetry.recordCreateWorldCacheMiss();
             return null;

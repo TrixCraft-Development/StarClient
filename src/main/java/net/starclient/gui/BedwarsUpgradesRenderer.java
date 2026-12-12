@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -215,7 +216,7 @@ public final class BedwarsUpgradesRenderer {
         if (changed && mod != null && mod.isEnabled() && getBool(mod, "Alert Sound", true)) {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.player != null) {
-                mc.execute(() -> mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.25F)));
+                mc.execute(() -> mc.getSoundManager().play(SoundCompat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.25F)));
             }
         }
     }
@@ -652,7 +653,7 @@ public final class BedwarsUpgradesRenderer {
             case "Bass" -> SoundEvents.NOTE_BLOCK_BASS.value();
             default -> SoundEvents.NOTE_BLOCK_BELL.value();
         };
-        client.getSoundManager().play(SimpleSoundInstance.forUI(se, pitch));
+        client.getSoundManager().play(SoundCompat.forUI(se, pitch));
     }
 
     private static Module getModule() {

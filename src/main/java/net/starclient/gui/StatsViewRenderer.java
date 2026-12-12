@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -97,7 +98,7 @@ public final class StatsViewRenderer {
             int rewindBtnX = shareBtnX - gap - rewindBtnW;
             if (mouseX >= rewindBtnX && mouseX <= rewindBtnX + rewindBtnW && mouseY >= tabsY && mouseY <= tabsY + tabH) {
                 Minecraft client = Minecraft.getInstance();
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 client.gui.setScreen(new RewindScreen(client.gui.screen()));
                 return true;
             }

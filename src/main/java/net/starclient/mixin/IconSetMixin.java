@@ -53,7 +53,8 @@ public abstract class IconSetMixin {
                 return stream;
             }
             Optional<Path> modPath = FabricLoader.getInstance()
-                    .getModContainer(StarClient.MOD_ID)
+                    .getModContainer(net.starclient.BuildEdition.FABRIC_MOD_ID)
+                    .or(() -> FabricLoader.getInstance().getModContainer(StarClient.MOD_ID))
                     .flatMap(container -> container.findPath(resourcePath));
             if (modPath.isPresent()) {
                 return Files.newInputStream(modPath.get());

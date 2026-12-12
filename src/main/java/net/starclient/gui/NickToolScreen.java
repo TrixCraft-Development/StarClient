@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -85,8 +86,23 @@ public class NickToolScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int accent = cs.getMenuAccentColor();
         int accentDark = cs.getMenuAccentDarkColor();
@@ -164,7 +180,7 @@ public class NickToolScreen extends Screen {
             this.yourNickBox.setX(selfBoxX + 6);
             this.yourNickBox.setY(selfBoxY + 5);
             this.yourNickBox.setWidth(selfBoxW - 12);
-            this.yourNickBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.yourNickBox, extractor, mouseX, mouseY, delta);
         }
 
         // 2. SECTION: Add Player Nickname
@@ -196,7 +212,7 @@ public class NickToolScreen extends Screen {
             this.realBox.setX(realBoxX + 6);
             this.realBox.setY(fieldY + 6);
             this.realBox.setWidth(realBoxW - 12);
-            this.realBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.realBox, extractor, mouseX, mouseY, delta);
         }
 
         // Arrow between inputs
@@ -214,7 +230,7 @@ public class NickToolScreen extends Screen {
             this.nickBox.setX(nickBoxX + 6);
             this.nickBox.setY(fieldY + 6);
             this.nickBox.setWidth(nickBoxW - 12);
-            this.nickBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.nickBox, extractor, mouseX, mouseY, delta);
         }
 
         // Add Button

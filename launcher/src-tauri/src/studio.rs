@@ -415,7 +415,7 @@ pub async fn set_mojang_cape(
 const FREE_STARTER_CAPE_ID: &str = "starclient_official";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
-enum StarRank {
+pub(crate) enum StarRank {
     #[default]
     User = 0,
     Premium = 1,
@@ -455,11 +455,11 @@ impl StarRank {
         }
     }
 
-    fn has_staff_free_unlock(self) -> bool {
+    pub(crate) fn has_staff_free_unlock(self) -> bool {
         self >= Self::Developer
     }
 
-    fn has_premium_access(self) -> bool {
+    pub(crate) fn has_premium_access(self) -> bool {
         self >= Self::Premium
     }
 
@@ -565,7 +565,7 @@ fn merge_rank_json_into(
     }
 }
 
-fn resolve_account_rank(
+pub(crate) fn resolve_account_rank(
     profile_dir: Option<&Path>,
     settings: &crate::models::LauncherSettings,
     account_uuid: &str,
@@ -653,33 +653,33 @@ pub fn resolve_account_rank_name(
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-struct StoredWallet {
+pub(crate) struct StoredWallet {
     #[serde(default)]
-    star_coins: u64,
+    pub star_coins: u64,
     #[serde(default)]
-    lifetime_earned: u64,
+    pub lifetime_earned: u64,
     #[serde(default)]
-    lifetime_spent: u64,
+    pub lifetime_spent: u64,
     #[serde(default)]
-    last_daily_claim_date: String,
+    pub last_daily_claim_date: String,
     #[serde(default)]
-    daily_streak: i32,
+    pub daily_streak: i32,
     #[serde(default)]
-    best_daily_streak: i32,
+    pub best_daily_streak: i32,
     #[serde(default)]
-    last_web_sync_epoch_ms: u64,
+    pub last_web_sync_epoch_ms: u64,
     #[serde(default)]
-    unlocked_cosmetics: BTreeSet<String>,
+    pub unlocked_cosmetics: BTreeSet<String>,
 }
 
 impl StoredWallet {
-    fn ensure_starter(&mut self) {
+    pub(crate) fn ensure_starter(&mut self) {
         self.unlocked_cosmetics
             .insert(FREE_STARTER_CAPE_ID.to_string());
     }
 }
 
-fn normalize_account_key(account_uuid: &str) -> String {
+pub(crate) fn normalize_account_key(account_uuid: &str) -> String {
     let trimmed = account_uuid.trim().to_ascii_lowercase();
     if let Ok(parsed) = Uuid::parse_str(&trimmed) {
         return parsed.to_string();
@@ -717,7 +717,7 @@ fn cosmetic_accounts_path(profile_dir: &Path) -> PathBuf {
         .join("cosmetic_accounts.json")
 }
 
-fn load_all_wallets(profile_dir: &Path) -> BTreeMap<String, StoredWallet> {
+pub(crate) fn load_all_wallets(profile_dir: &Path) -> BTreeMap<String, StoredWallet> {
     let path = cosmetic_accounts_path(profile_dir);
     let mut map = BTreeMap::new();
     let Ok(raw) = fs::read_to_string(&path) else {
@@ -743,7 +743,7 @@ fn load_all_wallets(profile_dir: &Path) -> BTreeMap<String, StoredWallet> {
     map
 }
 
-fn save_all_wallets(
+pub(crate) fn save_all_wallets(
     profile_dir: &Path,
     wallets: &mut BTreeMap<String, StoredWallet>,
 ) -> Result<(), String> {
@@ -786,7 +786,7 @@ fn save_all_wallets(
     Ok(())
 }
 
-fn resolve_account_wallet(
+pub(crate) fn resolve_account_wallet(
     wallets: &BTreeMap<String, StoredWallet>,
     account_uuid: &str,
 ) -> (String, StoredWallet) {
@@ -1068,6 +1068,38 @@ fn build_star_cosmetic_presets(
             "Animated deep-space cosmic pulse cape",
         ),
         (
+            "pass_frostfall_mythic",
+            "Frostfall Aurora",
+            "MYTHIC",
+            2500u64,
+            true,
+            "Seasonal Star Pass Mythic animated winter aurora cape",
+        ),
+        (
+            "pass_astral_nova",
+            "Astral Nova",
+            "MYTHIC",
+            2500u64,
+            true,
+            "Seasonal Star Pass Mythic animated astral nebula cape",
+        ),
+        (
+            "pass_solstice_flare",
+            "Solstice Flare",
+            "MYTHIC",
+            2500u64,
+            true,
+            "Seasonal Star Pass Mythic animated solar flare cape",
+        ),
+        (
+            "pass_phantom_eclipse",
+            "Phantom Eclipse",
+            "MYTHIC",
+            2500u64,
+            true,
+            "Seasonal Star Pass Mythic animated crimson eclipse cape",
+        ),
+        (
             "galaxy_nebula",
             "Galaxy Nebula",
             "EPIC",
@@ -1325,6 +1357,41 @@ fn build_star_cosmetic_presets(
         });
     }
 
+    let badges = [
+        ("badge_star", "Star Signet", "STARTER", 0u64, "Classic golden Star Client emblem displayed behind your name."),
+        ("badge_shield", "Fair-Play Aegis", "STARTER", 0u64, "Clean silver-and-cyan shield representing fair play."),
+        ("badge_heart", "Crimson Heart", "COMMON", 250u64, "Ruby-red heart badge for loyal friends and allies."),
+        ("badge_sword", "Duelist Blade", "COMMON", 250u64, "Crossed steel sword crest honoring arena duelists."),
+        ("badge_emerald", "Fortune Emerald", "COMMON", 250u64, "Vibrant emerald jewel badge."),
+        ("badge_lightning", "Storm Bolt", "RARE", 500u64, "High-voltage cyan bolt forged in thunderstorm clouds."),
+        ("badge_flame", "Blaze Ember", "RARE", 500u64, "Flickering nether flame emblem for aggressive PvPers."),
+        ("badge_sun", "Solar Flare", "RARE", 500u64, "Radiant solar sunburst badge."),
+        ("badge_moon", "Lunar Crescent", "RARE", 500u64, "Midnight crescent moon badge."),
+        ("badge_diamond", "Prism Diamond", "EPIC", 850u64, "Faceted aqua diamond reflecting crisp pixel highlights."),
+        ("badge_snowflake", "Frostfall Crystal", "EPIC", 850u64, "Intricate winter crystal unlocked from the Frostfall Star Pass."),
+        ("badge_verified", "Verified Seal", "EPIC", 850u64, "Signature sky-blue verified seal badge."),
+        ("badge_crown", "Royal Crown", "LEGENDARY", 1500u64, "Jeweled sovereign crown badge for top champions."),
+        ("badge_og", "Founders OG", "LEGENDARY", 1500u64, "Golden veteran emblem for early Star Client players."),
+        ("badge_cosmic", "Astral Nova", "MYTHIC", 2500u64, "Radiant cosmic singularity emblem pulsing with violet energy."),
+        ("badge_staff", "Staff Crest", "MYTHIC", 2500u64, "Crimson-and-gold Star Client Staff & Creator crest."),
+    ];
+    for (id, name, rarity, base_price, desc) in badges {
+        let is_starter = base_price == 0 || rarity == "STARTER";
+        let badge_owned = is_starter || rank.has_staff_free_unlock() || unlocked.contains(id);
+        let badge_price = rank.effective_price(base_price, is_starter);
+        out.push(StarCosmeticPreset {
+            id: id.to_string(),
+            name: name.to_string(),
+            category: "BADGE".to_string(),
+            rarity: rarity.to_string(),
+            description: desc.to_string(),
+            texture_data_url: None,
+            price: badge_price,
+            owned: badge_owned,
+            animated: false,
+        });
+    }
+
     out
 }
 
@@ -1353,6 +1420,7 @@ fn read_cosmetics_from_state_obj(
         || target.get("equippedWings").is_some()
         || target.get("equippedHeadwear").is_some()
         || target.get("equippedTrail").is_some()
+        || target.get("equippedBadge").is_some()
         || target.get("trailMode").is_some();
     if !has_any {
         return None;
@@ -1363,6 +1431,7 @@ fn read_cosmetics_from_state_obj(
         equipped_wings: non_empty_opt(target.get("equippedWings")),
         equipped_headwear: non_empty_opt(target.get("equippedHeadwear")),
         equipped_trail: non_empty_opt(target.get("equippedTrail")),
+        equipped_badge: non_empty_opt(target.get("equippedBadge")),
         trail_mode: non_empty_opt(target.get("trailMode")).unwrap_or_else(|| "Always".to_string()),
         cape_wave_speed: target
             .get("capeWaveSpeed")
@@ -1443,6 +1512,10 @@ fn apply_cosmetics_to_state_map(
     map.insert(
         "equippedTrail".to_string(),
         Value::String(cosmetics.equipped_trail.clone().unwrap_or_default()),
+    );
+    map.insert(
+        "equippedBadge".to_string(),
+        Value::String(cosmetics.equipped_badge.clone().unwrap_or_default()),
     );
     map.insert(
         "trailMode".to_string(),
@@ -1539,6 +1612,7 @@ pub fn save_starclient_cosmetics(
         "equippedWings": cosmetics.equipped_wings.as_deref().unwrap_or(""),
         "equippedHeadwear": cosmetics.equipped_headwear.as_deref().unwrap_or(""),
         "equippedTrail": cosmetics.equipped_trail.as_deref().unwrap_or(""),
+        "equippedBadge": cosmetics.equipped_badge.as_deref().unwrap_or(""),
         "trailMode": if cosmetics.trail_mode.is_empty() { "Always" } else { &cosmetics.trail_mode },
         "capeWaveSpeed": cosmetics.cape_wave_speed,
         "capeWaveAmplitude": cosmetics.cape_wave_amplitude,

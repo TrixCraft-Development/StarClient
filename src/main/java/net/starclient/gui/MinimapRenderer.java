@@ -1,11 +1,11 @@
 package net.starclient.gui;
 
+import net.starclient.util.DynamicTextureCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -36,7 +36,7 @@ public final class MinimapRenderer {
     private static final int TEX_SIZE = 96;
     private static final Identifier MINIMAP_TEX_ID = Identifier.fromNamespaceAndPath(StarClient.MOD_ID, "minimap_dynamic");
 
-    private static DynamicTexture dynamicTexture;
+    private static DynamicTextureCompat dynamicTexture;
     private static NativeImage nativeImage;
 
     private static final Long2IntOpenHashMap columnColorCache = new Long2IntOpenHashMap(16384);
@@ -59,8 +59,8 @@ public final class MinimapRenderer {
     private static void ensureTexture(Minecraft client) {
         if (dynamicTexture != null && nativeImage != null) return;
         nativeImage = new NativeImage(TEX_SIZE, TEX_SIZE, true);
-        dynamicTexture = new DynamicTexture(() -> "starclient_minimap", nativeImage);
-        client.getTextureManager().register(MINIMAP_TEX_ID, dynamicTexture);
+        dynamicTexture = new DynamicTextureCompat(() -> "starclient_minimap", nativeImage);
+        dynamicTexture.register(client.getTextureManager(), MINIMAP_TEX_ID);
     }
 
     public static int getMapBoxSize(Module mod) {

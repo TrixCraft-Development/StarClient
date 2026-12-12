@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -81,8 +82,23 @@ public class FriendsScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
 
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int accent = cs.getMenuAccentColor();
@@ -147,7 +163,7 @@ public class FriendsScreen extends Screen {
         if (this.usernameBox != null) {
             this.usernameBox.setPosition(userX + 6, boxY + 6);
             this.usernameBox.setWidth(userW - 12);
-            this.usernameBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.usernameBox, extractor, mouseX, mouseY, delta);
         }
 
         // Note EditBox
@@ -157,7 +173,7 @@ public class FriendsScreen extends Screen {
         if (this.noteBox != null) {
             this.noteBox.setPosition(noteX + 6, boxY + 6);
             this.noteBox.setWidth(noteW - 12);
-            this.noteBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.noteBox, extractor, mouseX, mouseY, delta);
         }
 
         // Add / Update Button

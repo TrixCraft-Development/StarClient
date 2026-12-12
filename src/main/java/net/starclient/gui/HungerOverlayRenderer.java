@@ -1,7 +1,13 @@
 package net.starclient.gui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if >=26.4 {
+/*
+import net.minecraft.client.gui.GuiPipeline;
+*/
+//?} else {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
@@ -74,7 +80,13 @@ public final class HungerOverlayRenderer {
                     for (int i = currentFood / 2; i < (previewFood + 1) / 2; i++) {
                         int iconX = rightX - i * 8 - 9;
                         Identifier sprite = (i * 2 + 1 < previewFood) ? fullFoodSprite : halfFoodSprite;
+                        //? if >=26.4 {
+                        /*
+                        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, iconX, y, 9, 9, pulseAlpha);
+                        */
+                        //?} else {
                         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, iconX, y, 9, 9, pulseAlpha);
+                        //?}
                     }
                 }
 

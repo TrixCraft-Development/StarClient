@@ -28,7 +28,13 @@ public abstract class ScreenMixin {
     @Shadow protected abstract void extractBlurredBackground(GuiGraphicsExtractor graphics);
 
     @Inject(method = "extractBackground", at = @At("HEAD"))
+    //? if >=26.4 {
+    /*
+    private void starclient$onExtractBackground(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void starclient$onExtractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    //?}
         if ((Object) this instanceof AbstractContainerScreen<?> && this.minecraft != null && this.minecraft.level != null) {
             StarClient sc = StarClient.getInstance();
             if (sc != null && sc.getClientSettings() != null && sc.getClientSettings().isContainerBlur()) {
@@ -38,7 +44,14 @@ public abstract class ScreenMixin {
     }
 
     @Inject(method = "extractPanorama", at = @At("HEAD"), cancellable = true)
+    //? if >=26.4 {
+    /*
+    private void starclient$onExtractPanorama(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        float a = graphics.partialTicks();
+    */
+    //?} else {
     private void starclient$onExtractPanorama(GuiGraphicsExtractor graphics, float a, CallbackInfo ci) {
+    //?}
         StarClient client = StarClient.getInstance();
         if (client == null) return;
         client.ensureConfigLoaded();

@@ -1,5 +1,7 @@
 package net.starclient.cosmetics;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.starclient.StarClient;
 import net.starclient.rank.Rank;
@@ -7,8 +9,11 @@ import net.starclient.rank.Rank;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CosmeticManager {
     private static final Set<String> LEGENDARY_OFFICIAL_CAPES = Set.of(
@@ -50,12 +55,15 @@ public class CosmeticManager {
     private volatile String previewWings;
     private volatile String previewHeadwear;
     private volatile String previewTrail;
+    private volatile String previewBadge;
+    private final Map<String, String> remoteEquippedBadges = new ConcurrentHashMap<>();
 
     public static class AccountCosmetics {
         public String equippedCape;
         public String equippedWings;
         public String equippedHeadwear;
         public String equippedTrail;
+        public String equippedBadge;
         public String trailMode = "Always";
         public float capeWaveSpeed = 1.0f;
         public float capeWaveAmplitude = 1.0f;
@@ -69,6 +77,7 @@ public class CosmeticManager {
                 this.equippedWings = other.equippedWings;
                 this.equippedHeadwear = other.equippedHeadwear;
                 this.equippedTrail = other.equippedTrail;
+                this.equippedBadge = other.equippedBadge;
                 this.trailMode = other.trailMode;
                 this.capeWaveSpeed = other.capeWaveSpeed;
                 this.capeWaveAmplitude = other.capeWaveAmplitude;
@@ -77,7 +86,7 @@ public class CosmeticManager {
         }
     }
 
-    private final Map<String, AccountCosmetics> accountCosmetics = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, AccountCosmetics> accountCosmetics = new ConcurrentHashMap<>();
 
     public CosmeticManager() {
         initPresets();
@@ -208,6 +217,18 @@ public class CosmeticManager {
         registerPreset(new CosmeticItem("animated_cosmic", "Animated Cosmic", CosmeticType.CAPE,
                 Rank.PREMIUM, true, "Pulsing star shimmer and celestial core", "✨",
                 null, null, true, CosmeticRarity.MYTHIC, 2500));
+        registerPreset(new CosmeticItem("pass_frostfall_mythic", "Frostfall Aurora", CosmeticType.CAPE,
+                Rank.USER, true, "Seasonal Star Pass Mythic animated winter aurora cape", "❄",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
+        registerPreset(new CosmeticItem("pass_astral_nova", "Astral Nova", CosmeticType.CAPE,
+                Rank.USER, true, "Seasonal Star Pass Mythic animated astral nebula cape", "🌌",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
+        registerPreset(new CosmeticItem("pass_solstice_flare", "Solstice Flare", CosmeticType.CAPE,
+                Rank.USER, true, "Seasonal Star Pass Mythic animated solar flare cape", "☀",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
+        registerPreset(new CosmeticItem("pass_phantom_eclipse", "Phantom Eclipse", CosmeticType.CAPE,
+                Rank.USER, true, "Seasonal Star Pass Mythic animated crimson eclipse cape", "🌒",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
 
         // 2. Wings (Legendary)
         registerPreset(new CosmeticItem("dragon_void", "Dragon Void", CosmeticType.WINGS,
@@ -256,6 +277,30 @@ public class CosmeticManager {
         registerPreset(new CosmeticItem("snow", "Winter Snowflake", CosmeticType.TRAIL,
                 Rank.USER, false, "Crisp arctic snowflakes gently drifting down", "❄",
                 null, null, true, CosmeticRarity.RARE, 450));
+
+        // 5. Name & TAB Badges (Pixel-art bitmap icons displayed behind player names)
+        for (BadgeRegistry.BadgeSpec spec : BadgeRegistry.all().values()) {
+            Rank minRank = switch (spec.id()) {
+                case "badge_staff" -> Rank.MODERATOR;
+                case "badge_cosmic" -> Rank.PREMIUM;
+                default -> Rank.USER;
+            };
+            int price = spec.rarity() == CosmeticRarity.STARTER ? 0 : spec.rarity().getDefaultPrice();
+            registerPreset(new CosmeticItem(
+                    spec.id(),
+                    spec.displayName(),
+                    CosmeticType.BADGE,
+                    minRank,
+                    false,
+                    spec.description(),
+                    spec.fallbackSymbol(),
+                    null,
+                    null,
+                    true,
+                    spec.rarity(),
+                    price
+            ));
+        }
     }
 
     private void registerOfficialCape(String id, String displayName, String desc, String icon) {
@@ -323,8 +368,12 @@ public class CosmeticManager {
 
     public boolean hasRankRequirement(CosmeticItem item) {
         if (item == null) return false;
-        if (item.requiresPremium()) {
-            return hasPremiumAccess();
+        Rank self = getSelfRank();
+        if (item.minRank() != null && !self.hasAtLeast(item.minRank())) {
+            return false;
+        }
+        if (item.isAnimated() && !item.id().startsWith("pass_") && !hasPremiumAccess()) {
+            return false;
         }
         return true;
     }
@@ -388,6 +437,7 @@ public class CosmeticManager {
             case WINGS -> this.previewWings = clean;
             case HEADWEAR -> this.previewHeadwear = clean;
             case TRAIL -> this.previewTrail = clean;
+            case BADGE -> this.previewBadge = clean;
             default -> {}
         }
     }
@@ -399,12 +449,13 @@ public class CosmeticManager {
             case WINGS -> this.previewWings;
             case HEADWEAR -> this.previewHeadwear;
             case TRAIL -> this.previewTrail;
+            case BADGE -> this.previewBadge;
             default -> null;
         };
     }
 
     public boolean hasAnyPreviewOverride() {
-        return previewCape != null || previewWings != null || previewHeadwear != null || previewTrail != null;
+        return previewCape != null || previewWings != null || previewHeadwear != null || previewTrail != null || previewBadge != null;
     }
 
     public void clearPreviewOverrides() {
@@ -412,6 +463,7 @@ public class CosmeticManager {
         this.previewWings = null;
         this.previewHeadwear = null;
         this.previewTrail = null;
+        this.previewBadge = null;
     }
 
     public CapeCosmetic getPreviewOrEquippedCapeCosmetic() {
@@ -425,6 +477,10 @@ public class CosmeticManager {
 
     public String getPreviewOrEquippedHeadwear() {
         return this.previewHeadwear != null ? this.previewHeadwear : getEquippedHeadwear();
+    }
+
+    public String getPreviewOrEquippedBadge() {
+        return this.previewBadge != null ? this.previewBadge : getEquippedBadge();
     }
 
     private CapeCosmetic buildCapeCosmetic(String capeId) {
@@ -546,6 +602,55 @@ public class CosmeticManager {
         if (item != null && item.type() == CosmeticType.TRAIL && canEquip(item)) {
             getActiveCosmetics().equippedTrail = trailId;
         }
+    }
+
+    public String getEquippedBadge() {
+        String badge = getActiveCosmetics().equippedBadge;
+        if (badge == null || badge.isEmpty() || "none".equals(badge)) return null;
+        CosmeticItem item = getCosmeticById(badge);
+        return (item != null && item.type() == CosmeticType.BADGE && canEquip(item)) ? badge : null;
+    }
+
+    public synchronized void setEquippedBadge(String badgeId) {
+        if (badgeId == null || badgeId.isEmpty() || "none".equals(badgeId)) {
+            getActiveCosmetics().equippedBadge = null;
+            return;
+        }
+        CosmeticItem item = getCosmeticById(badgeId);
+        if (item != null && item.type() == CosmeticType.BADGE && canEquip(item)) {
+            getActiveCosmetics().equippedBadge = badgeId;
+        }
+    }
+
+    public void mergeRemoteBadges(JsonObject map) {
+        if (map == null) return;
+        for (Map.Entry<String, JsonElement> entry : map.entrySet()) {
+            if (!entry.getValue().isJsonPrimitive()) continue;
+            String key = entry.getKey() != null ? entry.getKey().trim().toLowerCase(Locale.ROOT) : "";
+            String badgeId = entry.getValue().getAsString().trim();
+            if (key.isEmpty()) continue;
+            if (badgeId.isEmpty() || "none".equalsIgnoreCase(badgeId)) {
+                remoteEquippedBadges.remove(key);
+            } else if (BadgeRegistry.get(badgeId) != null) {
+                remoteEquippedBadges.put(key, badgeId);
+            }
+        }
+    }
+
+    public String getEffectiveBadge(UUID uuid, String username, boolean isSelf) {
+        if (isSelf) {
+            return getEquippedBadge();
+        }
+        if (uuid != null) {
+            String byRaw = remoteEquippedBadges.get(uuid.toString().toLowerCase(Locale.ROOT));
+            if (byRaw != null) return byRaw;
+            String byCompact = remoteEquippedBadges.get(uuid.toString().replace("-", "").toLowerCase(Locale.ROOT));
+            if (byCompact != null) return byCompact;
+        }
+        if (username != null && !username.isBlank()) {
+            return remoteEquippedBadges.get(username.trim().toLowerCase(Locale.ROOT));
+        }
+        return null;
     }
 
     public String getTrailMode() {

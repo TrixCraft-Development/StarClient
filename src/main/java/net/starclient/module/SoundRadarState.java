@@ -93,10 +93,19 @@ public final class SoundRadarState {
         if (listenerRegistered || client == null || client.getSoundManager() == null) return;
         try {
             client.getSoundManager().addListener(new SoundEventListener() {
+                //? if >=26.4 {
+                /*
+                @Override
+                public void onPlaySound(SoundInstance sound, WeighedSoundEvents soundEvents, float volume, boolean looping) {
+                    handleIncomingSound(sound, volume);
+                }
+                */
+                //?} else {
                 @Override
                 public void onPlaySound(SoundInstance sound, WeighedSoundEvents soundEvents, float volume) {
                     handleIncomingSound(sound, volume);
                 }
+                //?}
             });
             listenerRegistered = true;
         } catch (Throwable ignored) {

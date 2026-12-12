@@ -1,5 +1,8 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.DynamicTextureCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
@@ -15,7 +18,6 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -47,7 +49,7 @@ public class ServerSwitcherScreen extends Screen {
         final ServerData data;
         byte[] lastIconBytes;
         Identifier iconTexId;
-        DynamicTexture iconTex;
+        DynamicTextureCompat iconTex;
 
         ServerEntry(ServerData data) {
             this.data = data;
@@ -161,8 +163,8 @@ public class ServerSwitcherScreen extends Screen {
                     NativeImage img = NativeImage.read(bytes);
                     Identifier id = Identifier.fromNamespaceAndPath(StarClient.MOD_ID,
                             "server_icon_" + ICON_SEQ.getAndIncrement());
-                    DynamicTexture tex = new DynamicTexture(() -> "starclient_srv_icon", img);
-                    client.getTextureManager().register(id, tex);
+                    DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_srv_icon", img);
+                    tex.register(client.getTextureManager(), id);
                     entry.iconTexId = id;
                     entry.iconTex = tex;
                 } catch (Throwable ignored) {
@@ -204,8 +206,23 @@ public class ServerSwitcherScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
         syncServerIcons();
 
         long now = System.nanoTime();
@@ -288,7 +305,7 @@ public class ServerSwitcherScreen extends Screen {
         if (this.searchOrIpBox != null) {
             this.searchOrIpBox.setPosition(rowX + 18, rowY + 7);
             this.searchOrIpBox.setWidth(boxW - 24);
-            this.searchOrIpBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.searchOrIpBox, extractor, mouseX, mouseY, delta);
         }
 
         String trimmedQuery = this.query == null ? "" : this.query.trim();
@@ -625,7 +642,7 @@ public class ServerSwitcherScreen extends Screen {
     }
 
     private static void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private static boolean isHovered(double mx, double my, int x, int y, int w, int h) {

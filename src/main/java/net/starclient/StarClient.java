@@ -71,6 +71,7 @@ public class StarClient implements ClientModInitializer {
         this.hudLayout = new HudLayout();
         this.clientSettings = new ClientSettings();
         ClientStatsManager.getInstance().init();
+        net.starclient.pass.StarPassManager.getInstance().init();
 
         // Eagerly preload GUI and Stats classes into memory (or defer off-thread after window opens)
         if (StartupOptimizer.isDeferNonEssentialClientInit()) {
@@ -124,6 +125,7 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.ServerMetadataManager.saveSync();
             net.starclient.module.WorldMetadataManager.saveSync();
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().save();
+            net.starclient.pass.StarPassManager.getInstance().save();
             if (this.configLoaded) {
                 this.configManager.saveConfig();
                 net.starclient.friend.FriendManager.save();
@@ -146,6 +148,7 @@ public class StarClient implements ClientModInitializer {
             DiscordRpcManager.onClientTick(client);
             ClientStatsManager.getInstance().onTick(client);
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
+            net.starclient.pass.StarPassManager.getInstance().onClientTick();
             net.starclient.network.StarBackendClient.onClientTick(client);
             net.starclient.module.AutoRespawnReconnectState.onClientTick(client);
             net.starclient.module.ServerSessionTracker.sampleClientTick(client);
@@ -199,7 +202,13 @@ public class StarClient implements ClientModInitializer {
         });
 
         // Register HUD Element
+        //? if >=26.4 {
+        /*
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), extractor -> {
+        */
+        //?} else {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), (extractor, deltaTracker) -> {
+        //?}
             Minecraft client = Minecraft.getInstance();
             if (client.player != null && client.level != null && !client.gui.hud.isHidden()
                     && !(client.gui.screen() instanceof ClickGuiScreen)
@@ -214,7 +223,8 @@ public class StarClient implements ClientModInitializer {
 
     private static String getModVersion() {
         return FabricLoader.getInstance()
-                .getModContainer(MOD_ID)
+                .getModContainer(BuildEdition.FABRIC_MOD_ID)
+                .or(() -> FabricLoader.getInstance().getModContainer(MOD_ID))
                 .map(container -> container.getMetadata().getVersion().getFriendlyString())
                 .orElse("Stable");
     }

@@ -2,7 +2,6 @@ package net.starclient.mixin;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.starclient.module.FreeCamState;
 import net.starclient.module.FreeLookState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,7 +25,7 @@ public abstract class MouseHandlerFreecamMixin {
 
     @Inject(method = "handleAccumulatedMovement", at = @At("HEAD"), cancellable = true)
     private void cameraTurn(CallbackInfo ci) {
-        if (!FreeCamState.isActive() && !FreeLookState.isActive()) return;
+        if (!FreeLookState.isActive()) return;
 
         double sensitivity = minecraft.options.sensitivity().get() * 0.6 + 0.2;
         double factor = sensitivity * sensitivity * sensitivity * 8.0 * 0.15;
@@ -37,11 +36,7 @@ public abstract class MouseHandlerFreecamMixin {
         if (minecraft.options.invertMouseX().get()) dYaw = -dYaw;
         if (minecraft.options.invertMouseY().get()) dPitch = -dPitch;
 
-        if (FreeCamState.isActive()) {
-            FreeCamState.addRotation(dYaw, dPitch);
-        } else {
-            FreeLookState.addRotation(dYaw, dPitch);
-        }
+        FreeLookState.addRotation(dYaw, dPitch);
 
         accumulatedDX = 0.0;
         accumulatedDY = 0.0;

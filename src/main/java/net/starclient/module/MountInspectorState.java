@@ -439,7 +439,7 @@ public final class MountInspectorState {
                 jumpNorm = normalize(jumpAttr, HORSE_JUMP_MIN_ATTR, HORSE_JUMP_MAX_ATTR);
 
                 double score = speedNorm * 0.45 + jumpNorm * 0.35 + healthNorm * 0.20;
-                ratingPercent = Mth.clamp((int) Math.round(score * 100.0), 0, 100);
+                ratingPercent = Math.clamp((int) Math.round(score * 100.0), 0, 100);
 
                 if (entity instanceof Horse h) {
                     variantDetail = formatEnumName(h.getVariant().name());
@@ -468,18 +468,18 @@ public final class MountInspectorState {
                 }
                 // Donkeys have fixed speed/jump in vanilla, so health is their main variable stat
                 double score = healthNorm * 0.55 + speedNorm * 0.25 + jumpNorm * 0.20;
-                ratingPercent = Mth.clamp((int) Math.round(score * 100.0), 0, 100);
+                ratingPercent = Math.clamp((int) Math.round(score * 100.0), 0, 100);
             }
             case LLAMA, TRADER_LLAMA -> {
                 Llama llama = (Llama) entity;
-                llamaStrength = Mth.clamp(llama.getStrength(), 1, 5);
+                llamaStrength = Math.clamp(llama.getStrength(), 1, 5);
                 chestSlots = llama.hasChest() ? llama.getInventoryColumns() * 3 : 0;
                 maxChestSlots = llamaStrength * 3;
                 variantDetail = formatEnumName(llama.getVariant().name());
 
                 double strengthNorm = normalize(llamaStrength, 1.0, 5.0);
                 double score = strengthNorm * 0.70 + healthNorm * 0.30;
-                ratingPercent = Mth.clamp((int) Math.round(score * 100.0), 0, 100);
+                ratingPercent = Math.clamp((int) Math.round(score * 100.0), 0, 100);
             }
             case CAMEL -> {
                 hasSpeed = true;
@@ -491,7 +491,7 @@ public final class MountInspectorState {
                 passengerSeats = 2;
                 variantDetail = "Dash Mount • 2 Riders";
                 healthNorm = normalize(maxHealth, 20.0, 32.0);
-                ratingPercent = Mth.clamp((int) Math.round(healthNorm * 100.0), 0, 100);
+                ratingPercent = Math.clamp((int) Math.round(healthNorm * 100.0), 0, 100);
             }
             case HAPPY_GHAST -> {
                 hasSpeed = true;
@@ -521,7 +521,7 @@ public final class MountInspectorState {
                 if (isTamed) {
                     collarColorName = formatEnumName(wolf.getCollarColor().getName());
                 }
-                healthNorm = Mth.clamp(health / maxHealth, 0.0, 1.0);
+                healthNorm = Math.clamp(health / maxHealth, 0.0, 1.0);
                 variantDetail = isTamed ? (isSitting ? "Sitting" : "Following") : "Wild Wolf";
             }
             case CAT -> {
@@ -529,13 +529,13 @@ public final class MountInspectorState {
                 if (isTamed) {
                     collarColorName = formatEnumName(cat.getCollarColor().getName());
                 }
-                healthNorm = Mth.clamp(health / maxHealth, 0.0, 1.0);
+                healthNorm = Math.clamp(health / maxHealth, 0.0, 1.0);
                 variantDetail = isTamed ? (isSitting ? "Sitting" : "Following") : "Stray Cat";
             }
             case PARROT -> {
                 Parrot parrot = (Parrot) entity;
                 variantDetail = formatEnumName(parrot.getVariant().name());
-                healthNorm = Mth.clamp(health / maxHealth, 0.0, 1.0);
+                healthNorm = Math.clamp(health / maxHealth, 0.0, 1.0);
             }
         }
 
@@ -656,7 +656,7 @@ public final class MountInspectorState {
 
     private static double normalize(double value, double min, double max) {
         if (max <= min) return 0.5;
-        return Mth.clamp((value - min) / (max - min), 0.0, 1.0);
+        return Math.clamp((value - min) / (max - min), 0.0, 1.0);
     }
 
     private static String formatEnumName(String raw) {

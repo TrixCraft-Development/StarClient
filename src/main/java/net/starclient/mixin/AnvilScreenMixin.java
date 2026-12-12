@@ -68,7 +68,13 @@ public abstract class AnvilScreenMixin extends ItemCombinerScreen<AnvilMenu> {
     }
 
     @Inject(method = "extractLabels", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$renderAnvilHelper(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
     private void starclient$renderAnvilHelper(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    //?}
         String customName = this.name != null ? this.name.getValue() : "";
         AnvilHelperRenderer.renderInAnvilLabels(
                 graphics,

@@ -107,7 +107,7 @@ public final class ClientSettings {
         this.middleClickFriend = new BooleanSetting("Middle Click Friend",
                 "Middle-click a player in-game to quickly add or remove them as a friend", true);
         this.protectFriendsInCombat = new BooleanSetting("Protect Friends in Combat",
-                "Prevent Aimbot, Kill Aura, and Auto Clicker from attacking your friends", true);
+                "Prevent combat assist modules from targeting your friends", true);
         this.highlightFriendsInEsp = new BooleanSetting("Highlight Friends in ESP",
                 "Highlight friends with your Friend Color in Entity ESP, Hitboxes, and Minimap", true);
         this.removeSplash = new BooleanSetting("Remove Splash Text",

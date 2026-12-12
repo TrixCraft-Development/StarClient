@@ -44,6 +44,13 @@ public final class CombatStatsTracker {
         lastAttackTime = now;
 
         net.starclient.gui.DamageIndicatorManager.getInstance().recordPlayerAttack(attacker, target);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && attacker == mc.player && target instanceof LivingEntity
+                && attacker.fallDistance > 0.0f && !attacker.onGround()
+                && !attacker.isInWater() && !attacker.isPassenger()
+                && attacker.getAttackStrengthScale(0.5f) > 0.9f) {
+            net.starclient.stats.ClientStatsManager.getInstance().onCriticalHit();
+        }
         if (target instanceof Player) {
             MicroStutterShield.onPvpCombatEvent();
         }

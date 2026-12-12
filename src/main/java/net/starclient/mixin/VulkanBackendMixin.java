@@ -46,7 +46,37 @@ public abstract class VulkanBackendMixin {
     private static void starclient$initStreamlineBeforeCheck(CallbackInfoReturnable<BackendCreationException> cir) {
         VulkanDlssBridge.initBeforeVulkanInstance();
     }
+    */
+    //?}
 
+    //? if >=26.4 {
+    /*
+    @Inject(
+            method = "createDevice(Ljava/lang/String;ILcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;",
+            at = @At("HEAD")
+    )
+    private void starclient$initStreamlineBeforeDevice(
+            String appName,
+            int appVersion,
+            GpuDebugOptions debugOptions,
+            CallbackInfoReturnable<GpuDevice> cir) {
+        VulkanDlssBridge.initBeforeVulkanInstance();
+    }
+
+    @Inject(
+            method = "createDevice(Ljava/lang/String;ILcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;",
+            at = @At("RETURN")
+    )
+    private void starclient$notifyStreamlineDeviceCreated(
+            String appName,
+            int appVersion,
+            GpuDebugOptions debugOptions,
+            CallbackInfoReturnable<GpuDevice> cir) {
+        VulkanDlssBridge.onVulkanDeviceCreated(cir.getReturnValue());
+    }
+    */
+    //?} elif >=26.3 {
+    /*
     @Inject(
             method = "createDevice(Lcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;",
             at = @At("HEAD")
@@ -66,7 +96,11 @@ public abstract class VulkanBackendMixin {
             CallbackInfoReturnable<GpuDevice> cir) {
         VulkanDlssBridge.onVulkanDeviceCreated(cir.getReturnValue());
     }
+    */
+    //?}
 
+    //? if >=26.3 {
+    /*
     @ModifyVariable(
             method = "createDevice(Lcom/mojang/renderpearl/backend/vulkan/init/FeatureSet;Lcom/mojang/renderpearl/backend/vulkan/VulkanPhysicalDevice;)Lorg/lwjgl/vulkan/VkDevice;",
             at = @At("HEAD"),

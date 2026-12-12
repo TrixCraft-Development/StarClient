@@ -1,4 +1,5 @@
 export type GcPreset = 'zgc' | 'g1gc' | 'custom';
+export type StarClientEdition = 'full' | 'lite';
 
 export interface Profile {
   id: string;
@@ -6,6 +7,7 @@ export interface Profile {
   mcVersion: string;
   fabricVersion: string;
   starClientCompatible: boolean;
+  starClientEdition?: StarClientEdition;
   autoSyncDevJar: boolean;
   ramMb: number;
   gcPreset: GcPreset;
@@ -126,6 +128,13 @@ export interface CrashDiagnosis {
   explanation: string;
   recommendation: string;
   exitCode: number | null;
+  severity?: string;
+  suspectedMod?: string | null;
+  suspectedJar?: string | null;
+  fixSteps?: string[];
+  suggestedRamMb?: number | null;
+  crashReportPath?: string | null;
+  rawExcerpt?: string;
 }
 
 export interface LauncherSettings {
@@ -191,6 +200,7 @@ export type NavTab =
   | 'profiles'
   | 'content'
   | 'studio'
+  | 'starpass'
   | 'worlds'
   | 'starclient'
   | 'accounts'
@@ -275,7 +285,7 @@ export interface MojangCape {
 export interface StarCosmeticPreset {
   id: string;
   name: string;
-  category: 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL' | string;
+  category: 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL' | 'BADGE' | string;
   rarity: string;
   description: string;
   textureDataUrl: string | null;
@@ -304,6 +314,7 @@ export interface StarAccountCosmetics {
   equippedWings: string | null;
   equippedHeadwear: string | null;
   equippedTrail: string | null;
+  equippedBadge: string | null;
   trailMode: string;
   capeWaveSpeed: number;
   capeWaveAmplitude: number;
@@ -398,4 +409,56 @@ export interface RegionMapData {
   imageDataUrl: string;
   populatedChunks: boolean[];
   populatedCount: number;
+}
+
+export interface StarPassReward {
+  rewardType: 'COINS' | 'COSMETIC' | 'BADGE' | string;
+  coins: number;
+  cosmeticId: string | null;
+  label: string;
+  icon: string;
+}
+
+export interface StarPassTier {
+  tier: number;
+  freeReward: StarPassReward | null;
+  premiumReward: StarPassReward | null;
+  freeClaimed: boolean;
+  premiumClaimed: boolean;
+}
+
+export interface StarPassQuest {
+  id: string;
+  cadence: 'DAILY' | 'WEEKLY' | 'MONTHLY' | string;
+  title: string;
+  statKey: string;
+  progress: number;
+  targetDelta: number;
+  xpReward: number;
+  completed: boolean;
+}
+
+export interface StarPassState {
+  seasonId: string;
+  themeName: string;
+  themeSubtitle: string;
+  primaryColor: string;
+  secondaryColor: string;
+  dateRange: string;
+  countdown: string;
+  xp: number;
+  currentTier: number;
+  maxTier: number;
+  xpPerTier: number;
+  xpIntoTier: number;
+  premiumCost: number;
+  tierSkipCost: number;
+  premiumActive: boolean;
+  rankFreePremium: boolean;
+  starCoins: number;
+  claimableCount: number;
+  lastRolloverSummary: string;
+  statusMessage: string | null;
+  tiers: StarPassTier[];
+  quests: StarPassQuest[];
 }

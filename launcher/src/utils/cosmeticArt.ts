@@ -76,6 +76,10 @@ export function getProceduralCapeDataUrl(capeId: string): string | null {
     'emerald_matrix',
     'animated_chroma',
     'animated_cosmic',
+    'pass_frostfall_mythic',
+    'pass_astral_nova',
+    'pass_solstice_flare',
+    'pass_phantom_eclipse',
   ]);
   if (!known.has(capeId)) return null;
 
@@ -222,6 +226,32 @@ export function getProceduralCapeDataUrl(capeId: string): string | null {
       ctx.fillRect(ox + 4, oy + 6, 2, 4);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(ox + 4, oy + 7, 2, 2);
+    } else if (
+      capeId === 'pass_frostfall_mythic' ||
+      capeId === 'pass_astral_nova' ||
+      capeId === 'pass_solstice_flare' ||
+      capeId === 'pass_phantom_eclipse'
+    ) {
+      const palette: Record<string, [string, string, string]> = {
+        pass_frostfall_mythic: ['#0b1f3a', '#38bdf8', '#e0f2fe'],
+        pass_astral_nova: ['#1a103d', '#a855f7', '#22d3ee'],
+        pass_solstice_flare: ['#291406', '#f97316', '#fde047'],
+        pass_phantom_eclipse: ['#1e0b18', '#ef4444', '#fbbf24'],
+      };
+      const [bg, pri, acc] = palette[capeId];
+      const grad = ctx.createLinearGradient(ox, oy, ox, oy + 16);
+      grad.addColorStop(0, bg);
+      grad.addColorStop(0.5, pri);
+      grad.addColorStop(1, acc);
+      ctx.fillStyle = grad;
+      ctx.fillRect(ox, oy, 10, 16);
+      ctx.fillStyle = acc;
+      ctx.fillRect(ox + 4, oy + 6, 2, 2);
+      ctx.fillStyle = pri;
+      ctx.fillRect(ox + 4, oy + 4, 2, 1);
+      ctx.fillRect(ox + 4, oy + 9, 2, 1);
+      ctx.fillRect(ox + 2, oy + 6, 1, 2);
+      ctx.fillRect(ox + 7, oy + 6, 1, 2);
     }
   });
 
@@ -511,6 +541,38 @@ export function getNonCapeArtwork(preset: StarCosmeticPreset): CosmeticArtworkSp
       return { primary: '#22d3ee', secondary: '#c084fc', glyph: '🌈', tag: 'CHROMA RUNES' };
     case 'snow':
       return { primary: '#bae6fd', secondary: '#0284c7', glyph: '❄️', tag: 'ARCTIC SNOW' };
+    case 'badge_star':
+      return { primary: '#fbbf24', secondary: '#784808', glyph: '★', tag: 'STAR BADGE' };
+    case 'badge_shield':
+      return { primary: '#38bdf8', secondary: '#1e293b', glyph: '🛡', tag: 'FAIR-PLAY' };
+    case 'badge_heart':
+      return { primary: '#f43f5e', secondary: '#73122a', glyph: '❤', tag: 'HEART BADGE' };
+    case 'badge_sword':
+      return { primary: '#7dd3fc', secondary: '#1c2638', glyph: '⚔', tag: 'DUELIST' };
+    case 'badge_emerald':
+      return { primary: '#34d399', secondary: '#064e3b', glyph: '❖', tag: 'EMERALD' };
+    case 'badge_lightning':
+      return { primary: '#38e1ff', secondary: '#0e4e78', glyph: '⚡', tag: 'STORM BOLT' };
+    case 'badge_flame':
+      return { primary: '#f97316', secondary: '#731c0c', glyph: '🔥', tag: 'BLAZE' };
+    case 'badge_sun':
+      return { primary: '#fbbf24', secondary: '#92400e', glyph: '☀', tag: 'SOLAR FLARE' };
+    case 'badge_moon':
+      return { primary: '#fde68a', secondary: '#4c1d95', glyph: '☾', tag: 'LUNAR' };
+    case 'badge_diamond':
+      return { primary: '#22d3ee', secondary: '#0e5f82', glyph: '◆', tag: 'DIAMOND' };
+    case 'badge_snowflake':
+      return { primary: '#93e5ff', secondary: '#1e3a8a', glyph: '❄', tag: 'FROSTFALL' };
+    case 'badge_verified':
+      return { primary: '#38bdf8', secondary: '#0c4a6e', glyph: '✔', tag: 'VERIFIED' };
+    case 'badge_crown':
+      return { primary: '#f59e0b', secondary: '#78350f', glyph: '♛', tag: 'ROYAL CROWN' };
+    case 'badge_og':
+      return { primary: '#fbbf24', secondary: '#201812', glyph: 'OG', tag: 'FOUNDERS OG' };
+    case 'badge_cosmic':
+      return { primary: '#c084fc', secondary: '#2e1065', glyph: '✦', tag: 'ASTRAL NOVA' };
+    case 'badge_staff':
+      return { primary: '#ef4444', secondary: '#7f1d1d', glyph: '⚜', tag: 'STAFF CREST' };
     default:
       return { primary: '#38bdf8', secondary: '#1e293b', glyph: '✦', tag: preset.category };
   }

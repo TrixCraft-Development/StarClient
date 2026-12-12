@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "starclient",
+  "id": "${mod_id}",
   "version": "${version}",
-  "name": "Star Client",
+  "name": "${mod_name}",
   "description": "A clean, modern Minecraft client built on Fabric for MC ${mc_version} (Java ${java_version}) with mod support, glassmorphism UI, custom HUD, and modular features.",
   "authors": [
     "TrixCraft Development"
@@ -20,8 +20,12 @@
     ]
   },
   "mixins": [
-    "starclient.mixins.json"
+    ${mixins_json}
   ],
+  "custom": {
+    "starclient:edition": "${edition}",
+    "starclient:fairplay": ${is_lite}
+  },
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "${mc_dependency}",

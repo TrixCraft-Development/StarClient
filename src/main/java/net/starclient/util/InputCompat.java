@@ -77,19 +77,42 @@ public final class InputCompat {
     }
 
     public static boolean isMouseButtonDown(int button) {
+        //? if >=26.3 {
+        /*
         if (button <= 0) {
             return false;
         }
-        //? if >=26.3 {
-        /*
         return (SDLMouse.nSDL_GetMouseState(0L, 0L) & (1 << (button - 1))) != 0;
         */
         //?} else {
+        if (button < 0) {
+            return false;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.getWindow() == null) {
             return false;
         }
         return GLFW.glfwGetMouseButton(mc.getWindow().handle(), button) == GLFW.GLFW_PRESS;
+        //?}
+    }
+
+    public static boolean isLeftMouseDown(Minecraft client) {
+        //? if >=26.4 {
+        /*
+        return isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT);
+        */
+        //?} else {
+        return client != null && client.mouseHandler != null && client.mouseHandler.isLeftPressed();
+        //?}
+    }
+
+    public static boolean isRightMouseDown(Minecraft client) {
+        //? if >=26.4 {
+        /*
+        return isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT);
+        */
+        //?} else {
+        return client != null && client.mouseHandler != null && client.mouseHandler.isRightPressed();
         //?}
     }
 

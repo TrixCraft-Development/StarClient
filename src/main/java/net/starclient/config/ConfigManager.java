@@ -123,6 +123,7 @@ public class ConfigManager {
             accObj.addProperty("equippedWings", c.equippedWings == null ? "" : c.equippedWings);
             accObj.addProperty("equippedHeadwear", c.equippedHeadwear == null ? "" : c.equippedHeadwear);
             accObj.addProperty("equippedTrail", c.equippedTrail == null ? "" : c.equippedTrail);
+            accObj.addProperty("equippedBadge", c.equippedBadge == null ? "" : c.equippedBadge);
             accObj.addProperty("trailMode", c.trailMode != null ? c.trailMode : "Always");
             accObj.addProperty("capeWaveSpeed", c.capeWaveSpeed);
             accObj.addProperty("capeWaveAmplitude", c.capeWaveAmplitude);
@@ -139,6 +140,8 @@ public class ConfigManager {
         root.addProperty("equippedHeadwear", equippedHeadwear == null ? "" : equippedHeadwear);
         String equippedTrail = StarClient.getInstance().getCosmeticManager().getEquippedTrail();
         root.addProperty("equippedTrail", equippedTrail == null ? "" : equippedTrail);
+        String equippedBadge = StarClient.getInstance().getCosmeticManager().getEquippedBadge();
+        root.addProperty("equippedBadge", equippedBadge == null ? "" : equippedBadge);
         root.addProperty("trailMode", StarClient.getInstance().getCosmeticManager().getTrailMode());
         root.addProperty("capeWaveSpeed", StarClient.getInstance().getCosmeticManager().getCapeWaveSpeed());
         root.addProperty("capeWaveAmplitude", StarClient.getInstance().getCosmeticManager().getCapeWaveAmplitude());
@@ -310,6 +313,7 @@ public class ConfigManager {
                     if (accObj.has("equippedWings")) c.equippedWings = accObj.get("equippedWings").getAsString();
                     if (accObj.has("equippedHeadwear")) c.equippedHeadwear = accObj.get("equippedHeadwear").getAsString();
                     if (accObj.has("equippedTrail")) c.equippedTrail = accObj.get("equippedTrail").getAsString();
+                    if (accObj.has("equippedBadge")) c.equippedBadge = accObj.get("equippedBadge").getAsString();
                     if (accObj.has("trailMode")) c.trailMode = accObj.get("trailMode").getAsString();
                     if (accObj.has("capeWaveSpeed")) c.capeWaveSpeed = accObj.get("capeWaveSpeed").getAsFloat();
                     if (accObj.has("capeWaveAmplitude")) c.capeWaveAmplitude = accObj.get("capeWaveAmplitude").getAsFloat();
@@ -324,6 +328,7 @@ public class ConfigManager {
             if (root.has("equippedWings")) c.equippedWings = root.get("equippedWings").getAsString();
             if (root.has("equippedHeadwear")) c.equippedHeadwear = root.get("equippedHeadwear").getAsString();
             if (root.has("equippedTrail")) c.equippedTrail = root.get("equippedTrail").getAsString();
+            if (root.has("equippedBadge")) c.equippedBadge = root.get("equippedBadge").getAsString();
             if (root.has("trailMode")) c.trailMode = root.get("trailMode").getAsString();
             if (root.has("capeWaveSpeed")) c.capeWaveSpeed = root.get("capeWaveSpeed").getAsFloat();
             if (root.has("capeWaveAmplitude")) c.capeWaveAmplitude = root.get("capeWaveAmplitude").getAsFloat();

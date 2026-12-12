@@ -1,5 +1,8 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.DynamicTextureCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
@@ -9,7 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -61,7 +63,7 @@ public class ScreenshotGalleryScreen extends Screen {
         volatile boolean loadFailed;
         volatile NativeImage pendingThumb;
         Identifier thumbId;
-        DynamicTexture thumbTex;
+        DynamicTextureCompat thumbTex;
 
         ScreenshotEntry(File file) {
             this.file = file;
@@ -90,7 +92,7 @@ public class ScreenshotGalleryScreen extends Screen {
     private volatile NativeImage pendingLightboxImage;
     private volatile ScreenshotEntry pendingLightboxOwner;
     private Identifier lightboxTexId;
-    private DynamicTexture lightboxTex;
+    private DynamicTextureCompat lightboxTex;
     private int lightboxTexW;
     private int lightboxTexH;
     private boolean lightboxLoading;
@@ -241,8 +243,8 @@ public class ScreenshotGalleryScreen extends Screen {
                     try {
                         Identifier id = Identifier.fromNamespaceAndPath(StarClient.MOD_ID,
                                 "screenshot_thumb_" + TEX_SEQ.getAndIncrement());
-                        DynamicTexture tex = new DynamicTexture(() -> "starclient_ss_thumb", ready);
-                        client.getTextureManager().register(id, tex);
+                        DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_ss_thumb", ready);
+                        tex.register(client.getTextureManager(), id);
                         entry.thumbId = id;
                         entry.thumbTex = tex;
                         uploaded++;
@@ -267,8 +269,8 @@ public class ScreenshotGalleryScreen extends Screen {
                     this.lightboxTexH = lbReady.getHeight();
                     Identifier id = Identifier.fromNamespaceAndPath(StarClient.MOD_ID,
                             "screenshot_full_" + TEX_SEQ.getAndIncrement());
-                    DynamicTexture tex = new DynamicTexture(() -> "starclient_ss_full", lbReady);
-                    client.getTextureManager().register(id, tex);
+                    DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_ss_full", lbReady);
+                    tex.register(client.getTextureManager(), id);
                     this.lightboxTexId = id;
                     this.lightboxTex = tex;
                 } catch (Throwable t) {
@@ -406,8 +408,23 @@ public class ScreenshotGalleryScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
         uploadReadyTextures();
 
         long now = System.nanoTime();
@@ -490,7 +507,7 @@ public class ScreenshotGalleryScreen extends Screen {
             this.searchBox.setWidth(searchW - 24);
             this.searchBox.setVisible(this.selectedIndex < 0);
             if (this.selectedIndex < 0) {
-                this.searchBox.extractRenderState(extractor, mouseX, mouseY, delta);
+                GuiCompat.extractWidget(this.searchBox, extractor, mouseX, mouseY, delta);
             }
         }
 
@@ -710,7 +727,7 @@ public class ScreenshotGalleryScreen extends Screen {
                 this.renameBox.setVisible(true);
                 this.renameBox.setPosition(rbX + 6, actY + 7);
                 this.renameBox.setWidth(rbW - 12);
-                this.renameBox.extractRenderState(extractor, mouseX, mouseY, delta);
+                GuiCompat.extractWidget(this.renameBox, extractor, mouseX, mouseY, delta);
             }
 
             int saveX = rbX + rbW + 8;
@@ -1152,7 +1169,7 @@ public class ScreenshotGalleryScreen extends Screen {
     }
 
     private static void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private static boolean isHovered(double mx, double my, int x, int y, int w, int h) {

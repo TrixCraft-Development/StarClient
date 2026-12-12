@@ -9,6 +9,7 @@ pub mod launch;
 pub mod models;
 pub mod modrinth;
 pub mod servers;
+pub mod star_pass;
 pub mod starclient_cfg;
 pub mod storage;
 pub mod studio;
@@ -173,6 +174,7 @@ async fn create_profile(
         mc_version,
         fabric_version,
         star_client_compatible: compat,
+        star_client_edition: crate::models::StarClientEdition::Full,
         auto_sync_dev_jar: compat,
         ram_mb: data.settings.default_ram_mb,
         gc_preset: data.settings.default_gc_preset,
@@ -1021,6 +1023,95 @@ async fn cmd_get_starclient_store_url(
     Ok(get_starclient_store_url(&dir))
 }
 
+#[tauri::command]
+async fn get_star_pass_state(
+    state: State<'_, AppState>,
+    profile_id: String,
+    account_uuid: String,
+) -> Result<star_pass::StarPassStateDto, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let settings = state.data.lock().await.settings.clone();
+    let username = find_account_username(&state, &account_uuid).await;
+    tokio::task::spawn_blocking(move || {
+        star_pass::get_star_pass_state(&dir, &account_uuid, username.as_deref(), &settings)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn claim_star_pass_reward(
+    state: State<'_, AppState>,
+    profile_id: String,
+    account_uuid: String,
+    tier_number: u32,
+    premium_track: bool,
+) -> Result<star_pass::StarPassStateDto, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let settings = state.data.lock().await.settings.clone();
+    let username = find_account_username(&state, &account_uuid).await;
+    tokio::task::spawn_blocking(move || {
+        star_pass::claim_star_pass_reward(
+            &dir,
+            &account_uuid,
+            username.as_deref(),
+            tier_number,
+            premium_track,
+            &settings,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn claim_all_star_pass_rewards(
+    state: State<'_, AppState>,
+    profile_id: String,
+    account_uuid: String,
+) -> Result<star_pass::StarPassStateDto, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let settings = state.data.lock().await.settings.clone();
+    let username = find_account_username(&state, &account_uuid).await;
+    tokio::task::spawn_blocking(move || {
+        star_pass::claim_all_star_pass_rewards(&dir, &account_uuid, username.as_deref(), &settings)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn buy_star_pass_premium(
+    state: State<'_, AppState>,
+    profile_id: String,
+    account_uuid: String,
+) -> Result<star_pass::StarPassStateDto, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let settings = state.data.lock().await.settings.clone();
+    let username = find_account_username(&state, &account_uuid).await;
+    tokio::task::spawn_blocking(move || {
+        star_pass::buy_star_pass_premium(&dir, &account_uuid, username.as_deref(), &settings)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn buy_star_pass_tier_skip(
+    state: State<'_, AppState>,
+    profile_id: String,
+    account_uuid: String,
+) -> Result<star_pass::StarPassStateDto, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let settings = state.data.lock().await.settings.clone();
+    let username = find_account_username(&state, &account_uuid).await;
+    tokio::task::spawn_blocking(move || {
+        star_pass::buy_star_pass_tier_skip(&dir, &account_uuid, username.as_deref(), &settings)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 // --- Milestone 4 Commands ---
 
 #[tauri::command]
@@ -1158,6 +1249,57 @@ async fn cmd_prune_region_chunks(
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn disable_profile_mod(
+    state: State<'_, AppState>,
+    profile_id: String,
+    jar_filename: String,
+) -> Result<String, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let mods_dir = get_instance_dir(&state.data_dir, &profile_id).join("mods");
+    let clean_name = std::path::Path::new(&jar_filename)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| "Invalid mod filename".to_string())?
+        .to_string();
+    let src = mods_dir.join(&clean_name);
+    if !src.is_file() {
+        return Err(format!("Mod file not found: {clean_name}"));
+    }
+    let dst_name = format!("{clean_name}.disabled");
+    let dst = mods_dir.join(&dst_name);
+    std::fs::rename(&src, &dst).map_err(|e| format!("Failed disabling mod {clean_name}: {e}"))?;
+    Ok(dst_name)
+}
+
+#[tauri::command]
+async fn update_profile_ram(
+    state: State<'_, AppState>,
+    profile_id: String,
+    ram_mb: u32,
+) -> Result<Profile, String> {
+    let mut data = state.data.lock().await;
+    let clamped = ram_mb.clamp(1024, 32768);
+    let Some(slot) = data.profiles.iter_mut().find(|p| p.id == profile_id) else {
+        return Err("Profile not found".to_string());
+    };
+    slot.ram_mb = clamped;
+    let updated = slot.clone();
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(updated)
+}
+
+#[tauri::command]
+async fn open_crash_log_file(app: AppHandle, path: String) -> Result<(), String> {
+    let target = std::path::PathBuf::from(path.trim());
+    if !target.exists() {
+        return Err("Crash log file not found".to_string());
+    }
+    app.opener()
+        .open_path(target.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let data_dir = get_data_dir().expect("Failed resolving launcher data directory");
@@ -1245,6 +1387,11 @@ pub fn run() {
             cmd_claim_daily_star_coins,
             cmd_purchase_star_coins_bundle,
             cmd_get_starclient_store_url,
+            get_star_pass_state,
+            claim_star_pass_reward,
+            claim_all_star_pass_rewards,
+            buy_star_pass_premium,
+            buy_star_pass_tier_skip,
             cmd_list_worlds,
             cmd_load_world_details,
             cmd_save_world_details,
@@ -1255,6 +1402,9 @@ pub fn run() {
             cmd_list_world_regions,
             cmd_render_region_map,
             cmd_prune_region_chunks,
+            disable_profile_mod,
+            update_profile_ram,
+            open_crash_log_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

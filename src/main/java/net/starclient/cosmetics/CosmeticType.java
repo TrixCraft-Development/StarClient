@@ -5,6 +5,7 @@ public enum CosmeticType {
     WINGS("Wings", "★"),
     HEADWEAR("Headwear", "👑"),
     TRAIL("Trails", "✨"),
+    BADGE("Badges", "🏅"),
     PHYSICS("Wavey Physics", "⚙");
 
     private final String displayName;

@@ -1,11 +1,17 @@
 package net.starclient.gui;
 
+import net.starclient.util.DynamicTextureCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//? if >=26.4 {
+/*
+import net.minecraft.client.gui.GuiPipeline;
+*/
+//?} else {
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 import net.minecraft.resources.Identifier;
 import net.starclient.StarClient;
 
@@ -280,7 +286,19 @@ public final class GuiRenderUtils {
             int midH = height - tuck * 2;
             int tintColor = Math.clamp(maxAlpha, 0, 255) << 24;
 
-            // Corners (24x24 texel corner patches mapped to cDest x cDest)
+            //? if >=26.4 {
+            /*
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x - pad, y - pad, 0.0F, 0.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x + width - tuck, y - pad, 40.0F, 0.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x - pad, y + height - tuck, 0.0F, 40.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x + width - tuck, y + height - tuck, 40.0F, 40.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x + tuck, y - pad, 24.0F, 0.0F, midW, cDest, 16, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x + tuck, y + height - tuck, 24.0F, 40.0F, midW, cDest, 16, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x - pad, y + tuck, 0.0F, 24.0F, cDest, midH, 24, 16, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            extractor.blit(GuiPipeline.TEXTURED, SHADOW_TEX_ID, x + width - tuck, y + tuck, 40.0F, 24.0F, cDest, midH, 24, 16, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            */
+            //?} else {
             extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x - pad, y - pad, 0.0F, 0.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
             extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + width - tuck, y - pad, 40.0F, 0.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
             extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x - pad, y + height - tuck, 0.0F, 40.0F, cDest, cDest, 24, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
@@ -291,6 +309,7 @@ public final class GuiRenderUtils {
             extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + tuck, y + height - tuck, 24.0F, 40.0F, midW, cDest, 16, 24, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
             extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x - pad, y + tuck, 0.0F, 24.0F, cDest, midH, 24, 16, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
             extractor.blit(RenderPipelines.GUI_TEXTURED, SHADOW_TEX_ID, x + width - tuck, y + tuck, 40.0F, 24.0F, cDest, midH, 24, 16, SHADOW_TEX_SIZE, SHADOW_TEX_SIZE, tintColor);
+            //?}
             return;
         }
 
@@ -335,8 +354,8 @@ public final class GuiRenderUtils {
                     img.setPixel(px, py, (alpha << 24) | 0x00FFFFFF);
                 }
             }
-            DynamicTexture tex = new DynamicTexture(() -> "starclient_shadow_9slice", img);
-            mc.getTextureManager().register(SHADOW_TEX_ID, tex);
+            DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_shadow_9slice", img);
+            tex.register(mc.getTextureManager(), SHADOW_TEX_ID);
             shadowTexReady = true;
             return true;
         } catch (Throwable t) {

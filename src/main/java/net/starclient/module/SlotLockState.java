@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.starclient.util.InputCompat;
 import com.google.gson.JsonArray;
@@ -109,7 +110,7 @@ public final class SlotLockState {
         if (getBool("Sound Feedback", true)) {
             Minecraft client = Minecraft.getInstance();
             if (client != null) {
-                client.getSoundManager().play(SimpleSoundInstance.forUI(
+                client.getSoundManager().play(SoundCompat.forUI(
                         SoundEvents.NOTE_BLOCK_PLING.value(), nowLocked ? 1.45F : 0.95F));
             }
         }
@@ -163,7 +164,7 @@ public final class SlotLockState {
             lastBlockedSoundMs = now;
             Minecraft client = Minecraft.getInstance();
             if (client != null) {
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.72F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.72F));
             }
         }
     }

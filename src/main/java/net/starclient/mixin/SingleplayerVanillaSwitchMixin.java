@@ -31,7 +31,15 @@ public abstract class SingleplayerVanillaSwitchMixin extends Screen {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$renderStarViewSwitch(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    */
+    //?} else {
     private void starclient$renderStarViewSwitch(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    //?}
         if (!starclient$isSwitchEnabled()) {
             return;
         }

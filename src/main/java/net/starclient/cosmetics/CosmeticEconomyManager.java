@@ -294,6 +294,21 @@ public final class CosmeticEconomyManager {
     }
 
     /**
+     * Deducts Star Coins for Star Pass Premium unlock or Tier Skip. Returns false if insufficient balance.
+     */
+    public synchronized boolean spendCoins(String accountKey, long amount) {
+        if (amount <= 0L) return true;
+        AccountWallet w = getWallet(accountKey);
+        if (w.starCoins < amount) {
+            return false;
+        }
+        w.starCoins -= amount;
+        w.lifetimeSpent += amount;
+        save();
+        return true;
+    }
+
+    /**
      * Applies a bidirectional Star Client Website sync delta (signed web coin delta + union of unlocked cosmetics).
      * Positive {@code coinDelta} credits web store / promo purchases; negative {@code coinDelta} reflects cosmetics
      * unlocked directly on the web store using Star Coins. Offline daily streak earnings are always preserved.

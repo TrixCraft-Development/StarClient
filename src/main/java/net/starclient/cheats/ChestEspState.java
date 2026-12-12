@@ -1,4 +1,4 @@
-package net.starclient.module;
+package net.starclient.cheats;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.starclient.module.ScannerBudget;
 
 import java.util.ArrayList;
 import java.util.List;

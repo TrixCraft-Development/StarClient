@@ -91,8 +91,8 @@ public final class MountInspectorRenderer {
                 y = 14;
             }
         }
-        x = Mth.clamp(x, 6, Math.max(6, screenW - cardW - 6));
-        y = Mth.clamp(y, 6, Math.max(6, screenH - cardH - 6));
+        x = Math.clamp(x, 6, Math.max(6, screenW - cardW - 6));
+        y = Math.clamp(y, 6, Math.max(6, screenH - cardH - 6));
 
         drawInspectorCard(extractor, client.font, stats, rows, chips, x, y, cardW, cardH, false);
     }
@@ -242,7 +242,7 @@ public final class MountInspectorRenderer {
 
         // Storage / Llama Strength row
         if (stats.llamaStrength() > 0) {
-            double strNorm = Mth.clamp((stats.llamaStrength() - 1.0) / 4.0, 0.0, 1.0);
+            double strNorm = Math.clamp((stats.llamaStrength() - 1.0) / 4.0, 0.0, 1.0);
             String slotVal = stats.chestSlots() > 0
                     ? String.format(Locale.ROOT, "%d Slots (Str %d/5)", stats.chestSlots(), stats.llamaStrength())
                     : String.format(Locale.ROOT, "0/%d Slots (Str %d/5)", stats.maxChestSlots(), stats.llamaStrength());
@@ -261,7 +261,7 @@ public final class MountInspectorRenderer {
             if (stats.armorValue() > 0) {
                 dmgText += " • " + stats.armorValue() + " DEF";
             }
-            double norm = Mth.clamp(stats.attackDamage() / 6.0, 0.0, 1.0);
+            double norm = Math.clamp(stats.attackDamage() / 6.0, 0.0, 1.0);
             rows.add(new StatBarRow("Combat", dmgText, norm, accent, null));
         }
 
@@ -417,7 +417,7 @@ public final class MountInspectorRenderer {
             int trackY = curY + 10;
             int trackH = 4;
             GuiRenderUtils.fillRoundedRect(extractor, barX, trackY, barW, trackH, 2, 0xFF1E293B);
-            int fillW = (int) Math.round(barW * Mth.clamp(row.ratio(), 0.0, 1.0));
+            int fillW = (int) Math.round(barW * Math.clamp(row.ratio(), 0.0, 1.0));
             if (fillW > 0) {
                 GuiRenderUtils.fillRoundedRect(extractor, barX, trackY, Math.max(3, fillW), trackH, 2, row.barColor());
             }

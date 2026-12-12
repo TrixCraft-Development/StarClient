@@ -1,12 +1,13 @@
 # ⭐ Star Client
 
-![Minecraft 26.2](https://img.shields.io/badge/Minecraft-26.2-34D399?style=for-the-badge&logo=minecraft&logoColor=white)
+![Minecraft 26.2-26.4](https://img.shields.io/badge/Minecraft-26.2%20--%2026.4-34D399?style=for-the-badge&logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Mod%20Loader-Fabric%200.19.5%2B-38BDF8?style=for-the-badge)
 ![Java 25](https://img.shields.io/badge/Java-25-F59E0B?style=for-the-badge&logo=openjdk&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v0.21-A78BFA?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.23-A78BFA?style=for-the-badge)
+![Editions](https://img.shields.io/badge/Editions-Full%20%7C%20Lite%20Fair--Play-10B981?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)
 
-**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2 (Java 25)** by **TrixCraft Development**. It combines a sleek glassmorphic user interface, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, **131 customizable modules**, **33 draggable & scalable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)** with **Seamless Render Distance** and **Dynamic 3D Resolution Scaling**, a live **Client Profiler**, a **Star Coins** cosmetic economy synced with the **Official Website & Store**, an **In-Game Screenshot Gallery**, a **Quick Server Switcher**, **Connection Health & Server-Freeze Guard**, **Discord Rich Presence**, **Saved Loadout Profiles** with automatic world/server switching, a **Client Friends System**, and an **In-Game Account Manager** — while remaining fully compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
+**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2, 26.3, and 26.4 (Java 25)** via **Stonecutter** by **TrixCraft Development**. It ships as both **Star Client Full** and a compile-time-stripped **Star Client Lite (Fair-Play)** build with **0 cheat classes or mixins**, alongside a **Monthly Seasonal Star Pass (50 Tiers + live stat Quests)**, **Name & TAB Badges**, an **In-Game & Launcher Crash Doctor**, the **Star Client Desktop Launcher** with multi-instance profile support, **131 customizable modules**, **33 draggable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)**, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, a **Star Coins (`🪙`)** economy synced across Launcher, Game & Website, an **In-Game Screenshot Gallery**, and **Saved Loadout Profiles** — while remaining compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
 
 ---
 
@@ -16,9 +17,12 @@
 2. [Core Client Systems](#-core-client-systems)
    - [Glassmorphic ClickGUI & HUD Editor](#1-glassmorphic-clickgui--hud-editor)
    - [Custom Saved Profiles & Auto-Linking](#2-custom-saved-profiles--auto-linking)
-   - [Cosmetics Studio & 3D Live Avatar](#3-cosmetics-studio--3d-live-avatar)
-   - [Client Statistics Dashboard](#4-client-statistics-dashboard)
-   - [Account Manager, Custom Browsers & Mod Browser](#5-account-manager-custom-main-menu--mod-browser)
+   - [Cosmetics Studio, Badges & Website Store Sync](#3-cosmetics-studio-badges-star-coins--website-store-sync)
+   - [Client Statistics Dashboard & Yearly Rewind](#4-client-statistics-dashboard--yearly-rewind)
+   - [Account Manager, Custom Main Menu, Screenshot Gallery & Quick Server Switcher](#5-account-manager-custom-main-menu-screenshot-gallery--quick-server-switcher)
+   - [Monthly Seasonal Star Pass & Quests](#6-monthly-seasonal-star-pass-50-tiers--quests)
+   - [In-Game & Launcher Crash Doctor](#7-in-game--launcher-crash-doctor)
+   - [Star Client Full vs. Lite & Desktop Launcher](#8-star-client-full-vs-lite--desktop-launcher)
 3. [General Client Settings (`Settings` Tab)](#-general-client-settings-settings-tab)
 4. [Complete Modules & Settings Reference (131 Modules)](#-complete-modules--settings-reference-131-modules)
    - [🗡 Combat (7 Modules)](#-combat-7-modules)
@@ -28,7 +32,7 @@
    - [🚀 Movement (3 Modules)](#-movement-3-modules)
    - [🌍 World (21 Modules)](#-world-21-modules)
    - [🖥 Server (11 Modules)](#-server-11-modules)
-   - [⚔ Cheats (16 Modules)](#-cheats-16-modules)
+   - [⚔ Cheats (16 Modules — Full Only)](#-cheats-16-modules)
 5. [Default Keybinds](#-default-keybinds)
 6. [Installation & Building from Source](#-installation--building-from-source)
 7. [Configuration & Storage](#-configuration--storage)
@@ -37,13 +41,13 @@
 
 ## ✨ Key Highlights
 
-- **131 Built-In Modules**: Covering Combat enhancements, HUD widgets, rendering upgrades, Performance Engine 4.0 & Smart World Engine (4.5), Resolution Scale, technical survival inspectors, workstation helpers, quality-of-life tools, server telemetry & smart reconnect, and world customization.
+- **Multi-Version & Dual Edition Builds (`Full` + `Lite`)**: Stonecutter compiles both **Star Client Full** (`starclient`) and **Star Client Lite** (`starclient_lite` — Fair-Play edition with 23 cheat/automation modules and cheat mixins stripped at compile time) for **MC 26.2, 26.3, and 26.4**.
+- **Monthly Seasonal Star Pass (50 Tiers + Quests)**: Calendar-month seasons (`01.MM.YYYY – DD.MM.YYYY`) with 12 cycling themes (*Frostfall*, *Astral Dawn*, *Solstice Blaze*, etc.), 50 Free & Premium tiers (`1,000 🪙` or auto-free for `>= Premium`), Mythic animated Tier 50 capes, month-end auto-grant rollover, and Daily/Weekly/Monthly quests hooked directly into `stats.json` (including `criticalHits`).
+- **Name & TAB Badges + 120+ Cosmetics**: Equip **16 crisp pixel-art bitmap Badges** rendered behind your name in TAB & Nametags (preserving your rank-colored `⭐` in front), alongside **82+ official capes**, 4 seasonal Mythic capes, 3D wings, headwear, particle trails, Daily Login Streaks, and Star Coins bundle purchases in both Game & Launcher.
+- **In-Game & Launcher Crash Doctor**: Rule-based crash, log, and Mixin conflict analyzer explaining crashes in plain English with one-click **`Disable <Module/Mod>`**, **`Increase RAM`**, and **`Open latest.log`** recovery actions.
+- **Star Client Desktop Launcher (`launcher/`)**: Tauri + React desktop launcher with **Multi-Instance Profile Support** (isolated secondary sandboxes), **Full / Lite Edition Switcher**, **Cosmetic Locker, Shop & Star Coins Bundles**, **3D/2D Skin Painter**, **World Editor & Region Map**, **Star Pass Tab**, and live **Crash Doctor** popups.
 - **Custom Singleplayer & Multiplayer Overhauls**: Sleek glassmorphic world and server browsers with collapsible folders, drag-and-drop organization, pins, notes, search/filters, quick-continue/rejoin banners, seed bookmarks, friend indicators, and 1-click **`Vanilla View` / `✦ Star View`** switching.
-- **Modern Glassmorphic UI**: Custom title screen, rounded buttons, smooth container pop-in animations, background blur, unified slide-in corner toast notifications, and customizable accent (`10` colors) & surface (`10` dark palettes) themes.
-- **33 Draggable & Scalable HUD Widgets**: Free-form HUD Editor with magnetic edge/center snap guides, scroll-wheel per-widget scaling (`0.50x` – `2.00x`), and per-widget background/text colors.
-- **105+ Cosmetics, Star Coins & Live Store Sync**: Per-account **Star Coins (`🪙`)** progression with Daily Login Streaks, rarity tiers (`Common` → `Mythic`), live 3D Try-On previews, **82+ official capes**, Star Client & animated capes, 3D wings, headwear, particle trails, and real-time **Website Store Sync**.
-- **Smart Profile System**: Create unlimited profiles, bind hotkeys to switch mid-game, share profiles via `STAR-PROFILE:...` clipboard codes, and auto-activate profiles per Singleplayer world or Multiplayer server IP.
-- **Performance Engine 4.0, Smart World Engine (4.5) & Profiler**: Zero-GC internal paths, **Seamless Render Distance** + VRAM cache grace, **Unified Frame-Time Governor**, **Chunk Upload Pacer**, **Micro-Stutter Shield**, **Smart Frame Pacer**, **Smart World Engine** (`Fast World-Entry`, `Join RD Ramp-In`, `Pre-Warm Create World`, `Async World Save`), **Startup Optimizer**, **Dynamic 3D Resolution Scaling**, and live **Client Profiler** + **Bottleneck HUD**.
+- **Performance Engine 4.0, Smart World Engine (4.5) & Profiler**: Zero-GC internal paths, **Seamless Render Distance** + VRAM cache grace, **Unified Frame-Time Governor**, **Chunk Upload Pacer**, **Micro-Stutter Shield**, **Smart Frame Pacer**, **Smart World Engine**, **Startup Optimizer**, **Dynamic 3D Resolution Scaling**, and live **Client Profiler** + **Bottleneck HUD**.
 
 ---
 
@@ -68,18 +72,17 @@ Accessible from the **`Profiles`** category or the quick-switcher in the ClickGU
 - **Per-Profile Hotkeys**: Bind a dedicated key (`⌨`) to any profile card to swap loadouts instantly in-game.
 - **World & Server Auto-Selection**: Link specific Singleplayer worlds or Multiplayer server IPs to a profile so Star Client automatically switches to it when you join.
 
-### 3. Cosmetics Studio, Star Coins & Website Store Sync
-Accessible from the **`Cosmetics`** category:
-- **Per-Account Star Coins (`🪙`) Economy**: Every Minecraft account starts with the *Celestial Star* cape unlocked and earns persistent Star Coins (`cosmetics_economy.json`) via **Daily Login & 7-Day Streak** rewards (`+100` to `+350 🪙/day`).
+### 3. Cosmetics Studio, Badges, Star Coins & Website Store Sync
+Accessible from the **`Cosmetics`** category (and synced with the Desktop Launcher's **Skin & Cosmetics** tab):
+- **Per-Account Star Coins (`🪙`) Economy**: Every Minecraft account starts with free starter cosmetics (*Celestial Star* cape, *Star Signet* & *Fair-Play Aegis* badges) and earns persistent Star Coins (`cosmetic_accounts.json`) via **Daily Login & 7-Day Streak** rewards (`+100` to `+350 🪙/day`) and **Star Pass** progression. Developer/Admin/Owner accounts unlock all cosmetics automatically, and clicking the Star Coins badge opens in-app Coin Bundles.
+- **Name & TAB Badges (`🏅 Badges`)**: **16 pixel-art bitmap badges** (`\uE100`–`\uE10F`: *Star Signet*, *Royal Crown*, *Storm Bolt*, *Blaze Ember*, *Prism Diamond*, *Frostfall Crystal*, *Verified Seal*, *Founders OG*, *Astral Nova*, *Staff Crest*, etc.) rendered cleanly **behind** your player name in TAB and Nametags while keeping your rank-colored `⭐` in front, with live `"⭐ <Name> <Badge>"` 3D preview and Backend/Launcher sync.
 - **Interactive 3D Try-On Preview**: Drag-to-rotate live player preview in both the Main Menu and In-Game — click any locked item to preview it on your 3D avatar before unlocking.
-- **Capes (`105+` Cosmetics Total)**:
-  - **Star Client Originals**: *Celestial Star*, *Galaxy Nebula*, *Cyber Neon*, *Crimson Flame*, *Sakura Blossom*, *Void Abyssal*, *Emerald Matrix*, plus animated *Chroma Spectrum* & *Cosmic Core*.
+- **Capes (`120+` Cosmetics Total)**:
+  - **Star Client Originals & Seasonal Mythics**: *Celestial Star*, *Galaxy Nebula*, *Cyber Neon*, *Crimson Flame*, *Sakura Blossom*, *Void Abyssal*, *Emerald Matrix*, animated *Chroma Spectrum* & *Cosmic Core*, plus 4 seasonal Star Pass Mythic animated capes (*Frostfall Aurora*, *Astral Nova*, *Solstice Flare*, *Phantom Eclipse*).
   - **82 Official Capes Collection**: Minecon (`2011`–`2016`), *Alpha*, *1 Million*, *Mojang Studios*, *OptiFine* variants, *Lunar* variants, *Developer* capes, *Bug Tracker*, *Realms*, *Cobalt*, *Scrolls*, *Prismarine*, *Turtle*, *Copper*, *Villager Rescue*, and community classics.
 - **Cape Physics**: Authentic `1:1` rigid vanilla cape physics or **16-segment fluid Wavey Cape simulation** with adjustable **Wave Speed**, **Wave Amplitude**, and **Atmospheric Wind Sway** toggle (automatically adapts onto Elytra wings).
-- **3D Wings**: *Dragon Void*, *Archangel Light*, *Demonic Flame*, *Prismatic Fairy*.
-- **3D Headwear**: *Golden Halo*, *Infernal Horns*, *Shinobi Bandana*, *Neko Ears*.
-- **Particle Trails**: *Stardust Sparkles*, *Blazing Flame*, *Love Aura*, *Void Rift*, *Runic Chroma*, *Winter Snowflake* (with `Always` / movement trail modes).
-- **Website & Store Sync (`StarBackendClient`)**: Generate a verified 6-character link code in-game to connect your Minecraft account to the **Star Client Website & Store** (`website/` — News, Changelog, Download, Account, Store & Promo Codes), automatically syncing web-purchased Star Coins, cosmetic bundles, and ranks into the client.
+- **3D Wings, Headwear & Particle Trails**: *Dragon Void*, *Archangel Light*, *Demonic Flame*, *Prismatic Fairy* wings; *Golden Halo*, *Infernal Horns*, *Shinobi Bandana*, *Neko Ears*; and 6 particle trails with `Always` / movement modes.
+- **Website & Store Sync (`StarBackendClient`)**: Generate a verified 6-character link code in-game to connect your Minecraft account to the **Star Client Website & Store** (`website/`), automatically syncing web-purchased Star Coins, cosmetic bundles, equipped badges, and ranks into the client.
 
 ### 4. Client Statistics Dashboard & Yearly Rewind
 Accessible from the **`Stats`** category:
@@ -100,6 +103,21 @@ Accessible from the **`Stats`** category:
 - **Custom Singleplayer Overhaul (`StarSingleplayerScreen`, `StarCreateWorldScreen`, `StarEditWorldScreen`)**: Glassmorphic world browser with collapsible **Folders**, **★ Pins**, **Notes**, search/filters/sorting (`Last Played`, `Name A–Z`, `Disk Size`), **Last Played Quick-Continue**, **`⚡ Quick Test`** Creative Superflat launcher, async **Disk Size & Seed** inspection, 1-click Seed Copy / `.zip` Backup / World Duplication / Info Export, Quick-Start creation templates, **Saved Seed Bookmarks**, and 1-click **`Vanilla View` / `✦ Star View`** switching.
 - **Quick Server Switcher (`🌐 Switch Server`)**: Accessible from the **Pause Menu (`ESC`)** and **ClickGUI** sidebar. Pings all saved multiplayer servers live (icons, MOTD, color-coded latency, online players), supports search + direct IP join, and switches servers with **1 click** without returning to the Main Menu.
 - **Fabric Mod Manager**: Automatically detects and lists all loaded Fabric mods alongside Star Client.
+
+### 6. Monthly Seasonal Star Pass (50 Tiers + Quests)
+Accessible from the **Main Menu (`★ Pass`)**, **ClickGUI → Settings (`★ Star Pass`)**, **Cosmetics Studio (`★ Pass`)**, and the Desktop Launcher's **Star Pass** tab:
+- **Calendar-Month Seasons**: Strictly runs from the **1st to the last day of every month** (e.g. `01.12.2026 – 31.12.2026`), automatically cycling through **12 monthly themes** (*Astral Dawn*, *Frostfall*, *Solstice Blaze*, etc.) with live countdown timers.
+- **50-Tier Free & Premium Tracks**: Advance `500 XP` per tier (`25,000 XP` total) with **Retroactive Claiming**, **`Claim All`**, optional **`+1 Tier Skip` (`150 🪙`)**, and **Month-End Auto-Grant** rollover so earned unclaimed rewards are never lost.
+- **Premium Access**: Unlock the full 50-tier Premium track for **`1,000 Star Coins/month`** (or get it **free automatically** with `Premium` rank or higher) to claim seasonal Mythic animated capes, exclusive badges, wings, and Star Coin bundles.
+- **Live Stat-Driven Quests**: **Daily** (midnight reset), **Weekly** (Monday reset), and **Monthly** quests hook directly into `stats.json` deltas (`blocksMined`, `blocksPlaced`, `itemsCrafted`, `mobKills`, `criticalHits`, `blocksTraveled`, `multiplayerTimeSec`) so every block mined, item crafted, or crit landed in Singleplayer or Multiplayer counts automatically.
+
+### 7. In-Game & Launcher Crash Doctor
+- **Rule-Based Crash & Mixin Analyzer (`CrashDoctor`)**: Automatically inspects intercepted crashes (`Prevent Game Crashes`), `latest.log`, and `crash-reports/*.txt` for Out-of-Memory errors, Mixin target/injection conflicts, DLSS DLL mismatches, OpenGL/Shader errors, incompatible Fabric mods, or faulty Star Client modules.
+- **1-Click Recovery**: Click the **Crash Prevented** banner on the Title Screen (or **`🩺 Crash Doctor`** in `Settings`) to read plain-English fixes, inspect the offending mod/module, and apply **`Disable <Module>`** / **`Disable <Mod>.jar`** / **`Increase RAM`** directly.
+
+### 8. Star Client Full vs. Lite & Desktop Launcher
+- **Dual Build Editions (`Full` vs. `Lite`)**: Competitive servers ban clients that bundle cheat classes even when modules are disabled. **Star Client Lite** (`StarClient-Lite-*.jar`, mod ID `starclient_lite`) excludes all `23` cheat/automation modules and their mixins at compile time and displays a **🛡 Lite** fair-play badge.
+- **Star Client Desktop Launcher (`launcher/`)**: Built with Tauri v2, Rust & React, featuring **Multi-Instance Profile Support** (launch primary profile + isolated secondary sandboxes), **Full / Lite Edition Switcher**, **World Editor & Region Map**, **Skin & Cosmetic Studio**, **Star Pass**, **Hub & Gallery**, **Accounts** (with colored rank star/badges), live **Console & Crash Doctor modal**, and automatic dev-JAR syncing.
 
 ---
 
@@ -1338,30 +1356,42 @@ All module keybinds can be customized or cleared directly inside the **ClickGUI*
 ## 🛠 Installation & Building from Source
 
 ### Requirements
-- **Minecraft**: `26.2`
-- **Fabric Loader**: `0.19.5+` (`>=0.19.3`)
-- **Fabric API**: `0.152.2+26.2` (or latest for MC `26.2`)
+- **Minecraft**: `26.2`, `26.3`, or `26.4`
+- **Fabric Loader**: `0.19.5+`
+- **Fabric API**: Matching Fabric API for MC `26.2`, `26.3`, or `26.4`
 - **Java Runtime / JDK**: **Java 25** (`JDK 25`)
 
 ### Installing the Mod
-1. Install **Fabric Loader** for Minecraft `26.2`.
-2. Place **Fabric API** and the **Star Client** `.jar` into your `.minecraft/mods` folder.
+1. Install **Fabric Loader** for Minecraft `26.2`, `26.3`, or `26.4` (or use the included **Star Client Desktop Launcher** under `launcher/`).
+2. Place **Fabric API** and either **StarClient-Full** (`StarClient-Full-*.jar`) or **StarClient-Lite** (`StarClient-Lite-*.jar` — Fair-Play edition without cheat classes/mixins) into your `.minecraft/mods` folder.
 3. Launch Minecraft using **Java 25** and press **`Right Shift`** to open the Star Client menu.
+
+### Building from Source (Stonecutter Dual Full + Lite)
+```powershell
+# Builds BOTH StarClient-Full and StarClient-Lite JARs for all MC versions (26.2, 26.3, 26.4)
+.\gradlew.bat chiseledBuild
+
+# Optional single-edition builds:
+.\gradlew.bat chiseledBuild -Pedition=full
+.\gradlew.bat chiseledBuild -Pedition=lite
+```
+Built JARs are written to each `versions/<mc>/build/libs/` directory and collected together in `build/libs/`.
 
 ---
 
 ## 💾 Configuration & Storage
 
 All client data is stored cleanly inside `.minecraft/config/starclient/`:
-- `config.json` — Active settings, module states, keybinds, profiles, banned words, macros, nicknames, HUD layout & widget scales, and per-account cosmetic loadouts.
-- `cosmetics_economy.json` — Per-account Star Coins (`🪙`) wallet, unlocked cosmetics, and Daily Login Streak state.
+- `client_config.json` / `config.json` — Active settings, module states, keybinds, profiles, banned words, macros, nicknames, HUD layout & widget scales, and per-account cosmetic loadouts (including equipped Name Badges).
+- `cosmetic_accounts.json` (`cosmetics_economy.json`) — Per-account Star Coins (`🪙`) wallet, unlocked cosmetics & badges, and Daily Login Streak state.
+- `star_pass.json` — Monthly Star Pass XP, claimed Free & Premium tiers, Premium unlock state, Daily/Weekly/Monthly quest baselines & progress, and rollover history.
 - `backend.json` — Optional Website & Store API base URL override (`http://localhost:3001` by default).
 - `waypoints.json` — Per-server and per-world saved 3D waypoints.
 - `accounts.json` — Saved Microsoft & Offline account entries for the Account Switcher.
 - `friends.json` — Client Friends list, custom friend notes, and role tags.
 - `server_meta.json` — Multiplayer browser folders, pins, notes, last-played server, rejoin commands, and ping sparkline samples.
 - `world_meta.json` — Singleplayer browser folders, pins, notes, and Saved Seed Bookmarks.
-- `stats.json` — Lifetime Singleplayer & Multiplayer client statistics and login streaks.
+- `stats.json` — Lifetime Singleplayer & Multiplayer client statistics (including `criticalHits`) and login streaks used by Stats, Rewind & Star Pass Quests.
 - `death_history.json` / `storage_finder.json` / `sign_templates.json` / `banner_presets.json` / `worldmap/` — Persistent death timelines, container item indexes, sign & banner presets, and explored World Map chunk tiles.
 
 ---

@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.GameRenderer;
@@ -75,7 +76,7 @@ public final class FireballAlertRenderer {
             case "Bass" -> SoundEvents.NOTE_BLOCK_BASS.value();
             default -> SoundEvents.NOTE_BLOCK_BELL.value();
         };
-        client.getSoundManager().play(SimpleSoundInstance.forUI(se, pitch));
+        client.getSoundManager().play(SoundCompat.forUI(se, pitch));
     }
 
     private static String getRelativeDirection(Vec3 playerEye, Vec3 fireballPos, float playerYaw) {

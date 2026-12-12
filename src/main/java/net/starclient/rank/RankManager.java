@@ -294,7 +294,8 @@ public class RankManager {
             return stream;
         }
         Optional<Path> modPath = FabricLoader.getInstance()
-                .getModContainer(StarClient.MOD_ID)
+                .getModContainer(net.starclient.BuildEdition.FABRIC_MOD_ID)
+                .or(() -> FabricLoader.getInstance().getModContainer(StarClient.MOD_ID))
                 .flatMap(container -> container.findPath(RankManager.RANKS_RESOURCE_PATH));
         if (modPath.isPresent()) {
             return Files.newInputStream(modPath.get());

@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -213,7 +214,7 @@ public final class MobCapState {
         );
         pinnedDimension = client.level.dimension().identifier().toString();
         lastScanMs = 0L;
-        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
+        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
         ToastNotificationManager.pushToast(
                 "mobcap:pin",
                 "Mob Cap AFK Spot",
@@ -232,7 +233,7 @@ public final class MobCapState {
         pinnedDimension = null;
         lastScanMs = 0L;
         if (notify && hadPin && client != null) {
-            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 0.85F));
+            client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 0.85F));
             ToastNotificationManager.pushToast(
                     "mobcap:pin",
                     "Mob Cap AFK Spot",

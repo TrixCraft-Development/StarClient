@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
@@ -138,7 +140,7 @@ public final class ChatSearchOverlay {
         GuiRenderUtils.drawText(graphics, font, "🔍", inX + 5, inY + 5, accent);
         this.searchBox.setPosition(inX + 17, inY + 5);
         this.searchBox.setWidth(inW - 22);
-        this.searchBox.extractRenderState(graphics, mouseX, mouseY, delta);
+        GuiCompat.extractWidget(this.searchBox, graphics, mouseX, mouseY, delta);
 
         int badgeX = inX + inW + 6;
         boolean copiedActive = !this.copiedFeedback.isEmpty() && System.currentTimeMillis() < this.copiedUntilMs;
@@ -353,7 +355,7 @@ public final class ChatSearchOverlay {
     }
 
     private static void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private static boolean hovered(double mx, double my, int x, int y, int w, int h) {

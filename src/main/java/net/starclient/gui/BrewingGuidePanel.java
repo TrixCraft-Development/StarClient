@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -237,7 +238,7 @@ public final class BrewingGuidePanel {
         if (my >= lastPanelY + 2 && my <= lastPanelY + 20 && mx >= lastPanelX + PANEL_W - 65) {
             craftableOnly = !craftableOnly;
             scroll = 0.0;
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
             return true;
         }
         return true;

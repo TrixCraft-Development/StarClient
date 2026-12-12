@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.util.SoundCompat;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -139,7 +140,7 @@ public final class SignTemplatesManager {
         }
 
         setClipboardLines(lines, getBool("Sync OS Clipboard", true));
-        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
+        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.15F));
 
         String preview = firstNonEmpty(lines);
         int accent = StarClient.getInstance().getClientSettings().getMenuAccentColor();

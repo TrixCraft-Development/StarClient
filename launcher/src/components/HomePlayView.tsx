@@ -9,7 +9,6 @@ import {
   Plus,
   Server,
   Sliders,
-  Sparkles,
   Square,
   Terminal,
   Trash2,
@@ -36,6 +35,7 @@ interface HomePlayViewProps {
   runningInstances: RunningInstanceState[];
   startupTiming: StartupTiming | null;
   onSelectProfile: (id: string) => void;
+  onUpdateProfile: (profile: Profile) => void;
   onLaunch: (profileId: string, quickPlayServer?: string | null) => void;
   onKillInstance: (instanceId: string) => void;
   onKillAll: () => void;
@@ -55,6 +55,7 @@ export function HomePlayView({
   runningInstances,
   startupTiming,
   onSelectProfile,
+  onUpdateProfile,
   onLaunch,
   onKillInstance,
   onKillAll,
@@ -131,10 +132,32 @@ export function HomePlayView({
                   MC {activeProfile.mcVersion} • Fabric {activeProfile.fabricVersion || 'Auto'}
                 </span>
                 {activeProfile.starClientCompatible ? (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" />
-                    Star Client Ready
-                  </span>
+                  <div className="flex items-center gap-1 rounded-full bg-slate-900/80 border border-slate-700/70 p-0.5">
+                    <button
+                      onClick={() =>
+                        onUpdateProfile({ ...activeProfile, starClientEdition: 'full' })
+                      }
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                        (activeProfile.starClientEdition ?? 'full') === 'full'
+                          ? 'bg-sky-500/25 text-sky-200 border border-sky-400/40'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Full Edition
+                    </button>
+                    <button
+                      onClick={() =>
+                        onUpdateProfile({ ...activeProfile, starClientEdition: 'lite' })
+                      }
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                        activeProfile.starClientEdition === 'lite'
+                          ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🛡 Lite Edition
+                    </button>
+                  </div>
                 ) : (
                   <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-700/60 text-slate-300 border border-slate-600/50">
                     Vanilla / Custom Fabric

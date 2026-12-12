@@ -1,9 +1,10 @@
 package net.starclient.gui;
 
+import net.starclient.util.DynamicTextureCompat;
+import net.starclient.util.DyeColorCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -31,7 +32,7 @@ public final class ContainerPreviewRenderer {
     private static final Identifier MAP_PREVIEW_TEX_ID =
             Identifier.fromNamespaceAndPath(StarClient.MOD_ID, "map_preview_dynamic");
 
-    private static DynamicTexture mapTexture;
+    private static DynamicTextureCompat mapTexture;
     private static NativeImage mapImage;
     private static int lastMapId = Integer.MIN_VALUE;
     private static long lastMapUploadMs;
@@ -95,7 +96,7 @@ public final class ContainerPreviewRenderer {
             if (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof ShulkerBoxBlock sbb) {
                 DyeColor dye = sbb.getColor();
                 if (dye != null) {
-                    accentBorder = 0xFF000000 | (dye.getTextColor() & 0x00FFFFFF);
+                    accentBorder = 0xFF000000 | (DyeColorCompat.getTextColor(dye) & 0x00FFFFFF);
                 } else {
                     accentBorder = 0xFFA855F7; // Classic undyed purple shulker
                 }
@@ -289,7 +290,7 @@ public final class ContainerPreviewRenderer {
     private static void ensureMapTexture(Minecraft client) {
         if (mapTexture != null && mapImage != null) return;
         mapImage = new NativeImage(MAP_TEX_SIZE, MAP_TEX_SIZE, true);
-        mapTexture = new DynamicTexture(() -> "starclient_map_preview", mapImage);
-        client.getTextureManager().register(MAP_PREVIEW_TEX_ID, mapTexture);
+        mapTexture = new DynamicTextureCompat(() -> "starclient_map_preview", mapImage);
+        mapTexture.register(client.getTextureManager(), MAP_PREVIEW_TEX_ID);
     }
 }

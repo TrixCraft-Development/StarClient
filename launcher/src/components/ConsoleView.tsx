@@ -19,6 +19,7 @@ interface ConsoleViewProps {
   onClearLogs: (instanceId?: string) => void;
   onKillInstance: (instanceId: string) => void;
   onKillAll: () => void;
+  onOpenCrashDoctor?: (diag: import('../types/launcher').CrashDiagnosis) => void;
 }
 
 export function ConsoleView({
@@ -29,6 +30,7 @@ export function ConsoleView({
   onClearLogs,
   onKillInstance,
   onKillAll,
+  onOpenCrashDoctor,
 }: ConsoleViewProps) {
   const [levelFilter, setLevelFilter] = useState<'ALL' | 'INFO' | 'WARN' | 'ERROR'>('ALL');
   const [query, setQuery] = useState('');
@@ -205,9 +207,19 @@ export function ConsoleView({
       {/* Crash Analyzer Alert */}
       {activeCrash && (
         <div className="rounded-2xl p-4 bg-rose-500/10 border border-rose-500/35 space-y-1.5 shrink-0">
-          <div className="flex items-center gap-2 text-rose-300 font-display font-bold text-sm">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Crash Analyzer: {activeCrash.title}</span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-rose-300 font-display font-bold text-sm">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Crash Doctor: {activeCrash.title}</span>
+            </div>
+            {onOpenCrashDoctor && (
+              <button
+                onClick={() => onOpenCrashDoctor(activeCrash)}
+                className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-semibold cursor-pointer"
+              >
+                Open Crash Doctor
+              </button>
+            )}
           </div>
           <p className="text-xs text-slate-200">{activeCrash.explanation}</p>
           <p className="text-xs text-amber-300 font-medium">

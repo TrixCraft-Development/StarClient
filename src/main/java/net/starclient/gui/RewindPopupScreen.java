@@ -1,5 +1,6 @@
 package net.starclient.gui;
 
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -46,7 +47,16 @@ public class RewindPopupScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
         Minecraft client = Minecraft.getInstance();
         StarClient sc = StarClient.getInstance();
         ClientSettings cs = sc != null ? sc.getClientSettings() : null;
@@ -163,7 +173,7 @@ public class RewindPopupScreen extends Screen {
             if (mouseX >= btnX && mouseX <= btnX + btnW
                     && mouseY >= btnY && mouseY <= btnY + btnH) {
                 Minecraft client = Minecraft.getInstance();
-                client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 client.gui.setScreen(new RewindScreen(this.parent));
                 return true;
             }
@@ -182,7 +192,7 @@ public class RewindPopupScreen extends Screen {
 
     private void closePopup() {
         Minecraft client = Minecraft.getInstance();
-        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        client.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         if (this.parent != null) {
             client.gui.setScreen(this.parent);
         } else {

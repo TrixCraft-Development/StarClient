@@ -1,5 +1,6 @@
 package net.starclient.module;
 
+import net.starclient.BuildEdition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.FireworkParticles;
@@ -962,9 +963,9 @@ public final class PerformanceState {
         if (!frameEnabled || !frameHideSignText || renderState == null || renderState.blockPos == null) {
             return false;
         }
-        double camX = FreeCamState.isActive() ? FreeCamState.getX() : frameCamX;
-        double camY = FreeCamState.isActive() ? FreeCamState.getY() : frameCamY;
-        double camZ = FreeCamState.isActive() ? FreeCamState.getZ() : frameCamZ;
+        double camX = BuildEdition.overrideCamX(frameCamX);
+        double camY = BuildEdition.overrideCamY(frameCamY);
+        double camZ = BuildEdition.overrideCamZ(frameCamZ);
         BlockPos pos = renderState.blockPos;
         double dx = (pos.getX() + 0.5) - camX;
         double dy = (pos.getY() + 0.5) - camY;

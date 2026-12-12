@@ -10,10 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Player.class)
 public abstract class PlayerMixin {
 
-    @Inject(method = "isStayingOnGroundSurface()Z", at = @At("HEAD"))
-    private void safeWalk(CallbackInfoReturnable<Boolean> cir) {
-    }
-
     @Inject(method = "getAttackStrengthScale", at = @At("HEAD"), cancellable = true)
     private void starclient$hideAttackStrengthScale(float adjustTicks, CallbackInfoReturnable<Float> cir) {
         if (OldAnimationsState.isHideCooldown()) {

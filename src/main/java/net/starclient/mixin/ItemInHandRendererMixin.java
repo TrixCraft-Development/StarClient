@@ -55,8 +55,21 @@ public abstract class ItemInHandRendererMixin {
         }
         return true;
     }
+    */
+    //?}
 
+    //? if >=26.4 {
+    /*
+    @Inject(method = "swingArmWithItem", at = @At("HEAD"), cancellable = true)
+    */
+    //?} elif >=26.3 {
+    /*
     @Inject(method = "swingArm", at = @At("HEAD"), cancellable = true)
+    */
+    //?}
+
+    //? if >=26.3 {
+    /*
     private void starclient$onSwingArm(float swingProgress, PoseStack poseStack, int side, HumanoidArm arm, CallbackInfo ci) {
         if (OldAnimationsState.isBlockingWithSword()) {
             ci.cancel();

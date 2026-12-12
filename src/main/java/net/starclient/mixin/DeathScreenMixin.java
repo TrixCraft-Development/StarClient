@@ -17,7 +17,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class DeathScreenMixin {
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
+    //? if >=26.4 {
+    /*
+    private void starclient$onRenderDeathScreen(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    */
+    //?} else {
     private void starclient$onRenderDeathScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    //?}
         DeathScreen self = (DeathScreen) (Object) this;
         DeathHistoryManager.onDeathScreenOpened(self, Minecraft.getInstance());
         AutoRespawnReconnectState.renderScreenOverlay(graphics, self, mouseX, mouseY);

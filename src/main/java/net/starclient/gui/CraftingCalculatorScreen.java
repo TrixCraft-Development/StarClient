@@ -1,5 +1,7 @@
 package net.starclient.gui;
 
+import net.starclient.util.GuiCompat;
+import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.starclient.util.InputCompat;
 import net.minecraft.client.Minecraft;
@@ -439,8 +441,23 @@ public class CraftingCalculatorScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*
+    public void extractRenderState(@NonNull GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        float delta = extractor.partialTicks();
+    */
+    //?} else {
     public void extractRenderState(@NonNull GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
+    //?}
+        //? if >=26.4 {
+        /*
+        super.extractRenderState(extractor);
+        */
+        //?} else {
         super.extractRenderState(extractor, mouseX, mouseY, delta);
+        //?}
 
         ClientSettings cs = StarClient.getInstance().getClientSettings();
         int accent = cs.getMenuAccentColor();
@@ -504,7 +521,7 @@ public class CraftingCalculatorScreen extends Screen {
         if (this.searchBox != null) {
             this.searchBox.setPosition(leftX + 18, bodyTop + 6);
             this.searchBox.setWidth(leftW - 24);
-            this.searchBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.searchBox, extractor, mouseX, mouseY, delta);
         }
 
         int listTop = bodyTop + sBoxH + 6;
@@ -586,7 +603,7 @@ public class CraftingCalculatorScreen extends Screen {
         if (this.qtyBox != null) {
             this.qtyBox.setPosition(qBoxX + 5, qy + 5);
             this.qtyBox.setWidth(qBoxW - 8);
-            this.qtyBox.extractRenderState(extractor, mouseX, mouseY, delta);
+            GuiCompat.extractWidget(this.qtyBox, extractor, mouseX, mouseY, delta);
         }
         drawSmallBtn(extractor, plus1X, qy, stepW, qh, "+", mouseX, mouseY, bgDark, surfaceHover, border, accent);
         drawSmallBtn(extractor, plus16X, qy, stepW, qh, "+16", mouseX, mouseY, bgDark, surfaceHover, border, accent);
@@ -902,7 +919,7 @@ public class CraftingCalculatorScreen extends Screen {
     }
 
     private static void playClick() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 
     private static boolean isHovered(double mx, double my, int x, int y, int w, int h) {

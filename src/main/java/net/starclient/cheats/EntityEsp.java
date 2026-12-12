@@ -1,4 +1,4 @@
-package net.starclient.gui;
+package net.starclient.cheats;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -11,6 +11,8 @@ import net.minecraft.world.phys.Vec3;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
 import net.starclient.friend.FriendManager;
+import net.starclient.gui.EspRenderUtil;
+import net.starclient.gui.GuiRenderUtils;
 import net.starclient.module.Module;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ColorModeSetting;
@@ -180,7 +182,7 @@ public class EntityEsp {
         return 0xFF0F172A;
     }
 
-    static double[] projectCorners(GameRenderer gameRenderer, Entity entity, Vec3 pos, int screenWidth, int screenHeight) {
+    public static double[] projectCorners(GameRenderer gameRenderer, Entity entity, Vec3 pos, int screenWidth, int screenHeight) {
         float halfWidth = entity.getBbWidth() / 2.0f;
         float height = entity.getBbHeight();
         double cx = pos.x;
