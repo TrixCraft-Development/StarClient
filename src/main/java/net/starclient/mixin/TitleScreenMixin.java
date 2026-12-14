@@ -18,6 +18,7 @@ import net.starclient.gui.AccountSwitcherOverlay;
 import net.starclient.gui.ChangelogScreen;
 import net.starclient.gui.CrashDoctorScreen;
 import net.starclient.gui.GuiRenderUtils;
+import net.starclient.gui.OnboardingWizardScreen;
 import net.starclient.gui.RewindPopupScreen;
 import net.starclient.gui.RewindScreen;
 import net.starclient.gui.ScreenshotGalleryScreen;
@@ -314,6 +315,15 @@ public abstract class TitleScreenMixin {
                 GuiRenderUtils.fillRoundedRect(graphics, closeX - 1, closeY - 1, 14, 14, 3, 0x44EF4444);
             }
             GuiRenderUtils.drawCenteredText(graphics, client.font, "✕", closeX + 6, closeY + 3, closeHover ? 0xFFF87171 : 0xFF94A3B8);
+        }
+
+        // Open 10-second Onboarding Wizard on true first launch
+        if (starClient != null && starClient.getConfigManager() != null
+                && !starClient.getConfigManager().isOnboardingCompleted()
+                && !OnboardingWizardScreen.wasAutoShownThisSession()) {
+            OnboardingWizardScreen.markAutoShownThisSession();
+            client.gui.setScreen(new OnboardingWizardScreen(self));
+            return;
         }
 
         // Automatically open the Rewind popup when first launching the game on the set date

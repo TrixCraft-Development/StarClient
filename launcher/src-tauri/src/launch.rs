@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,10 +16,12 @@ use uuid::Uuid;
 use crate::auth::{load_account_secrets, refresh_microsoft_account, sync_accounts_to_profile};
 use crate::diagnostics::{analyze_crash_with_profile, parse_startup_timing};
 use crate::downloader::resolve_and_download;
-use crate::java::{discover_java_runtimes, install_adoptium_jdk, pick_best_java_for_major};
+use crate::java::{
+    discover_java_runtimes, install_adoptium_jdk, pick_best_java_for_major, probe_java_exe,
+};
 use crate::models::{
-    AccountType, GameExitEvent, GameLogEvent, GcPreset, LaunchProgressEvent, LauncherData,
-    Profile, RunningInstanceState, StarClientEdition,
+    AccountType, AotCacheStatus, GameExitEvent, GameLogEvent, GcPreset, LaunchProgressEvent,
+    LauncherData, Profile, RunningInstanceState, StarClientEdition,
 };
 use crate::storage::{
     find_dev_starclient_jar_for_mc, get_data_dir, get_instance_dir, save_launcher_data,
@@ -473,11 +476,133 @@ fn sync_dev_starclient_jar(
     Ok(Some(dev_jar.file_name))
 }
 
+fn compute_aot_fingerprint(profile_dir: &Path, profile: &Profile) -> String {
+    let mut parts = Vec::new();
+    parts.push(format!("mc={}", profile.mc_version));
+    parts.push(format!("fab={}", profile.fabric_version));
+    parts.push(format!("gc={:?}", profile.gc_preset));
+    parts.push(format!("ram={}", profile.ram_mb));
+    parts.push(format!("ed={:?}", profile.star_client_edition));
+    parts.push(format!("jvm={}", profile.custom_jvm_args.trim()));
+    parts.push(format!("java={}", profile.java_path.as_deref().unwrap_or("")));
+
+    let mut mod_entries: Vec<String> = Vec::new();
+    let mods_dir = profile_dir.join("mods");
+    if let Ok(entries) = fs::read_dir(mods_dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if !p.is_file() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            let lower = name.to_ascii_lowercase();
+            if !lower.ends_with(".jar") {
+                continue;
+            }
+            let (len, mtime) = fs::metadata(&p)
+                .map(|m| {
+                    let secs = m
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    (m.len(), secs)
+                })
+                .unwrap_or((0, 0));
+            mod_entries.push(format!("{name}:{len}:{mtime}"));
+        }
+    }
+    mod_entries.sort();
+    parts.extend(mod_entries);
+    parts.join("|")
+}
+
+fn aot_cache_paths(profile_dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let cache_dir = profile_dir.join("cache");
+    let aot_path = cache_dir.join("starclient.aot");
+    let fp_path = cache_dir.join("starclient.aot.fp");
+    (cache_dir, aot_path, fp_path)
+}
+
+pub fn inspect_aot_cache(profile_dir: &Path, profile: &Profile) -> AotCacheStatus {
+    let (_, aot_path, fp_path) = aot_cache_paths(profile_dir);
+    let exists = aot_path.is_file();
+    let size_bytes = fs::metadata(&aot_path).map(|m| m.len()).unwrap_or(0);
+    let expected_fp = compute_aot_fingerprint(profile_dir, profile);
+    let saved_fp = fs::read_to_string(&fp_path).unwrap_or_default();
+    let valid = exists && size_bytes > 512 * 1024 && saved_fp.trim() == expected_fp;
+
+    let state = if !profile.aot_fast_boot {
+        "disabled"
+    } else if profile.gc_preset != GcPreset::G1gc {
+        "zgc_incompatible"
+    } else if valid {
+        "active"
+    } else if exists {
+        "stale"
+    } else {
+        "training"
+    };
+
+    AotCacheStatus {
+        enabled: profile.aot_fast_boot,
+        exists,
+        valid: valid && profile.gc_preset == GcPreset::G1gc,
+        size_bytes,
+        cache_path: aot_path.to_string_lossy().to_string(),
+        state: state.to_string(),
+    }
+}
+
+pub fn clear_aot_cache(profile_dir: &Path) -> Result<(), String> {
+    let (_, aot_path, fp_path) = aot_cache_paths(profile_dir);
+    let config_path = aot_path.with_file_name("starclient.aot.config");
+    if aot_path.exists() {
+        fs::remove_file(&aot_path).map_err(|e| format!("Failed removing AOT cache: {e}"))?;
+    }
+    if fp_path.exists() {
+        fs::remove_file(&fp_path).map_err(|e| format!("Failed removing AOT fingerprint: {e}"))?;
+    }
+    if config_path.exists() {
+        let _ = fs::remove_file(&config_path);
+    }
+    Ok(())
+}
+
+fn has_crash_report_since(profile_dir: &Path, started_at_ms: u64) -> bool {
+    let dir = profile_dir.join("crash-reports");
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !name.ends_with(".txt") {
+            continue;
+        }
+        if let Ok(meta) = entry.metadata() {
+            if let Ok(modified) = meta.modified() {
+                if let Ok(dur) = modified.duration_since(UNIX_EPOCH) {
+                    if (dur.as_millis() as u64) >= started_at_ms {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
 fn build_jvm_args(
     profile: &Profile,
     natives_dir: &Path,
     mojang_jvm_args: &[String],
     fabric_jvm_args: &[String],
+    java_major: u32,
 ) -> Vec<String> {
     let mut args = Vec::new();
     let xms_mb = profile.ram_mb.min(1024).max(512);
@@ -487,7 +612,6 @@ fn build_jvm_args(
     match profile.gc_preset {
         GcPreset::Zgc => {
             args.push("-XX:+UseZGC".to_string());
-            args.push("-XX:+AlwaysPreTouch".to_string());
         }
         GcPreset::G1gc => {
             args.push("-XX:+UseG1GC".to_string());
@@ -502,7 +626,12 @@ fn build_jvm_args(
         GcPreset::Custom => {}
     }
 
-    if profile.dlss_interposer_arg {
+    let custom_lower = profile.custom_jvm_args.to_ascii_lowercase();
+    if java_major >= 25 && !custom_lower.contains("usecompactobjectheaders") {
+        args.push("-XX:+UseCompactObjectHeaders".to_string());
+    }
+
+    if profile.dlss_interposer_arg && !custom_lower.contains("org.lwjgl.vulkan.libname") {
         args.push(r"-Dorg.lwjgl.vulkan.libname=config\starclient\dlss\sl.interposer.dll".to_string());
     }
 
@@ -757,10 +886,13 @@ pub async fn launch_profile_task(
     .await?;
 
     // Resolve Java runtime
-    let java_exe = if let Some(custom_java) = &profile.java_path {
+    let (java_exe, java_major) = if let Some(custom_java) = &profile.java_path {
         let p = PathBuf::from(custom_java);
         if p.is_file() {
-            p
+            let major = probe_java_exe(&p, false)
+                .map(|r| r.major_version)
+                .unwrap_or(resolved.required_java_major);
+            (p, major)
         } else {
             return Err(format!(
                 "Configured Java executable was not found: {custom_java}"
@@ -769,7 +901,7 @@ pub async fn launch_profile_task(
     } else {
         let runtimes = discover_java_runtimes(&data_dir);
         if let Some(rt) = pick_best_java_for_major(&runtimes, resolved.required_java_major) {
-            PathBuf::from(rt.path)
+            (PathBuf::from(rt.path), rt.major_version)
         } else {
             let installed = install_adoptium_jdk(
                 &http,
@@ -779,7 +911,7 @@ pub async fn launch_profile_task(
                 &profile.id,
             )
             .await?;
-            PathBuf::from(installed.path)
+            (PathBuf::from(installed.path), installed.major_version)
         }
     };
 
@@ -821,11 +953,12 @@ pub async fn launch_profile_task(
     );
 
     let natives_dir = profile_dir.join("natives");
-    let jvm_args = build_jvm_args(
+    let mut jvm_args = build_jvm_args(
         &profile,
         &natives_dir,
         &resolved.mojang_jvm_args,
         &resolved.fabric_jvm_args,
+        java_major,
     );
 
     let cp_joined = resolved
@@ -834,6 +967,52 @@ pub async fn launch_profile_task(
         .map(|p| p.to_string_lossy().to_string())
         .collect::<Vec<_>>()
         .join(";");
+
+    // Java 25 AOT Cache (-XX:AOTCache / two-step AOTMode=record -> background AOTMode=create)
+    // Only enabled under G1GC (JDK 25 AOT can hang with ZGC + Fabric), and when classpath fits JAVA_TOOL_OPTIONS.
+    let base_jvm_args = jvm_args.clone();
+    let custom_lower = profile.custom_jvm_args.to_ascii_lowercase();
+    let custom_has_aot = custom_lower.contains("aotcache")
+        || custom_lower.contains("aotmode")
+        || custom_lower.contains("sharedarchivefile");
+    let mut aot_training_fp: Option<String> = None;
+    let mut aot_mode_used = "off";
+    let mut aot_skip_note: Option<String> = None;
+    if java_major >= 25
+        && profile.aot_fast_boot
+        && profile.gc_preset == GcPreset::G1gc
+        && !is_sandbox
+        && !custom_has_aot
+        && cp_joined.len() < 24_000
+    {
+        let (cache_dir, aot_path, fp_path) = aot_cache_paths(&profile_dir);
+        let _ = fs::create_dir_all(&cache_dir);
+        let expected_fp = compute_aot_fingerprint(&profile_dir, &profile);
+        let saved_fp = fs::read_to_string(&fp_path).unwrap_or_default();
+        let aot_size = fs::metadata(&aot_path).map(|m| m.len()).unwrap_or(0);
+        if aot_path.is_file() && aot_size > 512 * 1024 && saved_fp.trim() == expected_fp {
+            jvm_args.push(format!("-XX:AOTCache={}", aot_path.to_string_lossy()));
+            jvm_args.push("-Dstarclient.aot.mode=active".to_string());
+            aot_mode_used = "active";
+        } else {
+            let config_path = aot_path.with_file_name("starclient.aot.config");
+            let _ = clear_aot_cache(&profile_dir);
+            jvm_args.push("-XX:AOTMode=record".to_string());
+            jvm_args.push(format!("-XX:AOTConfiguration={}", config_path.to_string_lossy()));
+            jvm_args.push("-Dstarclient.aot.mode=training".to_string());
+            aot_training_fp = Some(expected_fp);
+            aot_mode_used = "training";
+        }
+    } else if custom_has_aot {
+        aot_mode_used = "custom";
+    } else {
+        if java_major >= 25 && profile.aot_fast_boot && profile.gc_preset != GcPreset::G1gc {
+            aot_skip_note = Some(
+                "[Launcher] Skipping Java 25 AOT Cache under ZGC (JDK 25 AOTCacheOutput can hang with ZGC + Fabric); using ZGC + Compact Object Headers fast-boot instead.".to_string(),
+            );
+        }
+        jvm_args.push("-Dstarclient.aot.mode=off".to_string());
+    }
 
     let assets_root = data_dir.join("assets").to_string_lossy().to_string();
     let mut vars: HashMap<&str, String> = HashMap::new();
@@ -945,20 +1124,89 @@ pub async fn launch_profile_task(
 
     let _ = app.emit("game-started", instance_state);
 
+    let _ = app.emit(
+        "game-log",
+        GameLogEvent {
+            instance_id: instance_id.clone(),
+            profile_id: profile.id.clone(),
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            level: "INFO".to_string(),
+            stream: "launcher".to_string(),
+            line: format!(
+                "[Launcher] Started PID {} | Java {} ({}) | RAM {}MB | GC {:?} | AOT: {} (cp={}B)",
+                pid,
+                java_major,
+                java_exe.display(),
+                profile.ram_mb,
+                profile.gc_preset,
+                aot_mode_used,
+                cp_joined.len()
+            ),
+        },
+    );
+    let _ = app.emit(
+        "game-log",
+        GameLogEvent {
+            instance_id: instance_id.clone(),
+            profile_id: profile.id.clone(),
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            level: "INFO".to_string(),
+            stream: "launcher".to_string(),
+            line: format!("[Launcher] JVM Args: {}", jvm_args.join(" ")),
+        },
+    );
+    if let Some(note) = aot_skip_note {
+        let _ = app.emit(
+            "game-log",
+            GameLogEvent {
+                instance_id: instance_id.clone(),
+                profile_id: profile.id.clone(),
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                level: "INFO".to_string(),
+                stream: "launcher".to_string(),
+                line: note,
+            },
+        );
+    }
+
     let tail_lines = Arc::new(Mutex::new(VecDeque::<String>::with_capacity(140)));
+    let saw_clean_shutdown = Arc::new(AtomicBool::new(false));
+    let saw_aot_complete = Arc::new(AtomicBool::new(false));
 
     let spawn_reader = |reader_opt: Option<Box<dyn tokio::io::AsyncRead + Unpin + Send>>,
                         stream_name: &'static str,
                         app: AppHandle,
                         instance_id: String,
                         profile_id: String,
-                        tail_lines: Arc<Mutex<VecDeque<String>>>| {
+                        tail_lines: Arc<Mutex<VecDeque<String>>>,
+                        saw_clean_shutdown: Arc<AtomicBool>,
+                        saw_aot_complete: Arc<AtomicBool>| {
         tokio::spawn(async move {
-            let Some(reader) = reader_opt else {
+            let Some(raw_reader) = reader_opt else {
                 return;
             };
-            let mut lines = BufReader::new(reader).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            let mut reader = BufReader::new(raw_reader);
+            let mut buf = Vec::with_capacity(512);
+            loop {
+                buf.clear();
+                match reader.read_until(b'\n', &mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                while matches!(buf.last(), Some(b'\n' | b'\r')) {
+                    buf.pop();
+                }
+                let line = String::from_utf8_lossy(&buf).into_owned();
+                if line.contains("Stopping!")
+                    || line.contains("AOTConfiguration recorded:")
+                    || line.contains("Unloading all plugins ...")
+                {
+                    saw_clean_shutdown.store(true, Ordering::Relaxed);
+                }
+                if line.contains("AOTCache creation is complete:") {
+                    saw_aot_complete.store(true, Ordering::Relaxed);
+                    saw_clean_shutdown.store(true, Ordering::Relaxed);
+                }
                 if let Some(timing) = parse_startup_timing(&instance_id, &profile_id, &line) {
                     let _ = app.emit("startup-timing", timing);
                 }
@@ -983,21 +1231,25 @@ pub async fn launch_profile_task(
         })
     };
 
-    let out_handle = spawn_reader(
+    let mut out_handle = spawn_reader(
         stdout.map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>),
         "stdout",
         app.clone(),
         instance_id.clone(),
         profile.id.clone(),
         Arc::clone(&tail_lines),
+        Arc::clone(&saw_clean_shutdown),
+        Arc::clone(&saw_aot_complete),
     );
-    let err_handle = spawn_reader(
+    let mut err_handle = spawn_reader(
         stderr.map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>),
         "stderr",
         app.clone(),
         instance_id.clone(),
         profile.id.clone(),
         Arc::clone(&tail_lines),
+        Arc::clone(&saw_clean_shutdown),
+        Arc::clone(&saw_aot_complete),
     );
 
     // Poll process exit without holding lock continuously
@@ -1020,8 +1272,17 @@ pub async fn launch_profile_task(
         }
     };
 
-    let _ = out_handle.await;
-    let _ = err_handle.await;
+    let drain_timeout = if aot_mode_used == "training" && exit_code == Some(0) {
+        std::time::Duration::from_secs(45)
+    } else {
+        std::time::Duration::from_secs(5)
+    };
+    if tokio::time::timeout(drain_timeout, &mut out_handle).await.is_err() {
+        out_handle.abort();
+    }
+    if tokio::time::timeout(drain_timeout, &mut err_handle).await.is_err() {
+        err_handle.abort();
+    }
 
     // Sandbox smart cleanup on exit
     if let Some(ref sb) = sandbox_dir_opt {
@@ -1038,27 +1299,170 @@ pub async fn launch_profile_task(
     }
 
     let snapshot: Vec<String> = tail_lines.lock().await.iter().cloned().collect();
-    let mut sys = sysinfo::System::new();
-    sys.refresh_memory();
-    let total_ram_mb = (sys.total_memory() / (1024 * 1024)) as u32;
-    if let Some(diagnosis) = analyze_crash_with_profile(
-        &instance_id,
-        &profile.id,
-        &snapshot,
-        exit_code,
-        Some(&profile_dir),
-        total_ram_mb,
-    ) {
-        let _ = app.emit("crash-diagnosis", diagnosis);
+    let clean_shutdown = saw_clean_shutdown.load(Ordering::Relaxed);
+    let _aot_complete = saw_aot_complete.load(Ordering::Relaxed);
+    let wrote_crash_report = has_crash_report_since(&profile_dir, started_at_ms);
+
+    let mut effective_exit_code = exit_code;
+    if exit_code != Some(0) && clean_shutdown && !wrote_crash_report {
+        effective_exit_code = Some(0);
+        let code_desc = exit_code
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| "unknown".to_string());
+        let _ = app.emit(
+            "game-log",
+            GameLogEvent {
+                instance_id: instance_id.clone(),
+                profile_id: profile.id.clone(),
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                level: "INFO".to_string(),
+                stream: "launcher".to_string(),
+                line: format!(
+                    "[Launcher] Game closed normally (ignored post-shutdown exit code {}).",
+                    code_desc
+                ),
+            },
+        );
     }
+
+    let mut bg_aot_job: Option<(String, PathBuf, PathBuf, PathBuf)> = None;
+    if aot_mode_used == "training" {
+        let (_, aot_path, fp_path) = aot_cache_paths(&profile_dir);
+        let config_path = aot_path.with_file_name("starclient.aot.config");
+        if effective_exit_code == Some(0) && config_path.is_file() {
+            if let Some(fp) = aot_training_fp {
+                bg_aot_job = Some((fp, aot_path, fp_path, config_path));
+            }
+        } else {
+            let _ = clear_aot_cache(&profile_dir);
+        }
+    } else if aot_mode_used == "active" && effective_exit_code.unwrap_or(-1) != 0 && !clean_shutdown {
+        let elapsed_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| (d.as_millis() as u64).saturating_sub(started_at_ms) / 1000)
+            .unwrap_or(999);
+        let mentions_aot = snapshot.iter().any(|l| {
+            let lower = l.to_ascii_lowercase();
+            lower.contains("aot") || lower.contains("cds") || lower.contains("shared archive")
+        });
+        if elapsed_secs <= 12 && mentions_aot {
+            let _ = clear_aot_cache(&profile_dir);
+        }
+    }
+
+    if effective_exit_code != Some(0) {
+        let mut sys = sysinfo::System::new();
+        sys.refresh_memory();
+        let total_ram_mb = (sys.total_memory() / (1024 * 1024)) as u32;
+        if let Some(diagnosis) = analyze_crash_with_profile(
+            &instance_id,
+            &profile.id,
+            &snapshot,
+            effective_exit_code,
+            Some(&profile_dir),
+            total_ram_mb,
+        ) {
+            let _ = app.emit("crash-diagnosis", diagnosis);
+        }
+    }
+    let exit_desc = effective_exit_code
+        .map(|c| c.to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    let _ = app.emit(
+        "game-log",
+        GameLogEvent {
+            instance_id: instance_id.clone(),
+            profile_id: profile.id.clone(),
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            level: if effective_exit_code == Some(0) { "INFO" } else { "WARN" }.to_string(),
+            stream: "launcher".to_string(),
+            line: format!("[Launcher] Process exited with code {}", exit_desc),
+        },
+    );
     let _ = app.emit(
         "game-exit",
         GameExitEvent {
-            instance_id,
-            profile_id: profile.id,
-            exit_code,
+            instance_id: instance_id.clone(),
+            profile_id: profile.id.clone(),
+            exit_code: effective_exit_code,
         },
     );
+
+    if let Some((fp, aot_path, fp_path, config_path)) = bg_aot_job {
+        let app_bg = app.clone();
+        let instance_bg = instance_id;
+        let profile_id_bg = profile.id;
+        let profile_dir_bg = profile_dir;
+        tokio::spawn(async move {
+            let _ = app_bg.emit(
+                "game-log",
+                GameLogEvent {
+                    instance_id: instance_bg.clone(),
+                    profile_id: profile_id_bg.clone(),
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    level: "INFO".to_string(),
+                    stream: "launcher".to_string(),
+                    line: "[Launcher] Assembling Java 25 AOT cache in background...".to_string(),
+                },
+            );
+
+            let mut create_cmd = Command::new(&java_exe);
+            create_cmd
+                .current_dir(&game_dir)
+                .creation_flags(CREATE_NO_WINDOW)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .args(&base_jvm_args)
+                .arg("-XX:AOTMode=create")
+                .arg(format!("-XX:AOTConfiguration={}", config_path.to_string_lossy()))
+                .arg(format!("-XX:AOTCache={}", aot_path.to_string_lossy()))
+                .arg("-cp")
+                .arg(&cp_joined);
+
+            let res = create_cmd.status().await;
+            let _ = fs::remove_file(&config_path);
+
+            let size_bytes = fs::metadata(&aot_path).map(|m| m.len()).unwrap_or(0);
+            if matches!(res, Ok(s) if s.success()) && size_bytes > 512 * 1024 {
+                let _ = fs::write(&fp_path, fp);
+                let _ = app_bg.emit(
+                    "game-log",
+                    GameLogEvent {
+                        instance_id: instance_bg,
+                        profile_id: profile_id_bg,
+                        timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                        level: "INFO".to_string(),
+                        stream: "launcher".to_string(),
+                        line: format!(
+                            "[Launcher] Java 25 AOT cache ready ({:.1} MB) — next launch will use AOT Fast-Boot!",
+                            size_bytes as f64 / (1024.0 * 1024.0)
+                        ),
+                    },
+                );
+            } else {
+                let _ = clear_aot_cache(&profile_dir_bg);
+                let code_str = res
+                    .ok()
+                    .and_then(|s| s.code())
+                    .map(|c| c.to_string())
+                    .unwrap_or_else(|| "unknown".to_string());
+                let _ = app_bg.emit(
+                    "game-log",
+                    GameLogEvent {
+                        instance_id: instance_bg,
+                        profile_id: profile_id_bg,
+                        timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                        level: "WARN".to_string(),
+                        stream: "launcher".to_string(),
+                        line: format!(
+                            "[Launcher] Background AOT cache assembly skipped (exit code {}).",
+                            code_str
+                        ),
+                    },
+                );
+            }
+        });
+    }
 
     Ok(())
 }

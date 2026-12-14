@@ -13,7 +13,7 @@ use crate::models::{JavaRuntime, LaunchProgressEvent};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-fn probe_java_exe(java_exe: &Path, managed: bool) -> Option<JavaRuntime> {
+pub(crate) fn probe_java_exe(java_exe: &Path, managed: bool) -> Option<JavaRuntime> {
     if !java_exe.is_file() {
         return None;
     }

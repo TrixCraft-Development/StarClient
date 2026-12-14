@@ -9,6 +9,7 @@ export interface Profile {
   starClientCompatible: boolean;
   starClientEdition?: StarClientEdition;
   autoSyncDevJar: boolean;
+  aotFastBoot?: boolean;
   ramMb: number;
   gcPreset: GcPreset;
   customJvmArgs: string;
@@ -118,7 +119,20 @@ export interface StartupTiming {
   starclientInitMs: number;
   configLoadMs: number;
   totalMs: number;
+  resourceReloadMs?: number | null;
+  soundInitText?: string | null;
+  soundInitMs?: number | null;
+  aotMode?: string | null;
   rawLine: string;
+}
+
+export interface AotCacheStatus {
+  enabled: boolean;
+  exists: boolean;
+  valid: boolean;
+  sizeBytes: number;
+  cachePath: string;
+  state: 'active' | 'training' | 'stale' | 'disabled' | string;
 }
 
 export interface CrashDiagnosis {
@@ -143,6 +157,8 @@ export interface LauncherSettings {
   downloadConcurrency: number;
   devBuildLibsDir: string | null;
   autoSyncDevStarclient: boolean;
+  updateManifestUrl?: string | null;
+  autoCheckUpdates?: boolean;
 }
 
 export interface SystemInfo {
@@ -285,7 +301,7 @@ export interface MojangCape {
 export interface StarCosmeticPreset {
   id: string;
   name: string;
-  category: 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL' | 'BADGE' | string;
+  category: 'CAPE' | 'WINGS' | 'HEADWEAR' | 'PET' | 'AURA' | 'BADGE' | string;
   rarity: string;
   description: string;
   textureDataUrl: string | null;
@@ -313,12 +329,17 @@ export interface StarAccountCosmetics {
   equippedCape: string | null;
   equippedWings: string | null;
   equippedHeadwear: string | null;
-  equippedTrail: string | null;
+  equippedPet?: string | null;
+  equippedAura: string | null;
   equippedBadge: string | null;
-  trailMode: string;
+  auraMode: string;
+  auraIntensity?: string;
+  hideAuraInFirstPerson?: boolean;
   capeWaveSpeed: number;
   capeWaveAmplitude: number;
   capeWindSway: boolean;
+  autoHideHelmetHeadwear?: boolean;
+  autoHideElytraWings?: boolean;
 }
 
 export interface StarCosmeticsBundle {
@@ -461,4 +482,65 @@ export interface StarPassState {
   statusMessage: string | null;
   tiers: StarPassTier[];
   quests: StarPassQuest[];
+}
+
+export interface ModInstallResult {
+  primaryFile: string;
+  installedDependencies: string[];
+  skippedDependencies: string[];
+}
+
+export interface ModUpdateEntry {
+  fileName: string;
+  projectId: string;
+  projectName: string;
+  currentVersion: string;
+  latestVersion: string;
+  latestFileName: string;
+  downloadUrl: string;
+  changelog: string;
+}
+
+export interface ModBatchUpdateResult {
+  updated: string[];
+  failed: string[];
+}
+
+export interface ModCompatIssue {
+  severity: 'error' | 'warning' | string;
+  jarFileName: string;
+  modId: string;
+  modName: string;
+  modVersion: string;
+  nestedJar: string | null;
+  requiredConstraint: string;
+  reason: string;
+  canDisable: boolean;
+}
+
+export interface ModCompatibilityReport {
+  mcVersion: string;
+  checkedJars: number;
+  issues: ModCompatIssue[];
+}
+
+export interface PerformancePackResult {
+  installed: string[];
+  alreadyPresent: string[];
+  unavailable: string[];
+  failed: string[];
+}
+
+export interface UpdateCheckResult {
+  currentLauncherVersion: string;
+  latestLauncherVersion: string | null;
+  launcherUpdateAvailable: boolean;
+  launcherDownloadUrl: string | null;
+  launcherChangelog: string;
+  modUpdateAvailable: boolean;
+  currentModJar: string | null;
+  latestModLabel: string | null;
+  latestModSource: string | null;
+  checkedRemote: boolean;
+  note: string;
 }

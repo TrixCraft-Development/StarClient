@@ -4,6 +4,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.starclient.module.PerformanceState;
@@ -48,5 +49,11 @@ public class EntityRenderDispatcherMixin {
         if (PerformanceState.shouldSkipEntity(entity, camX, camY, camZ)) {
             cir.setReturnValue(false);
         }
+    }
+
+    @Inject(method = "extractEntity", at = @At("RETURN"))
+    private <E extends Entity> void starclient$simplifyDistantRenderState(
+            E entity, float partialTicks, CallbackInfoReturnable<EntityRenderState> cir) {
+        PerformanceState.simplifyDistantRenderState(entity, cir.getReturnValue());
     }
 }

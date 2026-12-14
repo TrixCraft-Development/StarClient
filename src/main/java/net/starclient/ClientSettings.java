@@ -74,6 +74,7 @@ public final class ClientSettings {
     private final BooleanSetting highlightFriendsInEsp;
     private final BooleanSetting experimentalFeatures;
     private final BooleanSetting asyncDataFixerStartup;
+    private final BooleanSetting asyncSoundEngineInit;
     private final BooleanSetting skipUnusedDlssPreInit;
     private final BooleanSetting deferNonEssentialClientInit;
     private final BooleanSetting startupTimingDiagnostics;
@@ -147,6 +148,8 @@ public final class ClientSettings {
                 "Unlock experimental modules and features currently under development", false);
         this.asyncDataFixerStartup = new BooleanSetting("Async DataFixer Startup",
                 "Initialize and optimize Minecraft's DataFixer graph on multi-threaded background threads without blocking window creation", true);
+        this.asyncSoundEngineInit = new BooleanSetting("Async SoundEngine Init",
+                "Initialize OpenAL audio device asynchronously during splash loading to cut startup time", true);
         this.skipUnusedDlssPreInit = new BooleanSetting("Skip Unused DLSS Pre-Init",
                 "Skip loading NVIDIA Streamline/DLSS DLLs before Vulkan init unless Resolution Scale is configured to use DLSS", true);
         this.deferNonEssentialClientInit = new BooleanSetting("Defer Non-Essential Client Init",
@@ -189,6 +192,7 @@ public final class ClientSettings {
         settings.add(discordAppId);
         settings.add(hypixelApiKey);
         settings.add(asyncDataFixerStartup);
+        settings.add(asyncSoundEngineInit);
         settings.add(skipUnusedDlssPreInit);
         settings.add(deferNonEssentialClientInit);
         settings.add(startupTimingDiagnostics);
@@ -325,12 +329,28 @@ public final class ClientSettings {
         return asyncDataFixerStartup == null || asyncDataFixerStartup.getValue();
     }
 
+    public void setAsyncDataFixerStartup(boolean enabled) {
+        if (asyncDataFixerStartup != null) asyncDataFixerStartup.setValue(enabled);
+    }
+
+    public boolean isAsyncSoundEngineInit() {
+        return asyncSoundEngineInit == null || asyncSoundEngineInit.getValue();
+    }
+
+    public void setAsyncSoundEngineInit(boolean enabled) {
+        if (asyncSoundEngineInit != null) asyncSoundEngineInit.setValue(enabled);
+    }
+
     public boolean isSkipUnusedDlssPreInit() {
         return skipUnusedDlssPreInit == null || skipUnusedDlssPreInit.getValue();
     }
 
     public boolean isDeferNonEssentialClientInit() {
         return deferNonEssentialClientInit == null || deferNonEssentialClientInit.getValue();
+    }
+
+    public void setDeferNonEssentialClientInit(boolean enabled) {
+        if (deferNonEssentialClientInit != null) deferNonEssentialClientInit.setValue(enabled);
     }
 
     public boolean isStartupTimingDiagnostics() {
@@ -385,6 +405,10 @@ public final class ClientSettings {
     public String getDiscordAppId() {
         String id = discordAppId != null ? discordAppId.getValue() : "";
         return id == null ? "" : id.trim();
+    }
+
+    public ColorModeSetting getMenuAccentColorSetting() {
+        return menuAccentColor;
     }
 
     public int getMenuAccentColor() {

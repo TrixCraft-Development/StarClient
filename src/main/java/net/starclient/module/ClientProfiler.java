@@ -97,6 +97,8 @@ public final class ClientProfiler {
     private static long perSecSoundsCulled = 0L;
     private static long accPlayerLayersCulled = 0L;
     private static long perSecPlayerLayersCulled = 0L;
+    private static long accRenderStatesThrottled = 0L;
+    private static long perSecRenderStatesThrottled = 0L;
 
     // 60-second rolling stutter & GC pause telemetry
     private static final int DIAG_WINDOW_SEC = 60;
@@ -398,6 +400,7 @@ public final class ClientProfiler {
         perSecSpritesSkipped = Math.round(accSpritesSkipped / sec);
         perSecSoundsCulled = Math.round(accSoundsCulled / sec);
         perSecPlayerLayersCulled = Math.round(accPlayerLayersCulled / sec);
+        perSecRenderStatesThrottled = Math.round(accRenderStatesThrottled / sec);
         perSecChunksDeferred = Math.round(accChunksDeferred / sec);
         perSecChunksAllowed = Math.round(accChunksAllowed / sec);
         perSecChunksUrgent = Math.round(accChunksUrgent / sec);
@@ -410,6 +413,7 @@ public final class ClientProfiler {
         accSpritesSkipped = 0L;
         accSoundsCulled = 0L;
         accPlayerLayersCulled = 0L;
+        accRenderStatesThrottled = 0L;
         accChunksDeferred = 0L;
         accChunksAllowed = 0L;
         accChunksUrgent = 0L;
@@ -461,6 +465,7 @@ public final class ClientProfiler {
     public static void incSpritesSkipped(int count) { accSpritesSkipped += Math.max(1, count); }
     public static void incSoundsCulled() { accSoundsCulled++; }
     public static void incPlayerLayersCulled() { accPlayerLayersCulled++; }
+    public static void incRenderStatesThrottled() { accRenderStatesThrottled++; }
     public static void incChunkDeferred() { accChunksDeferred++; }
     public static void incChunkAllowed() { accChunksAllowed++; }
     public static void incChunkUrgent() { accChunksUrgent++; }
@@ -524,6 +529,7 @@ public final class ClientProfiler {
     public static long getSpritesSkippedPerSec() { return perSecSpritesSkipped; }
     public static long getSoundsCulledPerSec() { return perSecSoundsCulled; }
     public static long getPlayerLayersCulledPerSec() { return perSecPlayerLayersCulled; }
+    public static long getRenderStatesThrottledPerSec() { return perSecRenderStatesThrottled; }
 
     public static String getGcName() { return detectedGcName != null ? detectedGcName : "JVM GC"; }
     public static boolean isLowLatencyGc() {
@@ -539,6 +545,6 @@ public final class ClientProfiler {
         long maxMb = cachedMaxMb > 0L ? cachedMaxMb : (Runtime.getRuntime().maxMemory() / (1024L * 1024L));
         int xmxGb = (int) Math.clamp(Math.round(maxMb / 1024.0), 4, 12);
         int xmsGb = Math.max(2, Math.min(4, xmxGb));
-        return "-XX:+UseZGC -XX:+AlwaysPreTouch -Xms" + xmsGb + "G -Xmx" + xmxGb + "G";
+        return "-XX:+UseZGC -XX:+UseCompactObjectHeaders -Xms" + xmsGb + "G -Xmx" + xmxGb + "G";
     }
 }

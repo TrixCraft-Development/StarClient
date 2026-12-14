@@ -131,6 +131,10 @@ public final class ResolutionScaleState {
         module = mod;
     }
 
+    public static Module getModule() {
+        return module;
+    }
+
     public static void bindSettings() {
         if (module == null) return;
         sMode = modeSetting("Mode");
@@ -203,6 +207,10 @@ public final class ResolutionScaleState {
         disposeRequested = false;
 
         pollIrisStateIfNeeded();
+
+        if (pausedForIris || client == null || client.level == null) {
+            VulkanDlssBridge.disableFrameGenIfActive();
+        }
 
         if ("Fixed Scale".equals(getMode())) {
             activeScalePercent = snapStep5((int) Math.round(readNum(sFixedScalePct, 80.0)), 50, 100);
@@ -495,7 +503,7 @@ public final class ResolutionScaleState {
                 camState,
                 jxPix, jyPix,
                 reset,
-                resolveDlssSdkModeOrdinal(),
+                resolveDlssSdkModeOrdinal(scaledTargetW, scaledTargetH, savedNativeW, savedNativeH),
                 wantFg
         );
         if (!ok) {
@@ -674,11 +682,14 @@ public final class ResolutionScaleState {
         return -1; // Auto Dynamic
     }
 
-    private static int resolveDlssSdkModeOrdinal() {
-        if (activeScalePercent >= 95) return 6; // DLAA
-        if (activeScalePercent >= 75) return 5; // UltraQuality
-        if (activeScalePercent >= 65) return 3; // MaxQuality
-        if (activeScalePercent >= 55) return 2; // Balanced
+    private static int resolveDlssSdkModeOrdinal(int renderW, int renderH, int outW, int outH) {
+        double ratio = (outW > 0 && outH > 0)
+                ? Math.min((double) renderW / outW, (double) renderH / outH)
+                : (activeScalePercent / 100.0);
+        // NVIDIA NGX rejects DLAA (6) with 0xbad00005 if RenderSubrect is below ~99.2% of native output.
+        if (ratio >= 0.992) return 6; // DLAA (native 100%)
+        if (ratio >= 0.65) return 3;  // MaxQuality (supports 65%..99%, incl. Ultra Quality & 95% dynamic)
+        if (ratio >= 0.56) return 2;  // Balanced
         return 1; // MaxPerformance
     }
 

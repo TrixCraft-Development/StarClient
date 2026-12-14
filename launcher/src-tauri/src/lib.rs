@@ -13,6 +13,7 @@ pub mod star_pass;
 pub mod starclient_cfg;
 pub mod storage;
 pub mod studio;
+pub mod updater;
 pub mod versions;
 pub mod worlds;
 
@@ -32,8 +33,9 @@ use crate::auth::{
     refresh_microsoft_account, request_device_code,
 };
 use crate::content::{
-    delete_content_item, import_content_file, install_modrinth_project, list_installed_content,
-    search_modrinth, toggle_content_item,
+    apply_mod_updates, check_mod_updates, delete_content_item, import_content_file,
+    inspect_profile_mod_compatibility, install_modrinth_project, install_modrinth_project_with_deps,
+    install_performance_pack, list_installed_content, search_modrinth, toggle_content_item,
 };
 use crate::dlss::{copy_dlss_dlls_from_folder, inspect_dlss_status, profile_dlss_dir};
 use crate::gallery::{delete_screenshot, list_screenshots};
@@ -44,13 +46,17 @@ use crate::launch::{
 use crate::models::{
     AccountPublic, DailyClaimResponse, DeviceCodeSession, DevJarInfo, DlssStatus,
     FabricLoaderInfo, FetchedPlayerSkin, InstalledContentItem, JavaRuntime, LauncherData,
-    LauncherSettings, McVersionInfo, ModrinthCandidate, ModrinthSearchHit, MojangCape, Profile,
-    RegionFileInfo, RegionMapData, RunningInstanceState, SavedServer, ScreenshotItem,
-    StarAccountCosmetics, StarClientBackupEntry, StarClientModuleProfile,
-    StarCoinsBundlePurchaseResponse, StarCosmeticsBundle, SystemInfo, WardrobeSkin, WorldDetails,
-    WorldSummary,
+    LauncherSettings, McVersionInfo, ModBatchUpdateResult, ModCompatibilityReport,
+    ModInstallResult, ModUpdateEntry, ModrinthCandidate, ModrinthSearchHit, MojangCape,
+    PerformancePackResult, Profile, RegionFileInfo, RegionMapData, RunningInstanceState,
+    SavedServer, ScreenshotItem, StarAccountCosmetics, StarClientBackupEntry,
+    StarClientModuleProfile, StarCoinsBundlePurchaseResponse, StarCosmeticsBundle, SystemInfo,
+    UpdateCheckResult, WardrobeSkin, WorldDetails, WorldSummary,
 };
-use crate::modrinth::{import_modrinth_profile_sync, scan_modrinth_profiles};
+use crate::modrinth::{
+    export_profile_mrpack, import_modrinth_profile_sync, import_mrpack_profile,
+    scan_modrinth_profiles,
+};
 use crate::servers::{add_saved_server, list_saved_servers, remove_saved_server};
 use crate::starclient_cfg::{
     create_starclient_backup, delete_starclient_backup, get_starclient_profiles,
@@ -176,6 +182,7 @@ async fn create_profile(
         star_client_compatible: compat,
         star_client_edition: crate::models::StarClientEdition::Full,
         auto_sync_dev_jar: compat,
+        aot_fast_boot: false,
         ram_mb: data.settings.default_ram_mb,
         gc_preset: data.settings.default_gc_preset,
         custom_jvm_args: String::new(),
@@ -572,6 +579,11 @@ async fn update_settings(
         download_concurrency: settings.download_concurrency.clamp(2, 24),
         dev_build_libs_dir: settings.dev_build_libs_dir,
         auto_sync_dev_starclient: settings.auto_sync_dev_starclient,
+        update_manifest_url: settings
+            .update_manifest_url
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+        auto_check_updates: settings.auto_check_updates,
     };
     save_launcher_data(&state.data_dir, &data)?;
     Ok(data.settings.clone())
@@ -714,6 +726,165 @@ async fn cmd_install_modrinth_project(
     assert_profile_not_running(&state, &profile_id).await?;
     let dir = get_instance_dir(&state.data_dir, &profile_id);
     install_modrinth_project(&state.http, &dir, &project_id, &kind, &mc_version).await
+}
+
+#[tauri::command]
+async fn cmd_install_modrinth_project_with_deps(
+    state: State<'_, AppState>,
+    profile_id: String,
+    project_id: String,
+    kind: String,
+    mc_version: String,
+) -> Result<ModInstallResult, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    install_modrinth_project_with_deps(&state.http, &dir, &project_id, &kind, &mc_version).await
+}
+
+#[tauri::command]
+async fn cmd_check_mod_updates(
+    state: State<'_, AppState>,
+    profile_id: String,
+    mc_version: String,
+) -> Result<Vec<ModUpdateEntry>, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    check_mod_updates(&state.http, &dir, &mc_version).await
+}
+
+#[tauri::command]
+async fn cmd_apply_mod_updates(
+    state: State<'_, AppState>,
+    profile_id: String,
+    updates: Vec<ModUpdateEntry>,
+) -> Result<ModBatchUpdateResult, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    apply_mod_updates(&state.http, &dir, updates).await
+}
+
+#[tauri::command]
+async fn cmd_inspect_mod_compatibility(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<ModCompatibilityReport, String> {
+    let mc_version = {
+        let data = state.data.lock().await;
+        data.profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .map(|p| p.mc_version.clone())
+            .ok_or_else(|| "Profile not found".to_string())?
+    };
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    inspect_profile_mod_compatibility(&dir, &mc_version)
+}
+
+#[tauri::command]
+async fn cmd_install_performance_pack(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<PerformancePackResult, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let mc_version = {
+        let data = state.data.lock().await;
+        data.profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .map(|p| p.mc_version.clone())
+            .ok_or_else(|| "Profile not found".to_string())?
+    };
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    install_performance_pack(&state.http, &dir, &mc_version).await
+}
+
+#[tauri::command]
+async fn cmd_import_mrpack_profile(
+    state: State<'_, AppState>,
+    mrpack_path: String,
+    name: Option<String>,
+) -> Result<Profile, String> {
+    let (existing_ids, concurrency, default_ram_mb, default_gc_preset) = {
+        let data = state.data.lock().await;
+        (
+            data.profiles.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+            data.settings.download_concurrency,
+            data.settings.default_ram_mb,
+            data.settings.default_gc_preset,
+        )
+    };
+    let profile = import_mrpack_profile(
+        &state.http,
+        &state.data_dir,
+        &existing_ids,
+        &PathBuf::from(mrpack_path.trim()),
+        name,
+        concurrency,
+        default_ram_mb,
+        default_gc_preset,
+    )
+    .await?;
+
+    let mut data = state.data.lock().await;
+    data.active_profile_id = Some(profile.id.clone());
+    data.profiles.push(profile.clone());
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(profile)
+}
+
+#[tauri::command]
+async fn cmd_export_profile_mrpack(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<String, String> {
+    let profile = {
+        let data = state.data.lock().await;
+        data.profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .cloned()
+            .ok_or_else(|| "Profile not found".to_string())?
+    };
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
+    let exports_dir = state.data_dir.join("exports");
+    let out_path = exports_dir.join(format!("{}-{}.mrpack", profile.id, ts));
+    export_profile_mrpack(&state.http, &profile, &dir, &out_path).await
+}
+
+#[tauri::command]
+async fn cmd_check_for_updates(
+    state: State<'_, AppState>,
+    profile_id: Option<String>,
+) -> Result<UpdateCheckResult, String> {
+    let (settings, active_profile) = {
+        let data = state.data.lock().await;
+        let target_id = profile_id
+            .or_else(|| data.active_profile_id.clone())
+            .or_else(|| data.profiles.first().map(|p| p.id.clone()));
+        let prof = target_id
+            .as_deref()
+            .and_then(|id| data.profiles.iter().find(|p| p.id == id))
+            .cloned();
+        (data.settings.clone(), prof)
+    };
+    Ok(crate::updater::check_for_updates(
+        &state.http,
+        &state.data_dir,
+        &settings,
+        active_profile.as_ref(),
+    )
+    .await)
+}
+
+#[tauri::command]
+async fn cmd_apply_starclient_mod_update(
+    state: State<'_, AppState>,
+    profile_id: String,
+    source: String,
+) -> Result<String, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    crate::updater::apply_starclient_mod_update(&state.http, &dir, &source).await
 }
 
 #[tauri::command]
@@ -1290,6 +1461,32 @@ async fn update_profile_ram(
 }
 
 #[tauri::command]
+async fn inspect_profile_aot_cache(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<crate::models::AotCacheStatus, String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    let data = state.data.lock().await;
+    let profile = data
+        .profiles
+        .iter()
+        .find(|p| p.id == profile_id)
+        .cloned()
+        .ok_or_else(|| "Profile not found".to_string())?;
+    drop(data);
+    Ok(crate::launch::inspect_aot_cache(&dir, &profile))
+}
+
+#[tauri::command]
+async fn clear_profile_aot_cache(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<(), String> {
+    let dir = get_instance_dir(&state.data_dir, &profile_id);
+    crate::launch::clear_aot_cache(&dir)
+}
+
+#[tauri::command]
 async fn open_crash_log_file(app: AppHandle, path: String) -> Result<(), String> {
     let target = std::path::PathBuf::from(path.trim());
     if !target.exists() {
@@ -1363,6 +1560,15 @@ pub fn run() {
             cmd_import_content_file,
             cmd_search_modrinth,
             cmd_install_modrinth_project,
+            cmd_install_modrinth_project_with_deps,
+            cmd_check_mod_updates,
+            cmd_apply_mod_updates,
+            cmd_inspect_mod_compatibility,
+            cmd_install_performance_pack,
+            cmd_import_mrpack_profile,
+            cmd_export_profile_mrpack,
+            cmd_check_for_updates,
+            cmd_apply_starclient_mod_update,
             cmd_list_starclient_backups,
             cmd_create_starclient_backup,
             cmd_restore_starclient_backup,
@@ -1404,6 +1610,8 @@ pub fn run() {
             cmd_prune_region_chunks,
             disable_profile_mod,
             update_profile_ram,
+            inspect_profile_aot_cache,
+            clear_profile_aot_cache,
             open_crash_log_file,
         ])
         .run(tauri::generate_context!())

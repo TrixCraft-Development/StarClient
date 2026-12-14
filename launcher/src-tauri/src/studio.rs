@@ -1240,6 +1240,62 @@ fn build_star_cosmetic_presets(
             1600u64,
             "Delicate iridescent wings with shifting pastel hue",
         ),
+        (
+            "cyber_mecha",
+            "Cyber Mecha Thrusters",
+            "LEGENDARY",
+            1700u64,
+            "Sleek neon cyan thruster blades with glowing plasma vents",
+        ),
+        (
+            "phoenix_solar",
+            "Phoenix Solar Wings",
+            "LEGENDARY",
+            1900u64,
+            "Layered fiery gold and crimson solar feather plumes",
+        ),
+        (
+            "frost_crystal",
+            "Frostfall Crystal Wings",
+            "LEGENDARY",
+            1750u64,
+            "Translucent sculpted glacier shards with frost core",
+        ),
+        (
+            "celestial_starlight",
+            "Celestial Starlight",
+            "MYTHIC",
+            2600u64,
+            "Floating detached starlight ribbon wing segments",
+        ),
+        (
+            "monarch_butterfly",
+            "Monarch Butterfly",
+            "EPIC",
+            1200u64,
+            "Vibrant orange, gold and obsidian 4-lobe butterfly wings",
+        ),
+        (
+            "bone_wither",
+            "Wither Bone Wings",
+            "EPIC",
+            1350u64,
+            "Skeletal obsidian and pale bone-rib dragon frame",
+        ),
+        (
+            "sakura_petals",
+            "Sakura Blossom Wings",
+            "EPIC",
+            1250u64,
+            "Delicate layered pink cherry blossom petal fans",
+        ),
+        (
+            "steampunk_clockwork",
+            "Clockwork Brass Wings",
+            "LEGENDARY",
+            1850u64,
+            "Articulated brass mechanical wings with spinning cogs",
+        ),
     ];
     for (id, name, rarity, base_price, desc) in wings {
         out.push(StarCosmeticPreset {
@@ -1284,6 +1340,62 @@ fn build_star_cosmetic_presets(
             950u64,
             "Cute stylish cat ears perched on top of head",
         ),
+        (
+            "royal_crown",
+            "Royal Golden Crown",
+            "LEGENDARY",
+            1500u64,
+            "3D crenellated gold crown inset with ruby & sapphire gems",
+        ),
+        (
+            "gaming_headset",
+            "Neon Gaming Headset",
+            "EPIC",
+            1050u64,
+            "3D glowing RGB earcups, headband & curved boom mic",
+        ),
+        (
+            "wizard_hat",
+            "Arcane Wizard Hat",
+            "EPIC",
+            1150u64,
+            "Tall starry violet pointed hat with golden buckle",
+        ),
+        (
+            "samurai_kabuto",
+            "Shogun Kabuto",
+            "LEGENDARY",
+            1450u64,
+            "Crimson & obsidian samurai crest with golden crescent",
+        ),
+        (
+            "cyber_visor",
+            "Cyberpunk Visor",
+            "EPIC",
+            1000u64,
+            "Glowing wraparound neon HUD combat visor",
+        ),
+        (
+            "straw_hat",
+            "Sunweaver Straw Hat",
+            "RARE",
+            750u64,
+            "Wide woven golden straw hat with crimson ribbon band",
+        ),
+        (
+            "bunny_ears",
+            "Floppy Bunny Ears",
+            "RARE",
+            850u64,
+            "Tall animated 3D bunny ears with soft bounce & twitch",
+        ),
+        (
+            "astral_orbit",
+            "Astral Star Crown",
+            "MYTHIC",
+            2400u64,
+            "Orbiting radiant mini-stars and lunar crescents",
+        ),
     ];
     for (id, name, rarity, base_price, desc) in headwear {
         out.push(StarCosmeticPreset {
@@ -1299,55 +1411,169 @@ fn build_star_cosmetic_presets(
         });
     }
 
-    let trails = [
+    let pets = [
         (
-            "stardust",
-            "Stardust Sparkles",
-            "EPIC",
-            750u64,
-            "Drifting celestial sparkles",
+            "pet_star_wisp",
+            "Celestial Star Wisp",
+            "MYTHIC",
+            2500u64,
+            "Radiant celestial star spirit with rotating orbital ring",
         ),
         (
-            "flame",
-            "Blazing Flame",
+            "pet_mini_dragon",
+            "Baby Ender Dragon",
+            "LEGENDARY",
+            1900u64,
+            "Flapping miniature Ender Dragon with glowing violet eyes",
+        ),
+        (
+            "pet_cyber_drone",
+            "Scout Cyber Drone",
+            "EPIC",
+            1300u64,
+            "Hovering quad-rotor cyber drone with scanning cyan optics",
+        ),
+        (
+            "pet_phoenix_chick",
+            "Ember Phoenix Chick",
+            "LEGENDARY",
+            1750u64,
+            "Fiery golden-crimson phoenix chick with flapping wings",
+        ),
+        (
+            "pet_mini_wolf",
+            "Loyal Mini Wolf",
             "RARE",
-            650u64,
-            "Fiery sparks and embers",
-        ),
-        (
-            "hearts",
-            "Love Aura",
-            "RARE",
-            550u64,
-            "Floating hearts fluttering around you",
-        ),
-        (
-            "portal",
-            "Void Rift",
-            "EPIC",
-            850u64,
-            "Purple portal rift particles",
-        ),
-        (
-            "chroma",
-            "Runic Chroma",
-            "EPIC",
             950u64,
-            "Enchanted galactic runes",
+            "Blocky mini wolf with crimson collar & wagging tail",
         ),
         (
-            "snow",
-            "Winter Snowflake",
+            "pet_arctic_fox",
+            "Arctic Snow Fox",
+            "EPIC",
+            1150u64,
+            "Fluffy snow fox that curls up for naps when you're AFK",
+        ),
+        (
+            "pet_calico_cat",
+            "Lucky Calico Cat",
             "RARE",
-            450u64,
-            "Crisp arctic snowflakes",
+            900u64,
+            "Playful calico kitten with swishing tail & head tilt",
+        ),
+        (
+            "pet_mini_golem",
+            "Pocket Iron Golem",
+            "LEGENDARY",
+            1600u64,
+            "Tiny stalwart iron golem carrying a bright red poppy",
         ),
     ];
-    for (id, name, rarity, base_price, desc) in trails {
+    for (id, name, rarity, base_price, desc) in pets {
         out.push(StarCosmeticPreset {
             id: id.to_string(),
             name: name.to_string(),
-            category: "TRAIL".to_string(),
+            category: "PET".to_string(),
+            rarity: rarity.to_string(),
+            description: desc.to_string(),
+            texture_data_url: None,
+            price: eff_price(id, base_price),
+            owned: is_owned(id),
+            animated: false,
+        });
+    }
+
+    let auras = [
+        (
+            "stardust",
+            "Stardust Orbit",
+            "RARE",
+            500u64,
+            "Orbiting golden-white 3D star crystals with twinkling stardust",
+        ),
+        (
+            "hearts",
+            "Heartbeat Halo",
+            "RARE",
+            550u64,
+            "Floating rose-pink 3D heart orbs pulsing in a warm halo",
+        ),
+        (
+            "flame",
+            "Inferno Helix",
+            "RARE",
+            600u64,
+            "Twin rising molten fire ribbons with crackling ember sparks",
+        ),
+        (
+            "snow",
+            "Frostfall Flurry",
+            "RARE",
+            650u64,
+            "Rotating icy snowflake shards drifting in arctic mist",
+        ),
+        (
+            "portal",
+            "Void Vortex",
+            "EPIC",
+            800u64,
+            "Tilted obsidian-violet rift ring swirling with dark ender wisps",
+        ),
+        (
+            "chroma",
+            "Arcane Chroma Runes",
+            "EPIC",
+            950u64,
+            "Orbiting RGB-shifting floating rune glyphs & arcane dust",
+        ),
+        (
+            "sakura_swirl",
+            "Sakura Blossom Swirl",
+            "EPIC",
+            1150u64,
+            "Swirling 3D cherry blossom petals in a soft spring vortex",
+        ),
+        (
+            "emerald_wisps",
+            "Emerald Spirit Wisps",
+            "EPIC",
+            1250u64,
+            "Three bobbing luminescent jade spirit lanterns with leaf sparks",
+        ),
+        (
+            "cyber_matrix",
+            "Cyber Matrix Grid",
+            "LEGENDARY",
+            1650u64,
+            "Rotating neon cyan & green holographic data cubes with ground ring",
+        ),
+        (
+            "lightning_storm",
+            "Lightning Storm",
+            "LEGENDARY",
+            1800u64,
+            "Orbiting storm cloudlets with crackling electric cyan bolts",
+        ),
+        (
+            "solar_eclipse",
+            "Solar Eclipse Rings",
+            "LEGENDARY",
+            1950u64,
+            "Interlocking tilted golden corona & dark eclipse rings",
+        ),
+        (
+            "celestial_nova",
+            "Celestial Galaxy Nova",
+            "MYTHIC",
+            2600u64,
+            "Multi-ring tilted starfield with orbiting planets & cosmic dust",
+        ),
+    ];
+    for (id, name, rarity, base_price, desc) in auras {
+        out.push(StarCosmeticPreset {
+            id: id.to_string(),
+            name: name.to_string(),
+            category: "AURA".to_string(),
             rarity: rarity.to_string(),
             description: desc.to_string(),
             texture_data_url: None,
@@ -1419,20 +1645,46 @@ fn read_cosmetics_from_state_obj(
     let has_any = target.get("equippedCape").is_some()
         || target.get("equippedWings").is_some()
         || target.get("equippedHeadwear").is_some()
+        || target.get("equippedPet").is_some()
+        || target.get("equippedAura").is_some()
         || target.get("equippedTrail").is_some()
         || target.get("equippedBadge").is_some()
+        || target.get("auraMode").is_some()
         || target.get("trailMode").is_some();
     if !has_any {
         return None;
     }
 
+    let raw_mode = non_empty_opt(target.get("auraMode"))
+        .or_else(|| non_empty_opt(target.get("trailMode")))
+        .unwrap_or_else(|| "Always".to_string());
+    let aura_mode = if raw_mode == "Only Airborne" {
+        "Only Moving".to_string()
+    } else if raw_mode == "Only Moving" || raw_mode == "Only Sprinting" {
+        raw_mode
+    } else {
+        "Always".to_string()
+    };
+    let aura_intensity = match non_empty_opt(target.get("auraIntensity")).as_deref() {
+        Some("Low") => "Low".to_string(),
+        Some("High") => "High".to_string(),
+        _ => "Normal".to_string(),
+    };
+
     Some(StarAccountCosmetics {
         equipped_cape: non_empty_opt(target.get("equippedCape")),
         equipped_wings: non_empty_opt(target.get("equippedWings")),
         equipped_headwear: non_empty_opt(target.get("equippedHeadwear")),
-        equipped_trail: non_empty_opt(target.get("equippedTrail")),
+        equipped_pet: non_empty_opt(target.get("equippedPet")),
+        equipped_aura: non_empty_opt(target.get("equippedAura"))
+            .or_else(|| non_empty_opt(target.get("equippedTrail"))),
         equipped_badge: non_empty_opt(target.get("equippedBadge")),
-        trail_mode: non_empty_opt(target.get("trailMode")).unwrap_or_else(|| "Always".to_string()),
+        aura_mode,
+        aura_intensity,
+        hide_aura_in_first_person: target
+            .get("hideAuraInFirstPerson")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
         cape_wave_speed: target
             .get("capeWaveSpeed")
             .and_then(|v| v.as_f64())
@@ -1445,6 +1697,14 @@ fn read_cosmetics_from_state_obj(
             .unwrap_or(1.0),
         cape_wind_sway: target
             .get("capeWindSway")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true),
+        auto_hide_helmet_headwear: target
+            .get("autoHideHelmetHeadwear")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        auto_hide_elytra_wings: target
+            .get("autoHideElytraWings")
             .and_then(|v| v.as_bool())
             .unwrap_or(true),
     })
@@ -1510,20 +1770,36 @@ fn apply_cosmetics_to_state_map(
         Value::String(cosmetics.equipped_headwear.clone().unwrap_or_default()),
     );
     map.insert(
-        "equippedTrail".to_string(),
-        Value::String(cosmetics.equipped_trail.clone().unwrap_or_default()),
+        "equippedPet".to_string(),
+        Value::String(cosmetics.equipped_pet.clone().unwrap_or_default()),
+    );
+    map.insert(
+        "equippedAura".to_string(),
+        Value::String(cosmetics.equipped_aura.clone().unwrap_or_default()),
     );
     map.insert(
         "equippedBadge".to_string(),
         Value::String(cosmetics.equipped_badge.clone().unwrap_or_default()),
     );
     map.insert(
-        "trailMode".to_string(),
-        Value::String(if cosmetics.trail_mode.is_empty() {
+        "auraMode".to_string(),
+        Value::String(if cosmetics.aura_mode.is_empty() {
             "Always".to_string()
         } else {
-            cosmetics.trail_mode.clone()
+            cosmetics.aura_mode.clone()
         }),
+    );
+    map.insert(
+        "auraIntensity".to_string(),
+        Value::String(if cosmetics.aura_intensity.is_empty() {
+            "Normal".to_string()
+        } else {
+            cosmetics.aura_intensity.clone()
+        }),
+    );
+    map.insert(
+        "hideAuraInFirstPerson".to_string(),
+        json!(cosmetics.hide_aura_in_first_person),
     );
     map.insert("capeWaveSpeed".to_string(), json!(cosmetics.cape_wave_speed));
     map.insert(
@@ -1531,6 +1807,14 @@ fn apply_cosmetics_to_state_map(
         json!(cosmetics.cape_wave_amplitude),
     );
     map.insert("capeWindSway".to_string(), json!(cosmetics.cape_wind_sway));
+    map.insert(
+        "autoHideHelmetHeadwear".to_string(),
+        json!(cosmetics.auto_hide_helmet_headwear),
+    );
+    map.insert(
+        "autoHideElytraWings".to_string(),
+        json!(cosmetics.auto_hide_elytra_wings),
+    );
 
     let ac = map
         .entry("accountCosmetics".to_string())
@@ -1561,10 +1845,14 @@ pub fn get_starclient_cosmetics(
         .join("client_config.json");
 
     let mut cos = StarAccountCosmetics {
-        trail_mode: "Always".to_string(),
+        aura_mode: "Always".to_string(),
+        aura_intensity: "Normal".to_string(),
+        hide_aura_in_first_person: false,
         cape_wave_speed: 1.0,
         cape_wave_amplitude: 1.0,
         cape_wind_sway: true,
+        auto_hide_helmet_headwear: false,
+        auto_hide_elytra_wings: true,
         ..Default::default()
     };
 
@@ -1611,12 +1899,17 @@ pub fn save_starclient_cosmetics(
         "equippedCape": cosmetics.equipped_cape.as_deref().unwrap_or(""),
         "equippedWings": cosmetics.equipped_wings.as_deref().unwrap_or(""),
         "equippedHeadwear": cosmetics.equipped_headwear.as_deref().unwrap_or(""),
-        "equippedTrail": cosmetics.equipped_trail.as_deref().unwrap_or(""),
+        "equippedPet": cosmetics.equipped_pet.as_deref().unwrap_or(""),
+        "equippedAura": cosmetics.equipped_aura.as_deref().unwrap_or(""),
         "equippedBadge": cosmetics.equipped_badge.as_deref().unwrap_or(""),
-        "trailMode": if cosmetics.trail_mode.is_empty() { "Always" } else { &cosmetics.trail_mode },
+        "auraMode": if cosmetics.aura_mode.is_empty() { "Always" } else { &cosmetics.aura_mode },
+        "auraIntensity": if cosmetics.aura_intensity.is_empty() { "Normal" } else { &cosmetics.aura_intensity },
+        "hideAuraInFirstPerson": cosmetics.hide_aura_in_first_person,
         "capeWaveSpeed": cosmetics.cape_wave_speed,
         "capeWaveAmplitude": cosmetics.cape_wave_amplitude,
         "capeWindSway": cosmetics.cape_wind_sway,
+        "autoHideHelmetHeadwear": cosmetics.auto_hide_helmet_headwear,
+        "autoHideElytraWings": cosmetics.auto_hide_elytra_wings,
     });
 
     if let Some(root_map) = root.as_object_mut() {

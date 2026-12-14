@@ -7,9 +7,12 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -48,6 +51,7 @@ public final class StartupOptimizer {
     // Peeked startup settings (populated once lazily before StarClient/Minecraft init)
     private static volatile boolean configPeeked = false;
     private static volatile boolean peekAsyncDfu = true;
+    private static volatile boolean peekAsyncSoundEngine = true;
     private static volatile boolean peekSkipUnusedDlss = true;
     private static volatile boolean peekDeferNonEssentialInit = true;
     private static volatile boolean peekTimingDiagnostics = true;
@@ -66,13 +70,44 @@ public final class StartupOptimizer {
     // High-resolution startup phase timings (nanoseconds)
     private static volatile long mainStartNs = CLASS_LOAD_NS;
     private static volatile long windowOpenedNs = 0L;
+    private static volatile long resourceReloadDoneNs = 0L;
     private static volatile long dfuStartNs = 0L;
     private static volatile long dfuDoneNs = 0L;
     private static volatile boolean dfuAsync = false;
+    private static volatile long soundInitStartNs = 0L;
+    private static volatile long soundInitDoneNs = 0L;
+    private static volatile boolean soundInitAsync = false;
     private static volatile boolean streamlineSkipped = false;
     private static final AtomicLong STREAMLINE_TOTAL_NS = new AtomicLong(0L);
     private static volatile long starClientInitNs = 0L;
+    private static volatile long asyncManagersStartNs = 0L;
+    private static volatile long asyncManagersDoneNs = 0L;
     private static volatile long configLoadNs = 0L;
+    private static volatile long titleReachedNs = 0L;
+    private static volatile String detectedAotMode = detectAotModeInternal();
+    private static volatile boolean detectedCompactHeaders = detectCompactHeadersInternal();
+
+    public record PhaseEntry(String name, double ms, String badge, boolean slow) {}
+
+    public record StartupReport(
+            double totalMs,
+            double preWindowMs,
+            double resourceReloadMs,
+            double dfuMs,
+            boolean dfuAsync,
+            double soundMs,
+            boolean soundAsync,
+            double streamlineMs,
+            boolean streamlineSkipped,
+            double starInitMs,
+            double asyncManagersMs,
+            double configLoadMs,
+            String aotMode,
+            boolean compactHeaders,
+            boolean asyncDfuSetting,
+            boolean asyncSoundSetting,
+            List<PhaseEntry> phases
+    ) {}
 
     private StartupOptimizer() {
     }
@@ -102,6 +137,7 @@ public final class StartupOptimizer {
                     if (root.has("clientSettings") && root.get("clientSettings").isJsonObject()) {
                         JsonObject cs = root.getAsJsonObject("clientSettings");
                         peekAsyncDfu = readBool(cs, "Async DataFixer Startup", true);
+                        peekAsyncSoundEngine = readBool(cs, "Async SoundEngine Init", true);
                         peekSkipUnusedDlss = readBool(cs, "Skip Unused DLSS Pre-Init", true);
                         peekDeferNonEssentialInit = readBool(cs, "Defer Non-Essential Client Init", true);
                         peekTimingDiagnostics = readBool(cs, "Startup Timing Diagnostics", true);
@@ -174,6 +210,19 @@ public final class StartupOptimizer {
     public static boolean isAsyncDataFixerStartup() {
         ensureConfigPeeked();
         return peekAsyncDfu;
+    }
+
+    public static boolean isAsyncSoundEngineInit() {
+        ensureConfigPeeked();
+        return peekAsyncSoundEngine;
+    }
+
+    public static boolean isWindowOpened() {
+        return WINDOW_OPENED.get();
+    }
+
+    public static boolean isTitleScreenReached() {
+        return TITLE_SCREEN_LOGGED.get();
     }
 
     public static boolean isSkipUnusedDlssPreInit() {
@@ -284,6 +333,35 @@ public final class StartupOptimizer {
         }
     }
 
+    public static void markAsyncManagersStart() {
+        asyncManagersStartNs = System.nanoTime();
+    }
+
+    public static void markAsyncManagersDone() {
+        if (asyncManagersDoneNs == 0L) {
+            asyncManagersDoneNs = System.nanoTime();
+        }
+    }
+
+    public static void markSoundInitStart(boolean async) {
+        if (soundInitStartNs == 0L) {
+            soundInitStartNs = System.nanoTime();
+            soundInitAsync = async;
+        }
+    }
+
+    public static void markSoundInitDone() {
+        if (soundInitDoneNs == 0L && soundInitStartNs > 0L) {
+            soundInitDoneNs = System.nanoTime();
+        }
+    }
+
+    public static void markResourceReloadDone() {
+        if (resourceReloadDoneNs == 0L) {
+            resourceReloadDoneNs = System.nanoTime();
+        }
+    }
+
     public static void recordConfigLoadNs(long elapsedNs) {
         if (elapsedNs > 0L) {
             configLoadNs = elapsedNs;
@@ -301,12 +379,16 @@ public final class StartupOptimizer {
         if (TITLE_SCREEN_LOGGED.get() || !TITLE_SCREEN_LOGGED.compareAndSet(false, true)) {
             return;
         }
+        titleReachedNs = System.nanoTime();
         if (!isStartupTimingDiagnostics()) {
             return;
         }
-        long nowNs = System.nanoTime();
+        long nowNs = titleReachedNs;
         double preWindowMs = windowOpenedNs > 0L ? toMs(windowOpenedNs - mainStartNs) : 0.0;
         double totalMs = toMs(nowNs - mainStartNs);
+        double resReloadMs = (resourceReloadDoneNs > 0L && windowOpenedNs > 0L && resourceReloadDoneNs > windowOpenedNs)
+                ? toMs(resourceReloadDoneNs - windowOpenedNs)
+                : Math.max(0.0, totalMs - preWindowMs);
         double starInitMs = toMs(starClientInitNs);
         double cfgLoadMs = toMs(configLoadNs);
 
@@ -322,19 +404,111 @@ public final class StartupOptimizer {
                     toMs(nowNs - dfuStartNs));
         }
 
+        String soundSummary;
+        if (soundInitStartNs <= 0L) {
+            soundSummary = "not initialized";
+        } else if (soundInitDoneNs > 0L) {
+            soundSummary = String.format(Locale.ROOT, "%s %.1f ms",
+                    soundInitAsync ? "async" : "sync",
+                    toMs(soundInitDoneNs - soundInitStartNs));
+        } else {
+            soundSummary = String.format(Locale.ROOT, "async warming (%.1f ms)",
+                    toMs(nowNs - soundInitStartNs));
+        }
+
         String streamlineSummary = streamlineSkipped && STREAMLINE_TOTAL_NS.get() == 0L
                 ? "skipped (DLSS unused)"
                 : String.format(Locale.ROOT, "%.1f ms", toMs(STREAMLINE_TOTAL_NS.get()));
 
         LOGGER.info(
-                "Startup Timing Summary | Pre-Window: {} ms | DataFixer (bg): {} | Vulkan/Streamline: {} | StarClient Init: {} ms | Config Load: {} ms | Total to Title Screen: {} ms",
+                "Startup Timing Summary | Pre-Window: {} ms | DataFixer (bg): {} | Vulkan/Streamline: {} | StarClient Init: {} ms | Config Load: {} ms | Total to Title Screen: {} ms | Resource Reload: {} ms | SoundEngine: {} | AOT: {}",
                 fmt(preWindowMs),
                 dfuSummary,
                 streamlineSummary,
                 fmt(starInitMs),
                 fmt(cfgLoadMs),
-                fmt(totalMs)
+                fmt(totalMs),
+                fmt(resReloadMs),
+                soundSummary,
+                detectedAotMode
         );
+    }
+
+    public static StartupReport getStartupReport() {
+        long refEnd = titleReachedNs > 0L ? titleReachedNs : System.nanoTime();
+        double totalMs = toMs(refEnd - mainStartNs);
+        double preWindowMs = windowOpenedNs > 0L ? toMs(windowOpenedNs - mainStartNs) : 0.0;
+        double resReloadMs = (resourceReloadDoneNs > 0L && windowOpenedNs > 0L && resourceReloadDoneNs > windowOpenedNs)
+                ? toMs(resourceReloadDoneNs - windowOpenedNs)
+                : Math.max(0.0, totalMs - preWindowMs);
+        double dfuMs = (dfuStartNs > 0L)
+                ? toMs((dfuDoneNs > 0L ? dfuDoneNs : refEnd) - dfuStartNs)
+                : 0.0;
+        double soundMs = (soundInitStartNs > 0L)
+                ? toMs((soundInitDoneNs > 0L ? soundInitDoneNs : refEnd) - soundInitStartNs)
+                : 0.0;
+        double streamlineMs = toMs(STREAMLINE_TOTAL_NS.get());
+        double starInitMs = toMs(starClientInitNs);
+        double asyncMgrMs = (asyncManagersStartNs > 0L)
+                ? toMs((asyncManagersDoneNs > 0L ? asyncManagersDoneNs : refEnd) - asyncManagersStartNs)
+                : 0.0;
+        double cfgLoadMs = toMs(configLoadNs);
+
+        double maxPhase = Math.max(1.0, Math.max(preWindowMs, Math.max(resReloadMs, Math.max(dfuMs, Math.max(soundMs, starInitMs)))));
+        List<PhaseEntry> phases = new ArrayList<>();
+        phases.add(new PhaseEntry("JVM + Window", preWindowMs, detectedAotMode.equals("active") ? "AOT" : "Cold", preWindowMs >= maxPhase * 0.85));
+        phases.add(new PhaseEntry("Resource & Atlas Reload", resReloadMs, "Assets", resReloadMs >= maxPhase * 0.85));
+        phases.add(new PhaseEntry("DataFixer Graph", dfuMs, dfuAsync ? "Async" : "Sync", dfuMs > 1200.0 && !dfuAsync));
+        phases.add(new PhaseEntry("SoundEngine (OpenAL)", soundMs, soundInitAsync ? "Async" : "Sync", soundMs > 600.0 && !soundInitAsync));
+        phases.add(new PhaseEntry("StarClient Init", starInitMs, peekDeferNonEssentialInit ? "Deferred" : "Eager", starInitMs > 300.0));
+        phases.add(new PhaseEntry("Async Managers I/O", asyncMgrMs, "BG Pool", false));
+        phases.add(new PhaseEntry("Config Load", cfgLoadMs, "JSON", cfgLoadMs > 150.0));
+        phases.add(new PhaseEntry("Streamline / DLSS", streamlineMs, streamlineSkipped ? "Skipped" : "Loaded", streamlineMs > 400.0));
+
+        return new StartupReport(
+                totalMs,
+                preWindowMs,
+                resReloadMs,
+                dfuMs,
+                dfuAsync,
+                soundMs,
+                soundInitAsync,
+                streamlineMs,
+                streamlineSkipped,
+                starInitMs,
+                asyncMgrMs,
+                cfgLoadMs,
+                detectedAotMode,
+                detectedCompactHeaders,
+                peekAsyncDfu,
+                peekAsyncSoundEngine,
+                phases
+        );
+    }
+
+    private static String detectAotModeInternal() {
+        String prop = System.getProperty("starclient.aot.mode", "");
+        if (!prop.isBlank()) {
+            return prop.trim().toLowerCase(Locale.ROOT);
+        }
+        try {
+            for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+                if (arg.startsWith("-XX:AOTCacheOutput=") || "-XX:AOTMode=record".equals(arg)) return "training";
+                if (arg.startsWith("-XX:AOTCache=")) return "active";
+            }
+        } catch (Throwable ignored) {
+        }
+        return "off";
+    }
+
+    private static boolean detectCompactHeadersInternal() {
+        try {
+            for (String arg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
+                if ("-XX:+UseCompactObjectHeaders".equals(arg)) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     private static void drainPostWindowTasks() {

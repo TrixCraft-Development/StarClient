@@ -14,15 +14,31 @@ import java.util.Set;
  * which overlap with installed external optimization mods (such as Sodium).
  */
 public final class StarMixinPlugin implements IMixinConfigPlugin {
+    private static boolean detectedSodium;
+    private static boolean detectedIris;
     private boolean hasSodium;
+    private boolean hasIris;
 
     @Override
     public void onLoad(String mixinPackage) {
         try {
-            this.hasSodium = FabricLoader.getInstance().isModLoaded("sodium");
+            FabricLoader loader = FabricLoader.getInstance();
+            this.hasSodium = loader.isModLoaded("sodium");
+            this.hasIris = loader.isModLoaded("iris");
+            detectedSodium = this.hasSodium;
+            detectedIris = this.hasIris;
         } catch (Throwable t) {
             this.hasSodium = false;
+            this.hasIris = false;
         }
+    }
+
+    public static boolean isSodiumLoaded() {
+        return detectedSodium;
+    }
+
+    public static boolean isIrisLoaded() {
+        return detectedIris;
     }
 
     @Override

@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.blockentity.state.EnchantTableRenderState;
 import net.minecraft.client.renderer.blockentity.state.SignRenderState;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.resources.sounds.Sound;
@@ -40,6 +41,7 @@ import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
@@ -53,6 +55,7 @@ import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.starclient.cosmetics.PresetCosmetics;
 import net.starclient.gui.ToastNotificationManager;
 import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ModeSetting;
@@ -183,6 +186,12 @@ public final class PerformanceState {
     private static BooleanSetting sAsyncWorldSave;
     private static BooleanSetting sWorldLoadToast;
 
+    // Performance Engine 5.0 Settings — MC 26.3/26.4 RenderPearl & FeatureRenderDispatcher
+    private static BooleanSetting sDistantRenderStateThrottle;
+    private static NumberSetting sRenderStateThrottleDist;
+    private static BooleanSetting sThrottleDistantHubPlayers;
+    private static BooleanSetting sAutoTrimMemory;
+
     private static ModeSetting sPerformancePreset;
 
     // Volatile flags read from chunk-meshing worker threads & frame loop
@@ -249,6 +258,9 @@ public final class PerformanceState {
     private static boolean framePlayerCosmeticLod = true;
     private static double framePlayerLodDistSq = 32.0 * 32.0;
     private static boolean frameHideDistantPlayerArmor = false;
+    private static boolean frameDistantRenderStateThrottle = true;
+    private static double frameRenderStateThrottleDistSq = 24.0 * 24.0;
+    private static boolean frameThrottleDistantHubPlayers = false;
     private static final ThreadLocal<Boolean> SUPPRESS_GLINT = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private static int atlasBlockCycleCount = 0;
@@ -391,6 +403,11 @@ public final class PerformanceState {
         sAdaptiveChunkGenThreads = boolSetting("Adaptive Chunk-Gen Threads");
         sAsyncWorldSave = boolSetting("Async Background World Save");
         sWorldLoadToast = boolSetting("World-Load Timing Toast");
+
+        sDistantRenderStateThrottle = boolSetting("Distant Render-State Throttle");
+        sRenderStateThrottleDist = numSetting("Render-State Throttle Dist");
+        sThrottleDistantHubPlayers = boolSetting("Throttle Distant Hub Players");
+        sAutoTrimMemory = boolSetting("Auto-Trim Memory on World Exit");
 
         sPerformancePreset = modeSetting("Performance Preset");
 
@@ -654,6 +671,11 @@ public final class PerformanceState {
         frameCullMobEquipment = readBool(sCullDistantMobEquipment, true);
         double equipDist = Math.max(8.0, readNum(sMobEquipmentDistance, 28.0) * scale);
         frameMobEquipmentDistSq = equipDist * equipDist;
+
+        frameDistantRenderStateThrottle = readBool(sDistantRenderStateThrottle, true);
+        double rsDist = Math.max(12.0, readNum(sRenderStateThrottleDist, 24.0) * scale);
+        frameRenderStateThrottleDistSq = rsDist * rsDist;
+        frameThrottleDistantHubPlayers = readBool(sThrottleDistantHubPlayers, false);
     }
 
     /**
@@ -1582,6 +1604,10 @@ public final class PerformanceState {
                 setBool(sAdaptiveChunkGenThreads, true);
                 setBool(sAsyncWorldSave, true);
                 setBool(sWorldLoadToast, true);
+                setBool(sDistantRenderStateThrottle, false);
+                setNum(sRenderStateThrottleDist, 32.0);
+                setBool(sThrottleDistantHubPlayers, false);
+                setBool(sAutoTrimMemory, true);
             }
             case "Esports" -> {
                 setBool(sCullDistantEntities, true);
@@ -1665,6 +1691,10 @@ public final class PerformanceState {
                 setBool(sAdaptiveChunkGenThreads, true);
                 setBool(sAsyncWorldSave, true);
                 setBool(sWorldLoadToast, true);
+                setBool(sDistantRenderStateThrottle, true);
+                setNum(sRenderStateThrottleDist, 20.0);
+                setBool(sThrottleDistantHubPlayers, false);
+                setBool(sAutoTrimMemory, true);
             }
             case "Potato" -> {
                 setBool(sCullDistantEntities, true);
@@ -1752,6 +1782,10 @@ public final class PerformanceState {
                 setBool(sAdaptiveChunkGenThreads, true);
                 setBool(sAsyncWorldSave, true);
                 setBool(sWorldLoadToast, true);
+                setBool(sDistantRenderStateThrottle, true);
+                setNum(sRenderStateThrottleDist, 16.0);
+                setBool(sThrottleDistantHubPlayers, true);
+                setBool(sAutoTrimMemory, true);
             }
             default -> { // Balanced
                 setBool(sCullDistantEntities, true);
@@ -1839,6 +1873,10 @@ public final class PerformanceState {
                 setBool(sAdaptiveChunkGenThreads, true);
                 setBool(sAsyncWorldSave, true);
                 setBool(sWorldLoadToast, true);
+                setBool(sDistantRenderStateThrottle, true);
+                setNum(sRenderStateThrottleDist, 24.0);
+                setBool(sThrottleDistantHubPlayers, false);
+                setBool(sAutoTrimMemory, true);
             }
         }
     }
@@ -1930,6 +1968,10 @@ public final class PerformanceState {
         h = mixSig(h, sAdaptiveChunkGenThreads);
         h = mixSig(h, sAsyncWorldSave);
         h = mixSig(h, sWorldLoadToast);
+        h = mixSig(h, sDistantRenderStateThrottle);
+        h = mixSig(h, sRenderStateThrottleDist);
+        h = mixSig(h, sThrottleDistantHubPlayers);
+        h = mixSig(h, sAutoTrimMemory);
         return h;
     }
 
@@ -2076,6 +2118,69 @@ public final class PerformanceState {
             return OcclusionCuller.isOpaqueOccluder(level.getBlockState(BACKFACE_CURSOR));
         }
         return true;
+    }
+
+    /**
+     * Performance Engine 5.0: Simplifies expensive visual state (shadows, fire overlays, and secondary armor slots)
+     * on distant entities right after extraction so {@code FeatureRenderDispatcher} submits fewer draw passes.
+     */
+    public static void simplifyDistantRenderState(Entity entity, EntityRenderState state) {
+        if (!frameEnabled || !frameDistantRenderStateThrottle || entity == null || state == null) {
+            return;
+        }
+        if (entity == framePlayer || entity == frameCameraEntity
+                || entity instanceof Projectile
+                || entity instanceof EnderDragon
+                || entity instanceof WitherBoss
+                || entity.isCurrentlyGlowing()) {
+            return;
+        }
+        boolean isPlayer = entity instanceof Player;
+        if (isPlayer && !frameThrottleDistantHubPlayers) {
+            return;
+        }
+        double dx = entity.getX() - frameCamX;
+        double dy = entity.getY() - frameCamY;
+        double dz = entity.getZ() - frameCamZ;
+        if ((dx * dx + dy * dy + dz * dz) <= frameRenderStateThrottleDistSq) {
+            return;
+        }
+
+        state.shadowRadius = 0.0f;
+        state.displayFireAnimation = false;
+        if (state instanceof HumanoidRenderState hrs && (!isPlayer || frameHideDistantPlayerArmor)) {
+            hrs.headEquipment = ItemStack.EMPTY;
+            hrs.chestEquipment = ItemStack.EMPTY;
+            hrs.legsEquipment = ItemStack.EMPTY;
+            hrs.feetEquipment = ItemStack.EMPTY;
+        }
+        ClientProfiler.incRenderStatesThrottled();
+    }
+
+    /**
+     * Releases transient world highlights, occlusion caches, and inactive cosmetic GPU textures
+     * when disconnecting from a world or switching dimensions.
+     */
+    public static void onWorldOrDimensionTrim(Minecraft mc, boolean leavingWorld) {
+        if (leavingWorld) {
+            LagInspectorManager.clearHighlight();
+            OcclusionCuller.clearWorld();
+        }
+        if (readBool(sAutoTrimMemory, true)) {
+            PresetCosmetics.releaseInactiveDynamicTextures(mc);
+        }
+    }
+
+    public static Module getModule() {
+        return module;
+    }
+
+    public static boolean isDistantRenderStateThrottleEnabled() {
+        return readBool(sDistantRenderStateThrottle, true);
+    }
+
+    public static boolean isAutoTrimMemoryEnabled() {
+        return readBool(sAutoTrimMemory, true);
     }
 
     private static BooleanSetting boolSetting(String name) {

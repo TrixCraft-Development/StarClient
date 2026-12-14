@@ -42,7 +42,7 @@ export interface OrderRecord {
 export interface CosmeticCatalogItem {
   id: string;
   displayName: string;
-  type: 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL';
+  type: 'CAPE' | 'WINGS' | 'HEADWEAR' | 'PET' | 'AURA' | 'BADGE';
   rarity: 'STARTER' | 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY' | 'MYTHIC';
   basePrice: number;
   requiresPremium: boolean;

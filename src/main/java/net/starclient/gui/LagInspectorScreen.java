@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
+import net.starclient.StartupOptimizer;
 import net.starclient.module.AsyncWorldSaveManager;
 import net.starclient.module.ChunkGenThreadManager;
 import net.starclient.module.ChunkUploadPacer;
@@ -21,6 +22,7 @@ import net.starclient.module.DistantHorizonsBridge;
 import net.starclient.module.FrameTimeGovernor;
 import net.starclient.module.LagInspectorManager;
 import net.starclient.module.MicroStutterShield;
+import net.starclient.module.PerformanceAdvisor;
 import net.starclient.module.PerformanceModCompat;
 import net.starclient.module.PerformanceState;
 import net.starclient.module.ResolutionScaleState;
@@ -43,7 +45,7 @@ public class LagInspectorScreen extends Screen {
     private static final int ROW_H = 26;
 
     private final Screen parent;
-    private int activeTab = 0; // 0 = Hot Chunks, 1 = Entities, 2 = Block Entities, 3 = Client Profiler
+    private int activeTab = 0; // 0 = Hot Chunks, 1 = Entities, 2 = Block Entities, 3 = Profiler, 4 = Startup
     private double scroll = 0.0;
 
     // Geometry
@@ -51,15 +53,28 @@ public class LagInspectorScreen extends Screen {
     private int listTop, listBottom;
     private int rescanX, topChunksBtnX, clearBtnX, closeBtnX, hdrBtnY;
     private int tabY, tabW;
-    private final int[] tabX = new int[4];
+    private final int[] tabX = new int[5];
     private int copyFlagsBtnX, copyFlagsBtnY, copyFlagsBtnW, copyFlagsBtnH;
+    private int autoTuneBtnX, autoTuneBtnY, autoTuneBtnW, autoTuneBtnH;
+
+    // Auto-Tune confirmation modal state
+    private boolean showAutoTuneModal = false;
+    private List<PerformanceAdvisor.Recommendation> autoTuneRecs = List.of();
+    private int modalX, modalY, modalW, modalH;
+    private int modalApplyX, modalApplyY, modalApplyW, modalApplyH;
+    private int modalCancelX, modalCancelY, modalCancelW, modalCancelH;
 
     private String statusMsg = "";
     private long statusUntilMs = 0L;
 
     public LagInspectorScreen(Screen parent) {
+        this(parent, 0);
+    }
+
+    public LagInspectorScreen(Screen parent, int initialTab) {
         super(Component.literal("Lag & Hotspot Inspector"));
         this.parent = parent;
+        this.activeTab = Math.clamp(initialTab, 0, 4);
     }
 
     @Override
@@ -85,10 +100,12 @@ public class LagInspectorScreen extends Screen {
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
     //?}
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) {
+        if ((mc.level == null || mc.player == null) && this.activeTab != 4) {
             this.onClose();
             return;
         }
+        this.copyFlagsBtnW = 0;
+        this.autoTuneBtnW = 0;
 
         graphics.fill(0, 0, this.width, this.height, 0x88060A14);
 
@@ -100,8 +117,8 @@ public class LagInspectorScreen extends Screen {
         int surfaceHov = cs != null ? cs.getMenuSurfaceHoverColor() : 0xFF1E293B;
         int border = cs != null ? cs.getMenuBorderColor() : 0xFF334155;
 
-        this.panelW = Math.min(540, this.width - 28);
-        this.panelH = Math.min(346, this.height - 28);
+        this.panelW = Math.min(590, this.width - 24);
+        this.panelH = Math.min(372, this.height - 24);
         this.panelX = (this.width - this.panelW) / 2;
         this.panelY = (this.height - this.panelH) / 2;
 
@@ -151,17 +168,18 @@ public class LagInspectorScreen extends Screen {
         this.tabY = kpiY + kpiH + 8;
         int tabH = 20;
         int tabGap = 5;
-        this.tabW = (panelW - 20 - tabGap * 3) / 4;
+        this.tabW = (panelW - 20 - tabGap * 4) / 5;
         String[] tabLabels = {
-                "🔥 Hot Chunks (" + snap.hotChunks().size() + ")",
+                "🔥 Chunks (" + snap.hotChunks().size() + ")",
                 "🐄 Entities (" + snap.entityStats().size() + ")",
-                "📦 Block Ent (" + snap.blockEntityStats().size() + ")",
-                "⚡ Profiler"
+                "📦 Blocks (" + snap.blockEntityStats().size() + ")",
+                "⚡ Profiler",
+                "⏱ Startup"
         };
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             this.tabX[i] = panelX + 10 + i * (this.tabW + tabGap);
             boolean active = (i == this.activeTab);
-            boolean hov = hovered(mouseX, mouseY, tabX[i], tabY, tabW, tabH);
+            boolean hov = !showAutoTuneModal && hovered(mouseX, mouseY, tabX[i], tabY, tabW, tabH);
             GuiRenderUtils.fillRoundedRect(graphics, tabX[i], tabY, tabW, tabH, 5,
                     active ? GuiRenderUtils.withAlpha(accent, 55) : (hov ? surfaceHov : bgDark));
             GuiRenderUtils.drawRoundedOutline(graphics, tabX[i], tabY, tabW, tabH, 5, active ? accent : border);
@@ -184,8 +202,10 @@ public class LagInspectorScreen extends Screen {
             renderTypeStatsList(graphics, snap.entityStats(), true, mouseX, mouseY, listH, accent, surface, surfaceHov);
         } else if (this.activeTab == 2) {
             renderTypeStatsList(graphics, snap.blockEntityStats(), false, mouseX, mouseY, listH, accent, surface, surfaceHov);
-        } else {
+        } else if (this.activeTab == 3) {
             renderClientProfilerTab(graphics, mc, listH, mouseX, mouseY, accent, surface, border);
+        } else {
+            renderStartupTab(graphics, listH, accent, surface, border);
         }
 
         // Footer
@@ -195,6 +215,10 @@ public class LagInspectorScreen extends Screen {
         GuiRenderUtils.drawCenteredText(graphics, this.font,
                 GuiRenderUtils.truncate(this.font, footer, panelW - 20),
                 panelX + panelW / 2, panelY + panelH - 12, hasStatus ? 0xFF34D399 : 0xFF64748B);
+
+        if (showAutoTuneModal) {
+            renderAutoTuneModal(graphics, mouseX, mouseY, accent, bg, surface, surfaceHov, border);
+        }
     }
 
     private void renderHotChunksList(GuiGraphicsExtractor graphics, Minecraft mc,
@@ -318,10 +342,11 @@ public class LagInspectorScreen extends Screen {
     private void renderClientProfilerTab(GuiGraphicsExtractor graphics, Minecraft mc, int listH,
                                          int mouseX, int mouseY, int accent, int surface, int border) {
         int innerH = listH - 8;
-        int totalH = 562;
+        int totalH = 602;
         int maxScroll = Math.max(0, totalH - innerH);
         this.scroll = Math.clamp(this.scroll, 0.0, maxScroll);
         this.copyFlagsBtnW = 0;
+        this.autoTuneBtnW = 0;
 
         graphics.enableScissor(panelX + 13, listTop + 3, panelX + panelW - 13, listBottom - 3);
         int rx = panelX + 16;
@@ -441,7 +466,7 @@ public class LagInspectorScreen extends Screen {
         ry = drawTimingRow(graphics, rx, ry, rw, "ModuleManager Ticks", ClientProfiler.getEmaModuleTickMs(), ClientProfiler.getPeakModuleTickMs(), maxBudget, surface, accent);
         ry = drawTimingRow(graphics, rx, ry, rw, "World Scanners", ClientProfiler.getEmaScannersMs(), ClientProfiler.getPeakScannersMs(), maxBudget, surface, accent);
         ry = drawTimingRow(graphics, rx, ry, rw, "3D Overlays & ESP", ClientProfiler.getEmaOverlays3dMs(), ClientProfiler.getPeakOverlays3dMs(), maxBudget, surface, accent);
-        ry = drawTimingRow(graphics, rx, ry, rw, "Cosmetics & Trails", ClientProfiler.getEmaCosmeticsMs(), ClientProfiler.getPeakCosmeticsMs(), maxBudget, surface, accent);
+        ry = drawTimingRow(graphics, rx, ry, rw, "Cosmetics & Auras", ClientProfiler.getEmaCosmeticsMs(), ClientProfiler.getPeakCosmeticsMs(), maxBudget, surface, accent);
         ry += 6;
 
         // 3. Performance Engine 3.0/3.5 Live Cull Counters (/sec)
@@ -462,6 +487,14 @@ public class LagInspectorScreen extends Screen {
         drawCounterPill(graphics, rx + colW + 6, ry, colW, "Sprites / Sounds",
                 ClientProfiler.getSpritesSkippedPerSec() + " spr  •  " + ClientProfiler.getSoundsCulledPerSec() + " snd",
                 surface, 0xFFFBBF24);
+        ry += 22;
+
+        drawCounterPill(graphics, rx, ry, colW, "Render-States (5.0)",
+                ClientProfiler.getRenderStatesThrottledPerSec() + " simplified/s",
+                surface, 0xFF38BDF8);
+        drawCounterPill(graphics, rx + colW + 6, ry, colW, "World Exit Trim",
+                PerformanceState.isAutoTrimMemoryEnabled() ? "Auto-Trim On" : "Off",
+                surface, PerformanceState.isAutoTrimMemoryEnabled() ? 0xFF34D399 : 0xFF94A3B8);
         ry += 26;
 
         // 4. GC Pauses, Stutters & Companion Stack Advisor
@@ -516,24 +549,39 @@ public class LagInspectorScreen extends Screen {
         }
         ry += 40;
 
-        // ZGC Advisor Row + 1-Click Copy Java 25 ZGC Flags Button
-        GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, 20, 4, surface);
+        // ZGC Advisor Row + Auto-Tune & Copy Java 25 ZGC Flags Buttons
+        GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, 22, 4, surface);
         String advMsg = ClientProfiler.isLowLatencyGc()
                 ? "Low-latency " + ClientProfiler.getGcName() + " active"
                 : "Tip: Java 25 Generational ZGC removes stop-the-world GC spikes";
-        int btnW = 118;
-        GuiRenderUtils.drawText(graphics, this.font, GuiRenderUtils.truncate(this.font, advMsg, rw - btnW - 14),
-                rx + 6, ry + 6, ClientProfiler.isLowLatencyGc() ? 0xFF34D399 : 0xFFCBD5E1);
+        int tuneW = 78;
+        int btnW = 104;
+        GuiRenderUtils.drawText(graphics, this.font, GuiRenderUtils.truncate(this.font, advMsg, rw - tuneW - btnW - 18),
+                rx + 6, ry + 7, ClientProfiler.isLowLatencyGc() ? 0xFF34D399 : 0xFFCBD5E1);
 
         int bx = rx + rw - btnW - 4;
-        int by = ry + 2;
+        int tx = bx - tuneW - 4;
+        int by = ry + 3;
         int bh = 16;
         boolean btnVisible = by + bh > listTop + 3 && by < listBottom - 3;
-        boolean btnHov = btnVisible && hovered(mouseX, mouseY, bx, by, btnW, bh);
+
+        boolean tuneHov = !showAutoTuneModal && btnVisible && hovered(mouseX, mouseY, tx, by, tuneW, bh);
+        GuiRenderUtils.fillRoundedRect(graphics, tx, by, tuneW, bh, 3,
+                tuneHov ? 0x9910B981 : 0x4410B981);
+        GuiRenderUtils.drawRoundedOutline(graphics, tx, by, tuneW, bh, 3, 0xFF34D399);
+        GuiRenderUtils.drawCenteredText(graphics, this.font, "✨ Auto-Tune", tx + tuneW / 2, by + 4, 0xFFFFFFFF);
+        if (btnVisible) {
+            this.autoTuneBtnX = tx;
+            this.autoTuneBtnY = by;
+            this.autoTuneBtnW = tuneW;
+            this.autoTuneBtnH = bh;
+        }
+
+        boolean btnHov = !showAutoTuneModal && btnVisible && hovered(mouseX, mouseY, bx, by, btnW, bh);
         GuiRenderUtils.fillRoundedRect(graphics, bx, by, btnW, bh, 3,
                 btnHov ? GuiRenderUtils.withAlpha(accent, 90) : GuiRenderUtils.withAlpha(accent, 45));
         GuiRenderUtils.drawRoundedOutline(graphics, bx, by, btnW, bh, 3, accent);
-        GuiRenderUtils.drawCenteredText(graphics, this.font, "Copy Java 25 ZGC Flags", bx + btnW / 2, by + 4, 0xFFFFFFFF);
+        GuiRenderUtils.drawCenteredText(graphics, this.font, "Copy ZGC Flags", bx + btnW / 2, by + 4, 0xFFFFFFFF);
         if (btnVisible) {
             this.copyFlagsBtnX = bx;
             this.copyFlagsBtnY = by;
@@ -543,6 +591,166 @@ public class LagInspectorScreen extends Screen {
 
         graphics.disableScissor();
         drawScrollbar(graphics, maxScroll, innerH, totalH, accent);
+    }
+
+    private void renderStartupTab(GuiGraphicsExtractor graphics, int listH, int accent, int surface, int border) {
+        StartupOptimizer.StartupReport report = StartupOptimizer.getStartupReport();
+        List<StartupOptimizer.PhaseEntry> phases = report.phases();
+        int innerH = listH - 8;
+        int totalH = 112 + phases.size() * 21;
+        int maxScroll = Math.max(0, totalH - innerH);
+        this.scroll = Math.clamp(this.scroll, 0.0, maxScroll);
+
+        graphics.enableScissor(panelX + 13, listTop + 3, panelX + panelW - 13, listBottom - 3);
+        int rx = panelX + 16;
+        int rw = panelW - 32 - (maxScroll > 0 ? 6 : 0);
+        int ry = (int) Math.round(listTop + 6 - this.scroll);
+
+        // 1. Boot KPI Row
+        int cGap = 5;
+        int cw = (rw - cGap * 3) / 4;
+        int ch = 32;
+        int totalCol = report.totalMs() > 15000 ? 0xFFFBBF24 : 0xFF34D399;
+        drawKpiCard(graphics, rx, ry, cw, ch, "Total Boot",
+                String.format(Locale.US, "%.0f ms", report.totalMs()), totalCol, surface, border);
+        drawKpiCard(graphics, rx + (cw + cGap), ry, cw, ch, "Mod Init",
+                String.format(Locale.US, "%.0f ms", report.starInitMs()), accent, surface, border);
+        drawKpiCard(graphics, rx + (cw + cGap) * 2, ry, cw, ch, "Resource Reload",
+                String.format(Locale.US, "%.0f ms", report.resourceReloadMs()), 0xFF38BDF8, surface, border);
+        drawKpiCard(graphics, rx + (cw + cGap) * 3, ry, cw, ch, "SoundEngine",
+                String.format(Locale.US, "%.0f ms%s", report.soundMs(), report.soundAsync() ? " ✦" : ""),
+                report.soundAsync() ? 0xFF34D399 : 0xFFFBBF24, surface, border);
+        ry += ch + 6;
+
+        // 2. Startup Optimizer Feature Pills
+        String[] optLabels = {
+                "Java 25 AOT: " + report.aotMode(),
+                "Compact Hdrs: " + (report.compactHeaders() ? "On" : "Off"),
+                "Async DFU: " + (report.asyncDfuSetting() ? "On" : "Off"),
+                "Async Sound: " + (report.asyncSoundSetting() ? "On" : "Off")
+        };
+        boolean[] optGood = {
+                "active".equals(report.aotMode()),
+                report.compactHeaders(),
+                report.asyncDfuSetting(),
+                report.asyncSoundSetting()
+        };
+        int pGap = 4;
+        int pW = (rw - pGap * 3) / 4;
+        for (int i = 0; i < 4; i++) {
+            int px = rx + i * (pW + pGap);
+            boolean good = optGood[i];
+            GuiRenderUtils.fillRoundedRect(graphics, px, ry, pW, 16, 3, good ? 0x2234D399 : surface);
+            GuiRenderUtils.drawRoundedOutline(graphics, px, ry, pW, 16, 3, good ? 0x8834D399 : border);
+            GuiRenderUtils.drawCenteredText(graphics, this.font,
+                    GuiRenderUtils.truncate(this.font, optLabels[i], pW - 6),
+                    px + pW / 2, ry + 4, good ? 0xFF34D399 : 0xFF94A3B8);
+        }
+        ry += 24;
+
+        // 3. Horizontal Waterfall Chart
+        GuiRenderUtils.drawText(graphics, this.font, "STARTUP PHASE WATERFALL (MS & % OF BOOT)", rx, ry, accent, true);
+        ry += 13;
+
+        double maxPhaseMs = 1.0;
+        String slowestName = "";
+        double slowestMs = -1.0;
+        for (StartupOptimizer.PhaseEntry p : phases) {
+            if (p.ms() > maxPhaseMs) {
+                maxPhaseMs = p.ms();
+            }
+            if (p.ms() > slowestMs) {
+                slowestMs = p.ms();
+                slowestName = p.name();
+            }
+        }
+        double totalDenom = Math.max(1.0, report.totalMs());
+
+        for (StartupOptimizer.PhaseEntry p : phases) {
+            GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, 18, 3, surface);
+            boolean isSlowest = p.name().equals(slowestName) && p.ms() > 50.0;
+            int barCol = isSlowest ? 0xFFF59E0B : (p.slow() ? 0xFFF87171 : accent);
+            float ratio = Math.clamp((float) (p.ms() / maxPhaseMs), 0.02f, 1.0f);
+            GuiRenderUtils.fillRoundedRect(graphics, rx + 2, ry + 15, Math.round((rw - 4) * ratio), 2, 1, barCol);
+
+            String label = p.name() + "  [" + p.badge() + "]";
+            double pct = (p.ms() / totalDenom) * 100.0;
+            String val = String.format(Locale.US, "%.0f ms (%.0f%%)", p.ms(), pct);
+            int vw = this.font.width(val);
+            GuiRenderUtils.drawText(graphics, this.font, GuiRenderUtils.truncate(this.font, label, rw - vw - 16),
+                    rx + 6, ry + 4, isSlowest ? 0xFFFDE68A : 0xFFE2E8F0);
+            GuiRenderUtils.drawText(graphics, this.font, val, rx + rw - vw - 6, ry + 4, barCol);
+            ry += 21;
+        }
+
+        graphics.disableScissor();
+        drawScrollbar(graphics, maxScroll, innerH, totalH, accent);
+    }
+
+    private void renderAutoTuneModal(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+                                     int accent, int bg, int surface, int surfaceHov, int border) {
+        graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0xAA040812);
+        this.modalW = Math.min(460, panelW - 36);
+        int rowCount = Math.max(1, autoTuneRecs.size());
+        this.modalH = Math.min(panelH - 36, 76 + rowCount * 36);
+        this.modalX = panelX + (panelW - modalW) / 2;
+        this.modalY = panelY + (panelH - modalH) / 2;
+
+        GuiRenderUtils.drawDropShadow(graphics, modalX, modalY, modalW, modalH, 8, 8, 180);
+        GuiRenderUtils.fillRoundedRect(graphics, modalX, modalY, modalW, modalH, 8, bg);
+        GuiRenderUtils.drawRoundedOutline(graphics, modalX, modalY, modalW, modalH, 8, accent);
+
+        GuiRenderUtils.drawText(graphics, this.font, "✨ Performance Auto-Tune Preview", modalX + 12, modalY + 10, accent, true);
+        GuiRenderUtils.drawText(graphics, this.font, "Review recommended changes before applying:", modalX + 12, modalY + 23, 0xFF94A3B8);
+
+        int rx = modalX + 12;
+        int rw = modalW - 24;
+        int ry = modalY + 36;
+        int listMaxY = modalY + modalH - 34;
+
+        boolean hasApplicable = false;
+        for (PerformanceAdvisor.Recommendation rec : autoTuneRecs) {
+            if (rec.applicable()) hasApplicable = true;
+            if (ry + 32 > listMaxY) break;
+            GuiRenderUtils.fillRoundedRect(graphics, rx, ry, rw, 31, 4, surface);
+            GuiRenderUtils.drawRoundedOutline(graphics, rx, ry, rw, 31, 4, rec.applicable() ? 0x5534D399 : border);
+
+            String tag = "[" + rec.impactTag() + "]";
+            int tagW = this.font.width(tag);
+            int tagCol = rec.applicable() ? 0xFF34D399 : 0xFFFBBF24;
+            GuiRenderUtils.drawText(graphics, this.font,
+                    GuiRenderUtils.truncate(this.font, rec.title(), rw - tagW - 18),
+                    rx + 7, ry + 5, 0xFFF8FAFC, true);
+            GuiRenderUtils.drawText(graphics, this.font, tag, rx + rw - tagW - 7, ry + 5, tagCol);
+            GuiRenderUtils.drawText(graphics, this.font,
+                    GuiRenderUtils.truncate(this.font, rec.reason(), rw - 14),
+                    rx + 7, ry + 18, 0xFF94A3B8, false);
+            ry += 35;
+        }
+
+        int btnY = modalY + modalH - 26;
+        this.modalCancelW = 72;
+        this.modalCancelH = 18;
+        this.modalCancelX = modalX + modalW - modalCancelW - 12;
+        this.modalCancelY = btnY;
+        boolean cancelHov = hovered(mouseX, mouseY, modalCancelX, modalCancelY, modalCancelW, modalCancelH);
+        GuiRenderUtils.fillRoundedRect(graphics, modalCancelX, modalCancelY, modalCancelW, modalCancelH, 4, cancelHov ? surfaceHov : surface);
+        GuiRenderUtils.drawRoundedOutline(graphics, modalCancelX, modalCancelY, modalCancelW, modalCancelH, 4, border);
+        GuiRenderUtils.drawCenteredText(graphics, this.font, "Close", modalCancelX + modalCancelW / 2, modalCancelY + 5, 0xFFCBD5E1);
+
+        this.modalApplyW = 166;
+        this.modalApplyH = 18;
+        this.modalApplyX = modalCancelX - modalApplyW - 8;
+        this.modalApplyY = btnY;
+        boolean applyHov = hasApplicable && hovered(mouseX, mouseY, modalApplyX, modalApplyY, modalApplyW, modalApplyH);
+        GuiRenderUtils.fillRoundedRect(graphics, modalApplyX, modalApplyY, modalApplyW, modalApplyH, 4,
+                hasApplicable ? (applyHov ? 0xCC10B981 : 0x8810B981) : surface);
+        GuiRenderUtils.drawRoundedOutline(graphics, modalApplyX, modalApplyY, modalApplyW, modalApplyH, 4,
+                hasApplicable ? 0xFF34D399 : border);
+        GuiRenderUtils.drawCenteredText(graphics, this.font,
+                hasApplicable ? "✓ Apply Recommended Settings" : "Nothing To Apply",
+                modalApplyX + modalApplyW / 2, modalApplyY + 5,
+                hasApplicable ? 0xFFFFFFFF : 0xFF64748B);
     }
 
     private int drawTimingRow(GuiGraphicsExtractor graphics, int rx, int ry, int rw, String label,
@@ -600,6 +808,25 @@ public class LagInspectorScreen extends Screen {
         double my = event.y();
         Minecraft mc = Minecraft.getInstance();
 
+        if (showAutoTuneModal) {
+            if (hovered(mx, my, modalApplyX, modalApplyY, modalApplyW, modalApplyH)) {
+                int applied = PerformanceAdvisor.applyAll(autoTuneRecs);
+                if (applied > 0) {
+                    playClick();
+                    setStatus("✨ Applied " + applied + " Auto-Tune optimization" + (applied == 1 ? "" : "s"));
+                    showAutoTuneModal = false;
+                }
+                return true;
+            }
+            if (hovered(mx, my, modalCancelX, modalCancelY, modalCancelW, modalCancelH)
+                    || !hovered(mx, my, modalX, modalY, modalW, modalH)) {
+                playClick();
+                showAutoTuneModal = false;
+                return true;
+            }
+            return true;
+        }
+
         if (hovered(mx, my, closeBtnX, hdrBtnY, 16, 16)) {
             playClick();
             this.onClose();
@@ -624,13 +851,21 @@ public class LagInspectorScreen extends Screen {
             return true;
         }
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             if (hovered(mx, my, tabX[i], tabY, tabW, 20)) {
                 playClick();
                 this.activeTab = i;
                 this.scroll = 0.0;
                 return true;
             }
+        }
+
+        if (this.activeTab == 3 && autoTuneBtnW > 0
+                && hovered(mx, my, autoTuneBtnX, autoTuneBtnY, autoTuneBtnW, autoTuneBtnH)) {
+            playClick();
+            this.autoTuneRecs = PerformanceAdvisor.analyze(mc);
+            this.showAutoTuneModal = true;
+            return true;
         }
 
         if (this.activeTab == 3 && copyFlagsBtnW > 0
@@ -643,7 +878,7 @@ public class LagInspectorScreen extends Screen {
             return true;
         }
 
-        if (this.activeTab != 3 && hovered(mx, my, panelX + 10, listTop, panelW - 20, listBottom - listTop)) {
+        if (this.activeTab < 3 && hovered(mx, my, panelX + 10, listTop, panelW - 20, listBottom - listTop)) {
             LagInspectorManager.ScanSnapshot snap = LagInspectorManager.getLatest();
             int ry = (int) Math.round(listTop + 5 - this.scroll);
             int rx = panelX + 15;
@@ -706,6 +941,10 @@ public class LagInspectorScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == InputConstants.KEY_ESCAPE) {
+            if (showAutoTuneModal) {
+                showAutoTuneModal = false;
+                return true;
+            }
             this.onClose();
             return true;
         }

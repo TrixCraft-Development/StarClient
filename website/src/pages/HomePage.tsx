@@ -132,7 +132,7 @@ export const HomePage: React.FC = () => {
             {[
               { value: '129', label: 'Built-In Modules', accent: 'text-sky-300' },
               { value: '32', label: 'HUD Overlays & Snap Grid', accent: 'text-white' },
-              { value: '105+', label: 'Capes, Wings & Trails', accent: 'text-amber-300' },
+              { value: '125+', label: 'Capes, Wings & Auras', accent: 'text-amber-300' },
               { value: 'Zero-GC', label: 'Occlusion & Leaf Engine', accent: 'text-emerald-300' },
             ].map((spec) => (
               <div key={spec.label} className="py-4 px-4 sm:px-6 flex items-baseline gap-3">

@@ -1523,7 +1523,13 @@ public class ModuleManager {
                 addSetting(new BooleanSetting("Async Background World Save", "Return to Title Screen immediately while saving singleplayer worlds in the background with safe re-entry/shutdown guards (auto-yields to FastQuit)", true));
                 addSetting(new BooleanSetting("World-Load Timing Toast", "Show a compact world-load timing breakdown toast when entering a world", true));
 
-                // 15. One-Click Performance Preset
+                // 15. Performance Engine 5.0 — MC 26.3/26.4 RenderPearl & FeatureRenderDispatcher
+                addSetting(new BooleanSetting("Distant Render-State Throttle", "Strips expensive shadows, fire overlays, and secondary armor slots from extracted EntityRenderStates beyond threshold distance", true));
+                addSetting(new NumberSetting("Render-State Throttle Dist", "Distance beyond which extracted entity render states are simplified", 24.0, 12.0, 64.0, 2.0));
+                addSetting(new BooleanSetting("Throttle Distant Hub Players", "Opt-in: apply distant render-state simplification to distant players in crowded lobbies (never affects PvP target range)", false));
+                addSetting(new BooleanSetting("Auto-Trim Memory on World Exit", "Releases inactive dynamic cosmetic GPU textures & world highlights when disconnecting or switching dimensions", true));
+
+                // 16. One-Click Performance Preset
                 addSetting(new ModeSetting("Performance Preset", "One-click preset profile (switching any setting manually changes to Custom)",
                         "Balanced", List.of("Vanilla+", "Balanced", "Esports", "Potato", "Custom")));
 

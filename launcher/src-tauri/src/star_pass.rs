@@ -375,7 +375,7 @@ fn build_tiers_for_month(month: u32) -> Vec<(u32, Option<StarPassRewardDto>, Opt
         let free = match t {
             5 => Some(StarPassRewardDto::cosmetic("sakura_blossom", "Sakura Blossom", "🌸")),
             10 => Some(StarPassRewardDto::badge("badge_heart", "Crimson Heart Badge", "❤")),
-            15 => Some(StarPassRewardDto::cosmetic("snow", "Winter Snowflake Trail", "❄")),
+            15 => Some(StarPassRewardDto::cosmetic("snow", "Frostfall Flurry Aura", "❄")),
             20 => Some(StarPassRewardDto::coins(250)),
             25 => Some(StarPassRewardDto::badge(
                 theme.featured_badge_id,

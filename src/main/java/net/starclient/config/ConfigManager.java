@@ -74,6 +74,7 @@ public class ConfigManager {
     private final Object ioLock = new Object();
 
     private volatile boolean loaded = false;
+    private volatile boolean onboardingCompleted = true;
     private long lastAutoBackupMs = 0L;
     private String lastSavedHash = "";
     private volatile long backupListVersion = 0L;
@@ -122,12 +123,17 @@ public class ConfigManager {
             accObj.addProperty("equippedCape", c.equippedCape == null ? "" : c.equippedCape);
             accObj.addProperty("equippedWings", c.equippedWings == null ? "" : c.equippedWings);
             accObj.addProperty("equippedHeadwear", c.equippedHeadwear == null ? "" : c.equippedHeadwear);
-            accObj.addProperty("equippedTrail", c.equippedTrail == null ? "" : c.equippedTrail);
+            accObj.addProperty("equippedPet", c.equippedPet == null ? "" : c.equippedPet);
+            accObj.addProperty("equippedAura", c.equippedAura == null ? "" : c.equippedAura);
             accObj.addProperty("equippedBadge", c.equippedBadge == null ? "" : c.equippedBadge);
-            accObj.addProperty("trailMode", c.trailMode != null ? c.trailMode : "Always");
+            accObj.addProperty("auraMode", net.starclient.cosmetics.CosmeticManager.normalizeAuraMode(c.auraMode));
+            accObj.addProperty("auraIntensity", net.starclient.cosmetics.CosmeticManager.normalizeAuraIntensity(c.auraIntensity));
+            accObj.addProperty("hideAuraInFirstPerson", c.hideAuraInFirstPerson);
             accObj.addProperty("capeWaveSpeed", c.capeWaveSpeed);
             accObj.addProperty("capeWaveAmplitude", c.capeWaveAmplitude);
             accObj.addProperty("capeWindSway", c.capeWindSway);
+            accObj.addProperty("autoHideHelmetHeadwear", c.autoHideHelmetHeadwear);
+            accObj.addProperty("autoHideElytraWings", c.autoHideElytraWings);
             perAccountObj.add(entry.getKey(), accObj);
         }
         root.add("accountCosmetics", perAccountObj);
@@ -138,14 +144,20 @@ public class ConfigManager {
         root.addProperty("equippedWings", equippedWings == null ? "" : equippedWings);
         String equippedHeadwear = StarClient.getInstance().getCosmeticManager().getEquippedHeadwear();
         root.addProperty("equippedHeadwear", equippedHeadwear == null ? "" : equippedHeadwear);
-        String equippedTrail = StarClient.getInstance().getCosmeticManager().getEquippedTrail();
-        root.addProperty("equippedTrail", equippedTrail == null ? "" : equippedTrail);
+        String equippedPet = StarClient.getInstance().getCosmeticManager().getEquippedPet();
+        root.addProperty("equippedPet", equippedPet == null ? "" : equippedPet);
+        String equippedAura = StarClient.getInstance().getCosmeticManager().getEquippedAura();
+        root.addProperty("equippedAura", equippedAura == null ? "" : equippedAura);
         String equippedBadge = StarClient.getInstance().getCosmeticManager().getEquippedBadge();
         root.addProperty("equippedBadge", equippedBadge == null ? "" : equippedBadge);
-        root.addProperty("trailMode", StarClient.getInstance().getCosmeticManager().getTrailMode());
+        root.addProperty("auraMode", StarClient.getInstance().getCosmeticManager().getAuraMode());
+        root.addProperty("auraIntensity", StarClient.getInstance().getCosmeticManager().getAuraIntensity());
+        root.addProperty("hideAuraInFirstPerson", StarClient.getInstance().getCosmeticManager().isHideAuraInFirstPerson());
         root.addProperty("capeWaveSpeed", StarClient.getInstance().getCosmeticManager().getCapeWaveSpeed());
         root.addProperty("capeWaveAmplitude", StarClient.getInstance().getCosmeticManager().getCapeWaveAmplitude());
         root.addProperty("capeWindSway", StarClient.getInstance().getCosmeticManager().isCapeWindSway());
+        root.addProperty("autoHideHelmetHeadwear", StarClient.getInstance().getCosmeticManager().isAutoHideHelmetHeadwear());
+        root.addProperty("autoHideElytraWings", StarClient.getInstance().getCosmeticManager().isAutoHideElytraWings());
         return root;
     }
 
@@ -312,12 +324,19 @@ public class ConfigManager {
                     if (accObj.has("equippedCape")) c.equippedCape = accObj.get("equippedCape").getAsString();
                     if (accObj.has("equippedWings")) c.equippedWings = accObj.get("equippedWings").getAsString();
                     if (accObj.has("equippedHeadwear")) c.equippedHeadwear = accObj.get("equippedHeadwear").getAsString();
-                    if (accObj.has("equippedTrail")) c.equippedTrail = accObj.get("equippedTrail").getAsString();
+                    if (accObj.has("equippedPet")) c.equippedPet = accObj.get("equippedPet").getAsString();
+                    if (accObj.has("equippedAura")) c.equippedAura = accObj.get("equippedAura").getAsString();
+                    else if (accObj.has("equippedTrail")) c.equippedAura = accObj.get("equippedTrail").getAsString();
                     if (accObj.has("equippedBadge")) c.equippedBadge = accObj.get("equippedBadge").getAsString();
-                    if (accObj.has("trailMode")) c.trailMode = accObj.get("trailMode").getAsString();
+                    if (accObj.has("auraMode")) c.auraMode = net.starclient.cosmetics.CosmeticManager.normalizeAuraMode(accObj.get("auraMode").getAsString());
+                    else if (accObj.has("trailMode")) c.auraMode = net.starclient.cosmetics.CosmeticManager.normalizeAuraMode(accObj.get("trailMode").getAsString());
+                    if (accObj.has("auraIntensity")) c.auraIntensity = net.starclient.cosmetics.CosmeticManager.normalizeAuraIntensity(accObj.get("auraIntensity").getAsString());
+                    if (accObj.has("hideAuraInFirstPerson")) c.hideAuraInFirstPerson = accObj.get("hideAuraInFirstPerson").getAsBoolean();
                     if (accObj.has("capeWaveSpeed")) c.capeWaveSpeed = accObj.get("capeWaveSpeed").getAsFloat();
                     if (accObj.has("capeWaveAmplitude")) c.capeWaveAmplitude = accObj.get("capeWaveAmplitude").getAsFloat();
                     if (accObj.has("capeWindSway")) c.capeWindSway = accObj.get("capeWindSway").getAsBoolean();
+                    if (accObj.has("autoHideHelmetHeadwear")) c.autoHideHelmetHeadwear = accObj.get("autoHideHelmetHeadwear").getAsBoolean();
+                    if (accObj.has("autoHideElytraWings")) c.autoHideElytraWings = accObj.get("autoHideElytraWings").getAsBoolean();
                     StarClient.getInstance().getCosmeticManager().setAccountCosmetics(key, c);
                 }
             }
@@ -327,18 +346,26 @@ public class ConfigManager {
             c.equippedCape = root.get("equippedCape").getAsString();
             if (root.has("equippedWings")) c.equippedWings = root.get("equippedWings").getAsString();
             if (root.has("equippedHeadwear")) c.equippedHeadwear = root.get("equippedHeadwear").getAsString();
-            if (root.has("equippedTrail")) c.equippedTrail = root.get("equippedTrail").getAsString();
+            if (root.has("equippedPet")) c.equippedPet = root.get("equippedPet").getAsString();
+            if (root.has("equippedAura")) c.equippedAura = root.get("equippedAura").getAsString();
+            else if (root.has("equippedTrail")) c.equippedAura = root.get("equippedTrail").getAsString();
             if (root.has("equippedBadge")) c.equippedBadge = root.get("equippedBadge").getAsString();
-            if (root.has("trailMode")) c.trailMode = root.get("trailMode").getAsString();
+            if (root.has("auraMode")) c.auraMode = net.starclient.cosmetics.CosmeticManager.normalizeAuraMode(root.get("auraMode").getAsString());
+            else if (root.has("trailMode")) c.auraMode = net.starclient.cosmetics.CosmeticManager.normalizeAuraMode(root.get("trailMode").getAsString());
+            if (root.has("auraIntensity")) c.auraIntensity = net.starclient.cosmetics.CosmeticManager.normalizeAuraIntensity(root.get("auraIntensity").getAsString());
+            if (root.has("hideAuraInFirstPerson")) c.hideAuraInFirstPerson = root.get("hideAuraInFirstPerson").getAsBoolean();
             if (root.has("capeWaveSpeed")) c.capeWaveSpeed = root.get("capeWaveSpeed").getAsFloat();
             if (root.has("capeWaveAmplitude")) c.capeWaveAmplitude = root.get("capeWaveAmplitude").getAsFloat();
             if (root.has("capeWindSway")) c.capeWindSway = root.get("capeWindSway").getAsBoolean();
+            if (root.has("autoHideHelmetHeadwear")) c.autoHideHelmetHeadwear = root.get("autoHideHelmetHeadwear").getAsBoolean();
+            if (root.has("autoHideElytraWings")) c.autoHideElytraWings = root.get("autoHideElytraWings").getAsBoolean();
         }
     }
 
     private @NonNull JsonObject buildFullConfigJson() {
         JsonObject root = captureStateJson();
         root.addProperty("lastSeenChangelogVersion", ChangelogManager.getInstance().getLastSeenVersion());
+        root.addProperty("onboardingCompleted", onboardingCompleted);
 
         ProfileManager pm = StarClient.getInstance().getProfileManager();
         if (pm != null) {
@@ -595,6 +622,7 @@ public class ConfigManager {
             }
 
             // Step C: True fresh install (no config file and no backups)
+            onboardingCompleted = false;
             loaded = true;
             lastAutoBackupMs = System.currentTimeMillis();
             saveConfig();
@@ -763,6 +791,17 @@ public class ConfigManager {
         return backupListVersion;
     }
 
+    public boolean isOnboardingCompleted() {
+        return onboardingCompleted;
+    }
+
+    public void setOnboardingCompleted(boolean completed) {
+        this.onboardingCompleted = completed;
+        if (loaded) {
+            saveConfig();
+        }
+    }
+
     public boolean isConfigLoaded() {
         return loaded;
     }
@@ -777,6 +816,11 @@ public class ConfigManager {
     private void applyLoadedRoot(JsonObject root) {
         if (root.has("lastSeenChangelogVersion")) {
             ChangelogManager.getInstance().setLastSeenVersion(root.get("lastSeenChangelogVersion").getAsString());
+        }
+        if (root.has("onboardingCompleted") && root.get("onboardingCompleted").isJsonPrimitive()) {
+            this.onboardingCompleted = root.get("onboardingCompleted").getAsBoolean();
+        } else {
+            this.onboardingCompleted = true;
         }
 
         // First apply top-level state as baseline

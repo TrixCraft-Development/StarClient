@@ -192,7 +192,7 @@ function CosmeticVisualPreview({ preset }: { preset: StarCosmeticPreset }) {
   );
 }
 
-type CosmeticCategoryFilter = 'ALL' | 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL' | 'BADGE';
+type CosmeticCategoryFilter = 'ALL' | 'CAPE' | 'WINGS' | 'HEADWEAR' | 'PET' | 'AURA' | 'BADGE';
 
 export function SkinStudioView({
   activeProfile,
@@ -244,12 +244,17 @@ export function SkinStudioView({
     equippedCape: null,
     equippedWings: null,
     equippedHeadwear: null,
-    equippedTrail: null,
+    equippedPet: null,
+    equippedAura: null,
     equippedBadge: null,
-    trailMode: 'Always',
+    auraMode: 'Always',
+    auraIntensity: 'Normal',
+    hideAuraInFirstPerson: false,
     capeWaveSpeed: 1.0,
     capeWaveAmplitude: 1.0,
     capeWindSway: true,
+    autoHideHelmetHeadwear: false,
+    autoHideElytraWings: true,
   });
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -320,7 +325,22 @@ export function SkinStudioView({
           activeProfile.id,
           activeAccount.uuid,
         );
-        setCosmetics(bundle.accountCosmetics);
+        setCosmetics({
+          equippedCape: bundle.accountCosmetics?.equippedCape ?? null,
+          equippedWings: bundle.accountCosmetics?.equippedWings ?? null,
+          equippedHeadwear: bundle.accountCosmetics?.equippedHeadwear ?? null,
+          equippedPet: bundle.accountCosmetics?.equippedPet ?? null,
+          equippedAura: bundle.accountCosmetics?.equippedAura ?? null,
+          equippedBadge: bundle.accountCosmetics?.equippedBadge ?? null,
+          auraMode: bundle.accountCosmetics?.auraMode ?? 'Always',
+          auraIntensity: bundle.accountCosmetics?.auraIntensity ?? 'Normal',
+          hideAuraInFirstPerson: bundle.accountCosmetics?.hideAuraInFirstPerson ?? false,
+          capeWaveSpeed: bundle.accountCosmetics?.capeWaveSpeed ?? 1.0,
+          capeWaveAmplitude: bundle.accountCosmetics?.capeWaveAmplitude ?? 1.0,
+          capeWindSway: bundle.accountCosmetics?.capeWindSway ?? true,
+          autoHideHelmetHeadwear: bundle.accountCosmetics?.autoHideHelmetHeadwear ?? false,
+          autoHideElytraWings: bundle.accountCosmetics?.autoHideElytraWings ?? true,
+        });
         setWallet(bundle.wallet ?? null);
         setStarPresets(
           (bundle.presets ?? []).map((p) => ({
@@ -481,6 +501,15 @@ export function SkinStudioView({
     return activeMojang?.dataUrl ?? null;
   }, [previewItem, cosmetics.equippedCape, starPresets, mojangCapes]);
 
+  const previewWingsId =
+    previewItem?.category === 'WINGS' ? previewItem.id : cosmetics.equippedWings;
+  const previewHeadwearId =
+    previewItem?.category === 'HEADWEAR' ? previewItem.id : cosmetics.equippedHeadwear;
+  const previewPetId =
+    previewItem?.category === 'PET' ? previewItem.id : (cosmetics.equippedPet ?? null);
+  const previewAuraId =
+    previewItem?.category === 'AURA' ? previewItem.id : (cosmetics.equippedAura ?? null);
+
   const handleSaveWardrobe = async () => {
     try {
       const saved = await launcherApi.saveWardrobeSkin(
@@ -532,7 +561,8 @@ export function SkinStudioView({
     if (cat === 'CAPE') return cosmetics.equippedCape;
     if (cat === 'WINGS') return cosmetics.equippedWings;
     if (cat === 'HEADWEAR') return cosmetics.equippedHeadwear;
-    if (cat === 'TRAIL') return cosmetics.equippedTrail;
+    if (cat === 'PET') return cosmetics.equippedPet ?? null;
+    if (cat === 'AURA') return cosmetics.equippedAura;
     if (cat === 'BADGE') return cosmetics.equippedBadge;
     return null;
   };
@@ -546,7 +576,8 @@ export function SkinStudioView({
     if (cat === 'CAPE') next.equippedCape = nextId;
     if (cat === 'WINGS') next.equippedWings = nextId;
     if (cat === 'HEADWEAR') next.equippedHeadwear = nextId;
-    if (cat === 'TRAIL') next.equippedTrail = nextId;
+    if (cat === 'PET') next.equippedPet = nextId;
+    if (cat === 'AURA') next.equippedAura = nextId;
     if (cat === 'BADGE') next.equippedBadge = nextId;
     if (previewItem && item && previewItem.id === item.id) {
       setPreviewItem(null);
@@ -584,7 +615,8 @@ export function SkinStudioView({
       if (item.category === 'CAPE') next.equippedCape = item.id;
       if (item.category === 'WINGS') next.equippedWings = item.id;
       if (item.category === 'HEADWEAR') next.equippedHeadwear = item.id;
-      if (item.category === 'TRAIL') next.equippedTrail = item.id;
+      if (item.category === 'PET') next.equippedPet = item.id;
+      if (item.category === 'AURA') next.equippedAura = item.id;
       if (item.category === 'BADGE') next.equippedBadge = item.id;
       const itemPrice = typeof item.price === 'number' ? item.price : 0;
       await saveStarCosmetics(
@@ -703,7 +735,7 @@ export function SkinStudioView({
             3D Skin & Cosmetic Studio
           </h1>
           <p className="text-sm text-slate-400 mt-0.5">
-            Paint skins in 3D or 2D, customize your Cosmetic Locker, and unlock capes, wings & trails in the Shop.
+            Paint skins in 3D or 2D, customize your Cosmetic Locker, and unlock capes, wings & auras in the Shop.
           </p>
         </div>
 
@@ -851,6 +883,11 @@ export function SkinStudioView({
               capeDataUrl={previewCapeUrl}
               capeWaveSpeed={cosmetics.capeWaveSpeed}
               capeWaveAmplitude={cosmetics.capeWaveAmplitude}
+              wingsId={previewWingsId}
+              headwearId={previewHeadwearId}
+              petId={previewPetId}
+              auraId={previewAuraId}
+              auraIntensity={cosmetics.auraIntensity ?? 'Normal'}
               paintMode={rightTab === 'painter' && paintOn3D}
               onPaintPixel={applyPixelAction}
             />
@@ -939,13 +976,14 @@ export function SkinStudioView({
 
           {/* Equipped Loadout Summary Strip */}
           {activeProfile && activeAccount && (
-            <div className="grid grid-cols-2 xl:grid-cols-5 gap-1.5 text-[11px] shrink-0">
+            <div className="grid grid-cols-3 xl:grid-cols-6 gap-1.5 text-[11px] shrink-0">
               {(
                 [
                   ['Cape', cosmetics.equippedCape],
                   ['Wings', cosmetics.equippedWings],
                   ['Head', cosmetics.equippedHeadwear],
-                  ['Trail', cosmetics.equippedTrail],
+                  ['Pet', cosmetics.equippedPet ?? null],
+                  ['Aura', cosmetics.equippedAura],
                   ['Badge', cosmetics.equippedBadge],
                 ] as const
               ).map(([label, equippedId]) => {
@@ -1481,6 +1519,76 @@ export function SkinStudioView({
                           className="w-4 h-4 accent-sky-400"
                         />
                       </label>
+                      <label className="surface-subtle rounded-xl p-2.5 flex items-center justify-between cursor-pointer">
+                        <span className="text-slate-300">Auto-Hide Helmet Headwear</span>
+                        <input
+                          type="checkbox"
+                          checked={cosmetics.autoHideHelmetHeadwear ?? false}
+                          onChange={(e) =>
+                            saveStarCosmetics({
+                              ...cosmetics,
+                              autoHideHelmetHeadwear: e.target.checked,
+                            })
+                          }
+                          className="w-4 h-4 accent-sky-400"
+                        />
+                      </label>
+                      <label className="surface-subtle rounded-xl p-2.5 flex items-center justify-between cursor-pointer">
+                        <span className="text-slate-300">Auto-Hide Elytra Wings</span>
+                        <input
+                          type="checkbox"
+                          checked={cosmetics.autoHideElytraWings ?? true}
+                          onChange={(e) =>
+                            saveStarCosmetics({
+                              ...cosmetics,
+                              autoHideElytraWings: e.target.checked,
+                            })
+                          }
+                          className="w-4 h-4 accent-sky-400"
+                        />
+                      </label>
+                      <div className="surface-subtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-300">Aura Mode</span>
+                        <select
+                          value={cosmetics.auraMode || 'Always'}
+                          onChange={(e) =>
+                            saveStarCosmetics({ ...cosmetics, auraMode: e.target.value })
+                          }
+                          className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-sky-300"
+                        >
+                          <option value="Always">Always</option>
+                          <option value="Only Moving">Only Moving</option>
+                          <option value="Only Sprinting">Only Sprinting</option>
+                        </select>
+                      </div>
+                      <div className="surface-subtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-300">Aura Intensity</span>
+                        <select
+                          value={cosmetics.auraIntensity || 'Normal'}
+                          onChange={(e) =>
+                            saveStarCosmetics({ ...cosmetics, auraIntensity: e.target.value })
+                          }
+                          className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-sky-300"
+                        >
+                          <option value="Low">Low</option>
+                          <option value="Normal">Normal</option>
+                          <option value="High">High</option>
+                        </select>
+                      </div>
+                      <label className="surface-subtle rounded-xl p-2.5 flex items-center justify-between cursor-pointer">
+                        <span className="text-slate-300">Hide Aura in 1st-Person</span>
+                        <input
+                          type="checkbox"
+                          checked={cosmetics.hideAuraInFirstPerson ?? false}
+                          onChange={(e) =>
+                            saveStarCosmetics({
+                              ...cosmetics,
+                              hideAuraInFirstPerson: e.target.checked,
+                            })
+                          }
+                          className="w-4 h-4 accent-sky-400"
+                        />
+                      </label>
                     </div>
                   )}
 
@@ -1494,7 +1602,8 @@ export function SkinStudioView({
                           ['CAPE', 'Capes'],
                           ['WINGS', 'Wings'],
                           ['HEADWEAR', 'Headwear'],
-                          ['TRAIL', 'Trails'],
+                          ['PET', 'Pets'],
+                          ['AURA', 'Auras'],
                           ['BADGE', 'Badges'],
                         ] as const
                       ).map(([cat, label]) => {
@@ -1959,7 +2068,7 @@ export function SkinStudioView({
                                   Visit Cosmetic Shop
                                 </div>
                                 <div className="text-[11px] text-slate-400 mt-1">
-                                  {starPresets.length - ownedPresetsCount} more capes, wings & trails available for Star Coins
+                                  {starPresets.length - ownedPresetsCount} more capes, wings & auras available for Star Coins
                                 </div>
                               </div>
                             </button>

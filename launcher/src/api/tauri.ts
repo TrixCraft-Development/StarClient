@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AccountPublic,
+  AotCacheStatus,
   CrashDiagnosis,
   DailyClaimResponse,
   DeviceCodeSession,
@@ -17,9 +18,14 @@ import type {
   LauncherSettings,
   LaunchProgressEvent,
   McVersionInfo,
+  ModBatchUpdateResult,
+  ModCompatibilityReport,
+  ModInstallResult,
   ModrinthCandidate,
   ModrinthSearchHit,
+  ModUpdateEntry,
   MojangCape,
+  PerformancePackResult,
   Profile,
   RegionFileInfo,
   RegionMapData,
@@ -34,6 +40,7 @@ import type {
   StarPassState,
   StartupTiming,
   SystemInfo,
+  UpdateCheckResult,
   WardrobeSkin,
   WorldDetails,
   WorldSummary,
@@ -90,6 +97,10 @@ export const launcherApi = {
     invoke<string>('disable_profile_mod', { profileId, jarFilename }),
   updateProfileRam: (profileId: string, ramMb: number) =>
     invoke<Profile>('update_profile_ram', { profileId, ramMb }),
+  inspectProfileAotCache: (profileId: string) =>
+    invoke<AotCacheStatus>('inspect_profile_aot_cache', { profileId }),
+  clearProfileAotCache: (profileId: string) =>
+    invoke<void>('clear_profile_aot_cache', { profileId }),
   openCrashLogFile: (path: string) => invoke<void>('open_crash_log_file', { path }),
   openExternalUrl: (url: string) => openUrl(url),
 
@@ -135,6 +146,34 @@ export const launcherApi = {
     kind: 'mods' | 'resourcepacks' | 'shaderpacks',
     mcVersion: string,
   ) => invoke<string>('cmd_install_modrinth_project', { profileId, projectId, kind, mcVersion }),
+  installModrinthProjectWithDeps: (
+    profileId: string,
+    projectId: string,
+    kind: 'mods' | 'resourcepacks' | 'shaderpacks',
+    mcVersion: string,
+  ) =>
+    invoke<ModInstallResult>('cmd_install_modrinth_project_with_deps', {
+      profileId,
+      projectId,
+      kind,
+      mcVersion,
+    }),
+  checkModUpdates: (profileId: string, mcVersion: string) =>
+    invoke<ModUpdateEntry[]>('cmd_check_mod_updates', { profileId, mcVersion }),
+  applyModUpdates: (profileId: string, updates: ModUpdateEntry[]) =>
+    invoke<ModBatchUpdateResult>('cmd_apply_mod_updates', { profileId, updates }),
+  inspectModCompatibility: (profileId: string) =>
+    invoke<ModCompatibilityReport>('cmd_inspect_mod_compatibility', { profileId }),
+  installPerformancePack: (profileId: string) =>
+    invoke<PerformancePackResult>('cmd_install_performance_pack', { profileId }),
+  importMrpackProfile: (mrpackPath: string, name?: string | null) =>
+    invoke<Profile>('cmd_import_mrpack_profile', { mrpackPath, name: name ?? null }),
+  exportProfileMrpack: (profileId: string) =>
+    invoke<string>('cmd_export_profile_mrpack', { profileId }),
+  checkForUpdates: (profileId?: string | null) =>
+    invoke<UpdateCheckResult>('cmd_check_for_updates', { profileId: profileId ?? null }),
+  applyStarclientModUpdate: (profileId: string, source: string) =>
+    invoke<string>('cmd_apply_starclient_mod_update', { profileId, source }),
 
   listStarclientBackups: (profileId: string) =>
     invoke<StarClientBackupEntry[]>('cmd_list_starclient_backups', { profileId }),

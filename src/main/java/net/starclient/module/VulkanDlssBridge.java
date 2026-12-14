@@ -497,14 +497,33 @@ public final class VulkanDlssBridge {
             return false;
         }
 
-        boolean wantFg = frameGenEnabled && isDlssFgReady();
+        boolean wantFg = frameGenEnabled && isDlssFgReady()
+                && slReflexSetOptionsFn != null && slReflexSleepFn != null;
         VulkanCommandEncoder enc = activeVulkanDevice.createCommandEncoder();
 
         try (Arena scratch = Arena.ofConfined()) {
+            // Turn off DLSS-G before turning off Reflex when Frame Gen is no longer wanted
+            if (!wantFg && lastFgEnabled) {
+                disableFrameGenIfActive();
+            }
+
+            // Configure sl.reflex BEFORE requesting a frame token or sleeping so sl.dlss_g sees Reflex active on this frame
+            if (slReflexSetOptionsFn != null && wantFg != lastReflexEnabled) {
+                MemorySegment reflexOpts = scratch.allocate(48L, 8L);
+                writeBaseStructure(reflexOpts, 0xF03AF81A, (short) 0x6D0B, (short) 0x4902,
+                        new byte[]{(byte) 0xA6, 0x51, (byte) 0xC4, (byte) 0x96, 0x5E, 0x21, 0x54, 0x34}, 1L);
+                reflexOpts.set(ValueLayout.JAVA_INT, 32L, wantFg ? 1 : 0); // eLowLatency : eOff
+                int rfSetRes = (int) slReflexSetOptionsFn.invokeExact(reflexOpts);
+                if (rfSetRes == 0) {
+                    lastReflexEnabled = wantFg;
+                }
+            }
+            if (wantFg && !lastReflexEnabled) {
+                wantFg = false;
+            }
+
             MemorySegment tokenPtr = scratch.allocate(ValueLayout.ADDRESS);
-            MemorySegment frameIdx = scratch.allocate(ValueLayout.JAVA_INT);
-            frameIdx.set(ValueLayout.JAVA_INT, 0, frameSequence++);
-            int tokRes = (int) slGetNewFrameTokenFn.invokeExact(tokenPtr, frameIdx);
+            int tokRes = (int) slGetNewFrameTokenFn.invokeExact(tokenPtr, MemorySegment.NULL);
             if (tokRes != 0) {
                 logEvalError("slGetNewFrameToken", tokRes);
                 return false;
@@ -516,21 +535,14 @@ public final class VulkanDlssBridge {
             activeFrameToken = frameToken;
             activeFgThisFrame = wantFg;
 
+            if (wantFg && lastReflexEnabled && slReflexSleepFn != null) {
+                int ignoredSleep = (int) slReflexSleepFn.invokeExact(frameToken);
+            }
+
             if (slPclSetMarkerFn != null) {
                 int ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_SIMULATION_START, frameToken);
                 ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_SIMULATION_END, frameToken);
                 ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_RENDER_SUBMIT_START, frameToken);
-            }
-
-            if (slReflexSetOptionsFn != null && wantFg != lastReflexEnabled) {
-                MemorySegment reflexOpts = scratch.allocate(48L, 8L);
-                writeBaseStructure(reflexOpts, 0xF03AF81A, (short) 0x6D0B, (short) 0x4902,
-                        new byte[]{(byte) 0xA6, 0x51, (byte) 0xC4, (byte) 0x96, 0x5E, 0x21, 0x54, 0x34}, 1L);
-                reflexOpts.set(ValueLayout.JAVA_INT, 32L, wantFg ? 1 : 0); // eLowLatency : eOff
-                int rfSetRes = (int) slReflexSetOptionsFn.invokeExact(reflexOpts);
-                if (rfSetRes == 0) {
-                    lastReflexEnabled = wantFg;
-                }
             }
 
             // 1. Set sl::Constants (456 bytes, {DCD35AD7-4E4A-4BAD-A90C-E0C49EB23AFE}, version 2)
@@ -734,7 +746,13 @@ public final class VulkanDlssBridge {
     }
 
     public static void onBeforePresent() {
-        if (activeFrameToken == null || slPclSetMarkerFn == null) {
+        if (activeFrameToken == null) {
+            if (lastFgEnabled) {
+                disableFrameGenIfActive();
+            }
+            return;
+        }
+        if (slPclSetMarkerFn == null) {
             return;
         }
         try {
@@ -745,7 +763,6 @@ public final class VulkanDlssBridge {
 
     public static void onAfterPresent() {
         MemorySegment tok = activeFrameToken;
-        boolean fgWasActive = activeFgThisFrame;
         activeFrameToken = null;
         activeFgThisFrame = false;
         if (tok == null) {
@@ -754,9 +771,6 @@ public final class VulkanDlssBridge {
         try {
             if (slPclSetMarkerFn != null) {
                 int ignoredPcl = (int) slPclSetMarkerFn.invokeExact(PCL_PRESENT_END, tok);
-            }
-            if (fgWasActive && slReflexSleepFn != null) {
-                int ignoredSleep = (int) slReflexSleepFn.invokeExact(tok);
             }
         } catch (Throwable ignored) {
         }
@@ -775,6 +789,8 @@ public final class VulkanDlssBridge {
                 writeBaseStructure(fgOpts, 0xFAC5F1CB, (short) 0x2DFD, (short) 0x4F36,
                         new byte[]{(byte) 0xA1, (byte) 0xE6, 0x3A, (byte) 0x9E, (byte) 0x86, 0x52, 0x56, (byte) 0xC5}, 5L);
                 fgOpts.set(ValueLayout.JAVA_INT, 32L, 0); // eOff
+                fgOpts.set(ValueLayout.JAVA_INT, 36L, 1); // numFramesToGenerate must stay >= 1 even when turning eOff
+                fgOpts.set(ValueLayout.JAVA_BYTE, 104L, (byte) 2); // bReserved15 = Boolean::eInvalid
                 int ignoredFgOff = (int) slDlssgSetOptionsFn.invokeExact(viewportHandleSeg, fgOpts);
                 lastFgEnabled = false;
             }

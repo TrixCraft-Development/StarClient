@@ -37,7 +37,7 @@ export const StorePage: React.FC = () => {
   const [giftUsername, setGiftUsername] = useState('');
 
   // Cosmetics catalog filters
-  const [cosType, setCosType] = useState<'ALL' | 'CAPE' | 'WINGS' | 'HEADWEAR' | 'TRAIL'>('ALL');
+  const [cosType, setCosType] = useState<'ALL' | 'CAPE' | 'WINGS' | 'HEADWEAR' | 'PET' | 'AURA'>('ALL');
   const [cosRarity, setCosRarity] = useState<string>('ALL');
   const [cosQuery, setCosQuery] = useState('');
 
@@ -418,7 +418,7 @@ export const StorePage: React.FC = () => {
         <div className="space-y-6">
           <div className="glass-card rounded-xl p-4 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
             <div className="flex flex-wrap gap-1.5">
-              {(['ALL', 'CAPE', 'WINGS', 'HEADWEAR', 'TRAIL'] as const).map((tp) => (
+              {(['ALL', 'CAPE', 'WINGS', 'HEADWEAR', 'PET', 'AURA'] as const).map((tp) => (
                 <button
                   key={tp}
                   onClick={() => setCosType(tp)}

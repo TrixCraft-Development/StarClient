@@ -34,6 +34,8 @@ pub struct Profile {
     #[serde(default)]
     pub star_client_edition: StarClientEdition,
     pub auto_sync_dev_jar: bool,
+    #[serde(default)]
+    pub aot_fast_boot: bool,
     pub ram_mb: u32,
     pub gc_preset: GcPreset,
     pub custom_jvm_args: String,
@@ -155,6 +157,17 @@ pub struct DlssStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AotCacheStatus {
+    pub enabled: bool,
+    pub exists: bool,
+    pub valid: bool,
+    pub size_bytes: u64,
+    pub cache_path: String,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LaunchProgressEvent {
     pub profile_id: String,
     pub stage: String,
@@ -188,6 +201,14 @@ pub struct StartupTiming {
     pub starclient_init_ms: f64,
     pub config_load_ms: f64,
     pub total_ms: f64,
+    #[serde(default)]
+    pub resource_reload_ms: Option<f64>,
+    #[serde(default)]
+    pub sound_init_text: Option<String>,
+    #[serde(default)]
+    pub sound_init_ms: Option<f64>,
+    #[serde(default)]
+    pub aot_mode: Option<String>,
     pub raw_line: String,
 }
 
@@ -224,6 +245,10 @@ pub struct LauncherSettings {
     pub download_concurrency: usize,
     pub dev_build_libs_dir: Option<String>,
     pub auto_sync_dev_starclient: bool,
+    #[serde(default)]
+    pub update_manifest_url: Option<String>,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
 }
 
 impl Default for LauncherSettings {
@@ -234,6 +259,8 @@ impl Default for LauncherSettings {
             download_concurrency: 10,
             dev_build_libs_dir: None,
             auto_sync_dev_starclient: true,
+            update_manifest_url: None,
+            auto_check_updates: true,
         }
     }
 }
@@ -418,18 +445,42 @@ pub struct StarWalletInfo {
     pub has_premium_discount: bool,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_always() -> String {
+    "Always".to_string()
+}
+
+fn default_normal() -> String {
+    "Normal".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct StarAccountCosmetics {
     pub equipped_cape: Option<String>,
     pub equipped_wings: Option<String>,
     pub equipped_headwear: Option<String>,
-    pub equipped_trail: Option<String>,
+    #[serde(default)]
+    pub equipped_pet: Option<String>,
+    #[serde(default, alias = "equippedTrail")]
+    pub equipped_aura: Option<String>,
     pub equipped_badge: Option<String>,
-    pub trail_mode: String,
+    #[serde(default = "default_always", alias = "trailMode")]
+    pub aura_mode: String,
+    #[serde(default = "default_normal")]
+    pub aura_intensity: String,
+    #[serde(default)]
+    pub hide_aura_in_first_person: bool,
     pub cape_wave_speed: f32,
     pub cape_wave_amplitude: f32,
     pub cape_wind_sway: bool,
+    #[serde(default)]
+    pub auto_hide_helmet_headwear: bool,
+    #[serde(default = "default_true")]
+    pub auto_hide_elytra_wings: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -540,5 +591,82 @@ pub struct RegionMapData {
     pub image_data_url: String,
     pub populated_chunks: Vec<bool>,
     pub populated_count: usize,
+}
+
+// --- Ecosystem Polish: Dependencies, Updates, Compatibility, Updater ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModInstallResult {
+    pub primary_file: String,
+    pub installed_dependencies: Vec<String>,
+    pub skipped_dependencies: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUpdateEntry {
+    pub file_name: String,
+    pub project_id: String,
+    pub project_name: String,
+    pub current_version: String,
+    pub latest_version: String,
+    pub latest_file_name: String,
+    pub download_url: String,
+    pub changelog: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModBatchUpdateResult {
+    pub updated: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModCompatIssue {
+    pub severity: String,
+    pub jar_file_name: String,
+    pub mod_id: String,
+    pub mod_name: String,
+    pub mod_version: String,
+    pub nested_jar: Option<String>,
+    pub required_constraint: String,
+    pub reason: String,
+    pub can_disable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModCompatibilityReport {
+    pub mc_version: String,
+    pub checked_jars: usize,
+    pub issues: Vec<ModCompatIssue>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PerformancePackResult {
+    pub installed: Vec<String>,
+    pub already_present: Vec<String>,
+    pub unavailable: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub current_launcher_version: String,
+    pub latest_launcher_version: Option<String>,
+    pub launcher_update_available: bool,
+    pub launcher_download_url: Option<String>,
+    pub launcher_changelog: String,
+    pub mod_update_available: bool,
+    pub current_mod_jar: Option<String>,
+    pub latest_mod_label: Option<String>,
+    pub latest_mod_source: Option<String>,
+    pub checked_remote: bool,
+    pub note: String,
 }
 

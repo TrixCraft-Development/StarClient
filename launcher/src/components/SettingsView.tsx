@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowUpCircle,
+  CheckCircle2,
   Coffee,
   Download,
+  ExternalLink,
   FolderOpen,
   RefreshCw,
   Save,
@@ -14,16 +17,21 @@ import type {
   JavaRuntime,
   LauncherSettings,
   LaunchProgressEvent,
+  Profile,
   SystemInfo,
+  UpdateCheckResult,
 } from '../types/launcher';
 
 interface SettingsViewProps {
   settings: LauncherSettings;
   systemInfo: SystemInfo | null;
   devJar: DevJarInfo | null;
+  activeProfile: Profile | null;
+  isActiveProfileRunning: boolean;
   javaRuntimes: JavaRuntime[];
   progress: LaunchProgressEvent | null;
   onSettingsSaved: (next: LauncherSettings) => void;
+  onUpdateCheckResult?: (res: UpdateCheckResult) => void;
   onRefreshJava: () => Promise<void>;
   onError: (msg: string) => void;
 }
@@ -32,15 +40,22 @@ export function SettingsView({
   settings,
   systemInfo,
   devJar,
+  activeProfile,
+  isActiveProfileRunning,
   javaRuntimes,
   progress,
   onSettingsSaved,
+  onUpdateCheckResult,
   onRefreshJava,
   onError,
 }: SettingsViewProps) {
   const [draft, setDraft] = useState<LauncherSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [installingJava, setInstallingJava] = useState<number | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [applyingModUpdate, setApplyingModUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [updateStatusMsg, setUpdateStatusMsg] = useState<string>('');
 
   useEffect(() => {
     setDraft(settings);
@@ -196,6 +211,149 @@ export function SettingsView({
               : 'No compiled StarClient-*.jar detected in build/libs yet.'}
           </div>
         </div>
+      </div>
+
+      {/* Launcher & Mod Updates */}
+      <div className="glass-card rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ArrowUpCircle className="w-4 h-4 text-sky-400" />
+            <div>
+              <h2 className="font-display text-base font-bold text-white">
+                Launcher &amp; Star Client Updates
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Launcher v{updateResult?.currentLauncherVersion ?? '0.2.0'}
+                {activeProfile ? ` • Checking mod sync for ${activeProfile.name} (MC ${activeProfile.mcVersion})` : ''}
+              </p>
+            </div>
+          </div>
+          <button
+            disabled={checkingUpdates}
+            onClick={async () => {
+              setCheckingUpdates(true);
+              setUpdateStatusMsg('');
+              try {
+                const res = await launcherApi.checkForUpdates(activeProfile?.id ?? null);
+                setUpdateResult(res);
+                onUpdateCheckResult?.(res);
+              } catch (e) {
+                onError(String(e));
+              } finally {
+                setCheckingUpdates(false);
+              }
+            }}
+            className="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-50 border border-sky-400/40 text-xs font-semibold text-sky-300 flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? 'animate-spin' : ''}`} />
+            {checkingUpdates ? 'Checking...' : 'Check for Updates'}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between surface-subtle rounded-xl px-4 py-2.5">
+          <div>
+            <div className="text-xs font-semibold text-white">Auto-check updates on launcher startup</div>
+            <div className="text-[11px] text-slate-400">
+              Checks local compiled JARs and optional remote manifest automatically.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={draft.autoCheckUpdates ?? true}
+            onChange={(e) => setDraft({ ...draft, autoCheckUpdates: e.target.checked })}
+            className="w-4 h-4 accent-sky-400"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-300">
+            Remote Update Manifest URL (Optional)
+          </label>
+          <input
+            value={draft.updateManifestUrl ?? ''}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                updateManifestUrl: e.target.value.trim() ? e.target.value : null,
+              })
+            }
+            placeholder="https://example.com/starclient/releases.json"
+            className="w-full px-3 py-2 rounded-xl surface-subtle text-xs font-mono text-white"
+          />
+          <div className="text-[11px] text-slate-500">
+            Click &ldquo;Save Settings&rdquo; above after editing the manifest URL or auto-check toggle.
+          </div>
+        </div>
+
+        {updateResult && (
+          <div className="surface-subtle rounded-xl p-3.5 space-y-2.5 text-xs">
+            <div className="flex items-center gap-2 text-slate-200 font-semibold">
+              {updateResult.launcherUpdateAvailable || updateResult.modUpdateAvailable ? (
+                <ArrowUpCircle className="w-4 h-4 text-amber-300 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              )}
+              <span>{updateResult.note}</span>
+            </div>
+
+            {updateResult.currentModJar && (
+              <div className="text-[11px] text-slate-400 font-mono">
+                Installed Star Client JAR: {updateResult.currentModJar}
+              </div>
+            )}
+
+            {updateResult.launcherChangelog && (
+              <pre className="text-[11px] font-mono text-slate-300 bg-slate-950/60 p-2.5 rounded-lg whitespace-pre-wrap">
+                {updateResult.launcherChangelog}
+              </pre>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {updateResult.launcherUpdateAvailable && updateResult.launcherDownloadUrl && (
+                <button
+                  onClick={() => launcherApi.openExternalUrl(updateResult.launcherDownloadUrl!)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Download Launcher v{updateResult.latestLauncherVersion}
+                </button>
+              )}
+              {updateResult.modUpdateAvailable &&
+                updateResult.latestModSource &&
+                activeProfile && (
+                  <button
+                    disabled={isActiveProfileRunning || applyingModUpdate}
+                    onClick={async () => {
+                      setApplyingModUpdate(true);
+                      setUpdateStatusMsg('');
+                      try {
+                        const file = await launcherApi.applyStarclientModUpdate(
+                          activeProfile.id,
+                          updateResult.latestModSource!,
+                        );
+                        setUpdateStatusMsg(`Updated ${activeProfile.name} mod JAR to ${file}`);
+                        const refreshed = await launcherApi.checkForUpdates(activeProfile.id);
+                        setUpdateResult(refreshed);
+                        onUpdateCheckResult?.(refreshed);
+                      } catch (e) {
+                        onError(String(e));
+                      } finally {
+                        setApplyingModUpdate(false);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-40 border border-emerald-400/40 text-emerald-200 font-semibold text-xs cursor-pointer"
+                  >
+                    {applyingModUpdate
+                      ? 'Updating Mod...'
+                      : `Update Star Client Mod (${updateResult.latestModLabel})`}
+                  </button>
+                )}
+            </div>
+            {updateStatusMsg && (
+              <div className="text-[11px] text-emerald-300 font-medium">{updateStatusMsg}</div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Managed Java Runtimes */}

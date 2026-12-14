@@ -33,12 +33,25 @@ public class RankManager {
     private volatile String cachedUserName = null;
     private volatile UUID cachedPlayerUuid = null;
     private volatile String cachedPlayerName = null;
+    private volatile boolean loaded = false;
 
     public RankManager() {
-        loadRanks();
+        this(false);
     }
 
-    public final void loadRanks() {
+    public RankManager(boolean deferLoad) {
+        if (!deferLoad) {
+            loadRanks();
+        }
+    }
+
+    public void ensureLoaded() {
+        if (!loaded) {
+            loadRanks();
+        }
+    }
+
+    public final synchronized void loadRanks() {
         ranksByUuid.clear();
         ranksByName.clear();
 
@@ -58,8 +71,10 @@ public class RankManager {
                     ranksByUuid.size(), ranksByName.size(), RANKS_RESOURCE_PATH);
         } catch (Exception e) {
             StarClient.LOGGER.error("Failed to load shipped ranks config from {}", RANKS_RESOURCE_PATH, e);
+        } finally {
+            loaded = true;
+            invalidateSelfRankCache();
         }
-        invalidateSelfRankCache();
     }
 
     public void invalidateSelfRankCache() {
@@ -187,6 +202,7 @@ public class RankManager {
      * or {@code null} if the player is not listed.
      */
     public Rank getConfiguredRank(UUID uuid, String username) {
+        ensureLoaded();
         Rank byUuid = null;
         if (uuid != null) {
             byUuid = ranksByUuid.get(normalizeUuid(uuid.toString()));

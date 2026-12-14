@@ -55,6 +55,24 @@ pub fn parse_startup_timing(instance_id: &str, profile_id: &str, line: &str) -> 
     let config_load_ms = caps.get(5)?.as_str().parse::<f64>().ok()?;
     let total_ms = caps.get(6)?.as_str().parse::<f64>().ok()?;
 
+    let mut resource_reload_ms: Option<f64> = None;
+    let mut sound_init_text: Option<String> = None;
+    let mut sound_init_ms: Option<f64> = None;
+    let mut aot_mode: Option<String> = None;
+
+    for segment in line.split('|') {
+        let trimmed = segment.trim();
+        if let Some(rest) = trimmed.strip_prefix("Resource Reload:") {
+            resource_reload_ms = extract_first_ms(rest.trim());
+        } else if let Some(rest) = trimmed.strip_prefix("SoundEngine:") {
+            let val = rest.trim().to_string();
+            sound_init_ms = extract_first_ms(&val);
+            sound_init_text = Some(val);
+        } else if let Some(rest) = trimmed.strip_prefix("AOT:") {
+            aot_mode = Some(rest.trim().to_string());
+        }
+    }
+
     Some(StartupTiming {
         instance_id: instance_id.to_string(),
         profile_id: profile_id.to_string(),
@@ -66,6 +84,10 @@ pub fn parse_startup_timing(instance_id: &str, profile_id: &str, line: &str) -> 
         starclient_init_ms,
         config_load_ms,
         total_ms,
+        resource_reload_ms,
+        sound_init_text,
+        sound_init_ms,
+        aot_mode,
         raw_line: line.to_string(),
     })
 }
@@ -200,6 +222,10 @@ pub fn analyze_crash_with_profile(
     profile_dir: Option<&Path>,
     system_ram_mb: u32,
 ) -> Option<CrashDiagnosis> {
+    if exit_code == Some(0) {
+        return None;
+    }
+
     let crash_info = profile_dir.and_then(read_recent_crash_report);
     let crash_path = crash_info.as_ref().map(|(p, _)| p.clone()).or_else(|| {
         profile_dir.and_then(|d| {
@@ -213,7 +239,19 @@ pub fn analyze_crash_with_profile(
     });
     let crash_preview = crash_info.as_ref().map(|(_, s)| s.as_str());
 
-    let mut joined = lines.join("\n");
+    let filtered_lines: Vec<&String> = lines
+        .iter()
+        .filter(|l| {
+            let trimmed = l.trim_start();
+            !trimmed.starts_with("[Launcher]") && !trimmed.starts_with("Picked up JAVA_TOOL_OPTIONS:")
+        })
+        .collect();
+
+    let mut joined = filtered_lines
+        .iter()
+        .map(|s| s.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
     if let Some(preview) = crash_preview {
         joined.push('\n');
         joined.push_str(preview);
@@ -402,11 +440,15 @@ pub fn analyze_crash_with_profile(
         });
     }
 
-    if lower.contains("sl.interposer")
-        || lower.contains("slinit")
-        || lower.contains("vulkandlssbridge")
-        || lower.contains("exception_access_violation")
+    if lower.contains("exception_access_violation")
         || lower.contains("problematic frame:")
+        || lower.contains("slinit failed")
+        || lower.contains("slinit threw")
+        || (lower.contains("sl.interposer")
+            && (lower.contains("error")
+                || lower.contains("fatal")
+                || lower.contains("crash")
+                || lower.contains("exception")))
     {
         return Some(CrashDiagnosis {
             instance_id: instance_id.to_string(),

@@ -3,10 +3,12 @@ package net.starclient.mixin;
 import net.starclient.util.InputCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.CrashReport;
+import net.minecraft.client.GameLoadCookie;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.main.GameConfig;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.entity.player.Inventory;
 import net.starclient.CrashGuardManager;
@@ -14,6 +16,7 @@ import net.starclient.StarClient;
 import net.starclient.StartupOptimizer;
 import net.starclient.module.AsyncWorldSaveManager;
 import net.starclient.module.ClientProfiler;
+import net.starclient.module.PerformanceState;
 import net.starclient.module.SlotLockState;
 import net.starclient.module.ZoomState;
 import net.starclient.stats.ClientStatsManager;
@@ -55,6 +58,11 @@ public abstract class MinecraftMixin {
     )
     private void starclient$onWindowOpened(GameConfig gameConfig, CallbackInfo ci) {
         StartupOptimizer.markWindowOpened();
+    }
+
+    @Inject(method = "onResourceLoadFinished", at = @At("TAIL"))
+    private void starclient$onResourceLoadFinished(GameLoadCookie cookie, CallbackInfo ci) {
+        StartupOptimizer.markResourceReloadDone();
     }
 
     @Inject(method = "createTitle", at = @At("HEAD"), cancellable = true)
@@ -241,6 +249,16 @@ public abstract class MinecraftMixin {
             return true;
         }
         return AsyncWorldSaveManager.detachSavingServer(server);
+    }
+
+    @Inject(method = "setLevel", at = @At("HEAD"))
+    private void starclient$onSetLevelTrim(ClientLevel level, CallbackInfo ci) {
+        PerformanceState.onWorldOrDimensionTrim((Minecraft) (Object) this, false);
+    }
+
+    @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("RETURN"))
+    private void starclient$onDisconnectTrim(Screen nextScreen, boolean keepResourcePacks, boolean isTransfer, CallbackInfo ci) {
+        PerformanceState.onWorldOrDimensionTrim((Minecraft) (Object) this, true);
     }
 
     @Inject(method = "close", at = @At("HEAD"))

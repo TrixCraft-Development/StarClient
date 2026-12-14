@@ -79,20 +79,44 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
             }
         }
 
-        // 2. Render 3D Wings
+        // 2. Render 3D Wings (with Smart Elytra Auto-Hide when wearing Elytra in world)
         String wingsId = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedWings()
                 : cosmetics.getEquippedWings();
-        if (wingsId != null && !wingsId.isEmpty() && !"none".equals(wingsId)) {
-            renderWings(poseStack, submitNodeCollector, packedLight, state, wingsId);
+        if (wingsId != null && !wingsId.isEmpty() && !"none".equals(wingsId)
+                && (isGuiPreview || !(cosmetics.isAutoHideElytraWings() && isWearingElytra(state.chestEquipment)))) {
+            poseStack.pushPose();
+            this.getParentModel().body.translateAndRotate(poseStack);
+            Cosmetic3DModels.renderWings(poseStack, submitNodeCollector, packedLight, state, wingsId);
+            poseStack.popPose();
         }
 
-        // 3. Render 3D Headwear
+        // 3. Render 3D Headwear (with Smart Helmet Auto-Hide when wearing a helmet in world)
         String headwearId = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedHeadwear()
                 : cosmetics.getEquippedHeadwear();
-        if (headwearId != null && !headwearId.isEmpty() && !"none".equals(headwearId)) {
-            renderHeadwear(poseStack, submitNodeCollector, packedLight, headwearId);
+        if (headwearId != null && !headwearId.isEmpty() && !"none".equals(headwearId)
+                && (isGuiPreview || !(cosmetics.isAutoHideHelmetHeadwear() && !state.headEquipment.isEmpty()))) {
+            poseStack.pushPose();
+            this.getParentModel().head.translateAndRotate(poseStack);
+            Cosmetic3DModels.renderHeadwear(poseStack, submitNodeCollector, packedLight, headwearId);
+            poseStack.popPose();
+        }
+
+        // 4. Render 3D Companion Pet (hidden in 1st-person; studio preview sits beside player)
+        String petId = isGuiPreview
+                ? cosmetics.getPreviewOrEquippedPet()
+                : cosmetics.getEquippedPet();
+        if (petId != null && !petId.isEmpty() && !"none".equals(petId)) {
+            renderCompanionPet(poseStack, submitNodeCollector, packedLight, state, client, petId, isGuiPreview);
+        }
+
+        // 5. Render 3D Hybrid Aura around player (Studio preview & 3rd-person world; 1st-person handled via ground-ring particles)
+        String auraId = isGuiPreview
+                ? cosmetics.getPreviewOrEquippedAura()
+                : cosmetics.getEquippedAura();
+        if (auraId != null && !auraId.isEmpty() && !"none".equals(auraId)) {
+            renderAura(poseStack, submitNodeCollector, packedLight, state, client, cosmetics, auraId, isGuiPreview);
         }
     }
 
@@ -233,281 +257,111 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         poseStack.popPose();
     }
 
-    private void renderWings(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int packedLight, AvatarRenderState state, String wingsId) {
-        Identifier texture = PresetCosmetics.getOrRegisterWing(wingsId);
-        RenderType renderType = "fairy_prismatic".equals(wingsId)
-                ? RenderTypes.entityTranslucent(texture)
-                : RenderTypes.entityCutout(texture);
+    private void renderCompanionPet(
+            PoseStack poseStack,
+            SubmitNodeCollector submitNodeCollector,
+            int packedLight,
+            AvatarRenderState state,
+            Minecraft client,
+            String petId,
+            boolean isGuiPreview
+    ) {
+        if (isGuiPreview) {
+            boolean aerial = PetCompanionManager.isAerial(petId);
+            float t = (System.currentTimeMillis() % 1_000_000L) * 0.0035f;
+            float bob = aerial ? (float) Math.sin(t) * 0.06f : 0.0f;
 
-        poseStack.pushPose();
-        this.getParentModel().body.translateAndRotate(poseStack);
-
-        // Position on back between shoulder blades
-        poseStack.translate(0.0f, 0.15f, 0.125f);
-
-        // Flapping animation based on system time and movement
-        float time = (System.currentTimeMillis() % 1000000) * 0.005f;
-        float flapSpeed = state.isFallFlying ? 2.5f : (state.walkAnimationSpeed > 0.1f ? 1.8f : 0.8f);
-        float flapAngle = (float) Math.sin(time * flapSpeed) * 0.35f;
-
-        // Base resting angle
-        float baseSpread = (float) Math.toRadians(25.0f);
-
-        // Left Wing
-        poseStack.pushPose();
-        poseStack.translate(-0.06f, 0.0f, 0.0f);
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateY(baseSpread + flapAngle));
-        drawWing(poseStack, submitNodeCollector, renderType, packedLight, wingsId, false);
-        poseStack.popPose();
-
-        // Right Wing (mirrored)
-        poseStack.pushPose();
-        poseStack.translate(0.06f, 0.0f, 0.0f);
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateY(-baseSpread - flapAngle));
-        drawWing(poseStack, submitNodeCollector, renderType, packedLight, wingsId, true);
-        poseStack.popPose();
-
-        poseStack.popPose();
-    }
-
-    private void drawWing(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light, String wingsId, boolean mirrored) {
-        switch (wingsId) {
-            case "dragon_void" -> renderDragonWing(poseStack, collector, renderType, light, mirrored);
-            case "demon_flame" -> renderDemonWing(poseStack, collector, renderType, light, mirrored);
-            case "fairy_prismatic" -> renderFairyWing(poseStack, collector, renderType, light, mirrored);
-            default -> renderAngelWing(poseStack, collector, renderType, light, mirrored);
-        }
-    }
-
-    private void renderDragonWing(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light, boolean mirrored) {
-        drawWingGeometry(poseStack, collector, renderType, light, mirrored);
-    }
-
-    private void renderAngelWing(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light, boolean mirrored) {
-        drawWingGeometry(poseStack, collector, renderType, light, mirrored);
-    }
-
-    private void renderDemonWing(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light, boolean mirrored) {
-        drawWingGeometry(poseStack, collector, renderType, light, mirrored);
-    }
-
-    private void renderFairyWing(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light, boolean mirrored) {
-        drawWingGeometry(poseStack, collector, renderType, light, mirrored);
-    }
-
-    private void drawWingGeometry(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light, boolean mirrored) {
-        float sign = mirrored ? 1.0f : -1.0f;
-
-        float x0 = 0.0f;
-        float y0 = 0.0f;
-        float z0 = 0.0f;
-
-        float x1 = sign * 0.45f;
-        float y1 = -0.35f;
-        float z1 = 0.04f;
-
-        float x2 = sign * 0.90f;
-        float y2 = -0.15f;
-        float z2 = 0.08f;
-
-        float x3 = sign * 0.75f;
-        float y3 = 0.42f;
-        float z3 = 0.03f;
-
-        float x4 = sign * 0.20f;
-        float y4 = 0.38f;
-        float z4 = 0.0f;
-
-        collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
-            addDoubleSidedQuad(pose, consumer,
-                    x0, y0, z0, 0.0f, 0.0f,
-                    x1, y1, z1, 0.5f, 0.0f,
-                    x3, y3, z3, 0.8f, 1.0f,
-                    x4, y4, z4, 0.2f, 1.0f,
-                    light);
-
-            addDoubleSidedQuad(pose, consumer,
-                    x1, y1, z1, 0.5f, 0.0f,
-                    x2, y2, z2, 1.0f, 0.2f,
-                    x3, y3, z3, 0.8f, 1.0f,
-                    x1, y1 + 0.3f, z1, 0.5f, 0.8f,
-                    light);
-        });
-    }
-
-    private void renderHeadwear(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int packedLight, String headwearId) {
-        Identifier texture = PresetCosmetics.getOrRegisterHeadwear(headwearId);
-
-        poseStack.pushPose();
-        this.getParentModel().head.translateAndRotate(poseStack);
-
-        switch (headwearId) {
-            case "angel_halo" -> renderHalo(poseStack, submitNodeCollector, texture, packedLight);
-            case "demon_horns" -> renderHorns(poseStack, submitNodeCollector, texture, packedLight);
-            case "ninja_bandana" -> renderBandana(poseStack, submitNodeCollector, texture, packedLight);
-            case "cat_ears" -> renderCatEars(poseStack, submitNodeCollector, texture, packedLight);
+            poseStack.pushPose();
+            // Undo LivingEntityRenderer model-origin flip so +Y is up and pet stands beside feet
+            poseStack.translate(0.0f, 1.501f, 0.0f);
+            poseStack.scale(-1.0f, -1.0f, 1.0f);
+            poseStack.translate(-0.68f, aerial ? (1.35f + bob) : 0.0f, 0.10f);
+            PoseCompat.rotate(poseStack, new Quaternionf().rotateY((float) Math.PI + 0.25f));
+            Cosmetic3DModels.renderPet(poseStack, submitNodeCollector, packedLight, petId, t * 2.0f, 0.35f, false, 0.0f);
+            poseStack.popPose();
+            return;
         }
 
-        poseStack.popPose();
-    }
+        if (client.options.getCameraType().isFirstPerson() || state.isSpectator) {
+            return;
+        }
 
-    private void renderHalo(PoseStack poseStack, SubmitNodeCollector collector, Identifier texture, int light) {
-        RenderType renderType = RenderTypes.entityTranslucent(texture);
+        PetCompanionManager.PetRenderSnapshot snap = PetCompanionManager.getSnapshot(petId);
+        if (snap == null) {
+            return;
+        }
 
         poseStack.pushPose();
-        poseStack.translate(0.0f, -0.65f, 0.0f);
+        // Undo LivingEntityRenderer translate(0, -1.501, 0) back to entity root (state.x, state.y + crouchOffset, state.z)
+        poseStack.translate(0.0f, 1.501f, 0.0f);
+        // Reset orientation & scale to pure camera-relative world axes so pet never pitches with player crouch/elytra
+        org.joml.Matrix4f poseMat = poseStack.last().pose();
+        float tx = poseMat.m30();
+        float ty = poseMat.m31();
+        float tz = poseMat.m32();
+        poseMat.identity().translation(tx, ty, tz);
+        poseStack.last().normal().identity();
 
-        // Gentle floating bob
-        float bob = (float) Math.sin((System.currentTimeMillis() % 1000000) * 0.003f) * 0.02f;
-        poseStack.translate(0.0f, bob, 0.0f);
-
-        // Horizontal ring
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateX((float) Math.toRadians(85.0f)));
-
-        collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
-            float r = 0.35f;
-            addDoubleSidedQuad(pose, consumer,
-                    -r, -r, 0.0f, 0.0f, 0.0f,
-                    r, -r, 0.0f, 1.0f, 0.0f,
-                    r, r, 0.0f, 1.0f, 1.0f,
-                    -r, r, 0.0f, 0.0f, 1.0f,
-                    light);
-        });
-
+        if (state.isCrouching) {
+            poseStack.translate(0.0f, 0.125f * Math.max(0.1f, state.scale), 0.0f);
+        }
+        poseStack.translate(
+                (float) (snap.x() - state.x),
+                (float) (snap.y() - state.y),
+                (float) (snap.z() - state.z)
+        );
+        // Rotate by Minecraft entity yaw (yaw 0 faces +Z)
+        PoseCompat.rotate(poseStack, new Quaternionf().rotateY((float) Math.toRadians(-snap.yaw())));
+        Cosmetic3DModels.renderPet(
+                poseStack,
+                submitNodeCollector,
+                packedLight,
+                petId,
+                snap.walkPhase(),
+                snap.speed(),
+                snap.afk(),
+                snap.celebrateFactor()
+        );
         poseStack.popPose();
     }
 
-    private void renderHorns(PoseStack poseStack, SubmitNodeCollector collector, Identifier texture, int light) {
-        RenderType renderType = RenderTypes.entitySolid(texture);
+    private void renderAura(
+            PoseStack poseStack,
+            SubmitNodeCollector submitNodeCollector,
+            int packedLight,
+            AvatarRenderState state,
+            Minecraft client,
+            CosmeticManager cosmetics,
+            String auraId,
+            boolean isGuiPreview
+    ) {
+        if (!isGuiPreview) {
+            if (client.options.getCameraType().isFirstPerson() || state.isSpectator) {
+                return;
+            }
+            if (!CosmeticAuraManager.shouldRenderWorldAura(client.player, cosmetics)) {
+                return;
+            }
+        }
 
-        // Left Horn
         poseStack.pushPose();
-        poseStack.translate(-0.25f, -0.55f, -0.1f);
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(-20.0f)));
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateX((float) Math.toRadians(-15.0f)));
-        drawHorn(poseStack, collector, renderType, light);
+        // Undo LivingEntityRenderer translate(0, -1.501, 0) back to upright feet origin (y=0 feet -> y=1.8 head)
+        poseStack.translate(0.0f, 1.501f, 0.0f);
+        if (isGuiPreview) {
+            poseStack.scale(-1.0f, -1.0f, 1.0f);
+        } else {
+            org.joml.Matrix4f poseMat = poseStack.last().pose();
+            float tx = poseMat.m30();
+            float ty = poseMat.m31();
+            float tz = poseMat.m32();
+            poseMat.identity().translation(tx, ty, tz);
+            poseStack.last().normal().identity();
+            if (state.isCrouching) {
+                poseStack.translate(0.0f, 0.125f * Math.max(0.1f, state.scale), 0.0f);
+            }
+        }
+        Cosmetic3DModels.renderAura(poseStack, submitNodeCollector, packedLight, state, auraId, cosmetics.getAuraIntensity(), isGuiPreview);
         poseStack.popPose();
-
-        // Right Horn
-        poseStack.pushPose();
-        poseStack.translate(0.25f, -0.55f, -0.1f);
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(20.0f)));
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateX((float) Math.toRadians(-15.0f)));
-        drawHorn(poseStack, collector, renderType, light);
-        poseStack.popPose();
-    }
-
-    private void drawHorn(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light) {
-        collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
-            float w = 0.06f;
-            float h = -0.22f;
-            addDoubleSidedQuad(pose, consumer,
-                    -w, 0.0f, 0.0f, 0.0f, 0.0f,
-                    w, 0.0f, 0.0f, 1.0f, 0.0f,
-                    0.0f, h, 0.08f, 0.5f, 1.0f,
-                    0.0f, h, 0.08f, 0.5f, 1.0f,
-                    light);
-        });
-    }
-
-    private void renderBandana(PoseStack poseStack, SubmitNodeCollector collector, Identifier texture, int light) {
-        RenderType renderType = RenderTypes.entityCutout(texture);
-
-        float s = 0.26f;
-        float yTop = -0.42f;
-        float yBottom = -0.34f;
-
-        collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
-            // Front headband strip
-            addDoubleSidedQuad(pose, consumer,
-                    -s, yTop, -s - 0.005f, 0.0f, 0.0f,
-                    s, yTop, -s - 0.005f, 1.0f, 0.0f,
-                    s, yBottom, -s - 0.005f, 1.0f, 0.3f,
-                    -s, yBottom, -s - 0.005f, 0.0f, 0.3f,
-                    light);
-
-            // Back headband strip
-            addDoubleSidedQuad(pose, consumer,
-                    -s, yTop, s + 0.005f, 0.0f, 0.0f,
-                    s, yTop, s + 0.005f, 1.0f, 0.0f,
-                    s, yBottom, s + 0.005f, 1.0f, 0.3f,
-                    -s, yBottom, s + 0.005f, 0.0f, 0.3f,
-                    light);
-
-            // Left side
-            addDoubleSidedQuad(pose, consumer,
-                    -s - 0.005f, yTop, -s, 0.0f, 0.0f,
-                    -s - 0.005f, yTop, s, 1.0f, 0.0f,
-                    -s - 0.005f, yBottom, s, 1.0f, 0.3f,
-                    -s - 0.005f, yBottom, -s, 0.0f, 0.3f,
-                    light);
-
-            // Right side
-            addDoubleSidedQuad(pose, consumer,
-                    s + 0.005f, yTop, -s, 0.0f, 0.0f,
-                    s + 0.005f, yTop, s, 1.0f, 0.0f,
-                    s + 0.005f, yBottom, s, 1.0f, 0.3f,
-                    s + 0.005f, yBottom, -s, 0.0f, 0.3f,
-                    light);
-
-            // Fluttering sash tails at back
-            float sway = (float) Math.sin((System.currentTimeMillis() % 1000000) * 0.006f) * 0.05f;
-
-            // Tail 1
-            addDoubleSidedQuad(pose, consumer,
-                    -0.08f, yTop, s + 0.01f, 0.0f, 0.0f,
-                    -0.02f, yBottom, s + 0.01f, 0.2f, 0.0f,
-                    -0.04f + sway, -0.10f, s + 0.08f, 0.2f, 1.0f,
-                    -0.12f + sway, -0.10f, s + 0.08f, 0.0f, 1.0f,
-                    light);
-
-            // Tail 2
-            addDoubleSidedQuad(pose, consumer,
-                    0.02f, yTop, s + 0.01f, 0.5f, 0.0f,
-                    0.08f, yBottom, s + 0.01f, 0.7f, 0.0f,
-                    0.10f - sway, -0.08f, s + 0.07f, 0.7f, 1.0f,
-                    0.02f - sway, -0.08f, s + 0.07f, 0.5f, 1.0f,
-                    light);
-        });
-    }
-
-    private void renderCatEars(PoseStack poseStack, SubmitNodeCollector collector, Identifier texture, int light) {
-        RenderType renderType = RenderTypes.entityCutout(texture);
-
-        // Left Ear
-        poseStack.pushPose();
-        poseStack.translate(-0.20f, -0.52f, 0.0f);
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(-12.0f)));
-        drawCatEar(poseStack, collector, renderType, light);
-        poseStack.popPose();
-
-        // Right Ear
-        poseStack.pushPose();
-        poseStack.translate(0.20f, -0.52f, 0.0f);
-        PoseCompat.rotate(poseStack, new Quaternionf().rotateZ((float) Math.toRadians(12.0f)));
-        drawCatEar(poseStack, collector, renderType, light);
-        poseStack.popPose();
-    }
-
-    private void drawCatEar(PoseStack poseStack, SubmitNodeCollector collector, RenderType renderType, int light) {
-        collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
-            float w = 0.08f;
-            float h = -0.16f;
-
-            addDoubleSidedQuad(pose, consumer,
-                    -w, 0.0f, -0.03f, 0.0f, 0.0f,
-                    w, 0.0f, -0.03f, 1.0f, 0.0f,
-                    0.0f, h, 0.0f, 0.5f, 1.0f,
-                    0.0f, h, 0.0f, 0.5f, 1.0f,
-                    light);
-
-            addDoubleSidedQuad(pose, consumer,
-                    w, 0.0f, 0.03f, 0.0f, 0.0f,
-                    -w, 0.0f, 0.03f, 1.0f, 0.0f,
-                    0.0f, h, 0.0f, 0.5f, 1.0f,
-                    0.0f, h, 0.0f, 0.5f, 1.0f,
-                    light);
-        });
     }
 
     private static void addDoubleSidedQuad(PoseStack.Pose pose, VertexConsumer consumer,

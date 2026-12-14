@@ -183,19 +183,23 @@ def generateBuildEdition = tasks.register('generateBuildEdition') {
     }
 }
 
-sourceSets.main.java.srcDir(editionGenDir)
-
-tasks.named('compileJava').configure {
-    dependsOn generateBuildEdition
-    if (isLiteOnly) {
-        exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**', 'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**'
+if (isLiteOnly) {
+    tasks.named('compileJava').configure {
+        dependsOn generateBuildEdition
+        setSource(sourceSets.main.java.matching {
+            exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**',
+                    'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**',
+                    '**/net/starclient/BuildEdition.java', 'net/starclient/BuildEdition.java'
+        })
+        source(editionGenDir)
     }
-}
 
-tasks.named('sourcesJar').configure {
-    dependsOn generateBuildEdition
-    if (isLiteOnly) {
-        exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**', 'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**'
+    tasks.named('sourcesJar').configure {
+        dependsOn generateBuildEdition
+        exclude '**/net/starclient/cheats/**', '**/net/starclient/mixin/cheats/**',
+                'net/starclient/cheats/**', 'net/starclient/mixin/cheats/**',
+                '**/net/starclient/BuildEdition.java', 'net/starclient/BuildEdition.java'
+        from(editionGenDir)
     }
 }
 

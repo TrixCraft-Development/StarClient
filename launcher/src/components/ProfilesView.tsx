@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { launcherApi } from '../api/tauri';
 import type {
+  AotCacheStatus,
   DlssStatus,
   FabricLoaderInfo,
   GcPreset,
@@ -53,6 +54,9 @@ export function ProfilesView({
 }: ProfilesViewProps) {
   const [editing, setEditing] = useState<Profile | null>(null);
   const [dlssStatus, setDlssStatus] = useState<DlssStatus | null>(null);
+  const [aotStatus, setAotStatus] = useState<AotCacheStatus | null>(null);
+  const [aotError, setAotError] = useState<string | null>(null);
+  const [aotBusy, setAotBusy] = useState(false);
   const [customDllFolder, setCustomDllFolder] = useState('');
   const [dlssBusy, setDlssBusy] = useState(false);
 
@@ -109,13 +113,26 @@ export function ProfilesView({
   useEffect(() => {
     if (!editing) {
       setDlssStatus(null);
+      setAotStatus(null);
+      setAotError(null);
       return;
     }
+    setAotError(null);
     launcherApi
       .inspectProfileDlss(editing.id)
       .then(setDlssStatus)
       .catch(() => setDlssStatus(null));
-  }, [editing?.id, editing?.dlssInterposerArg]);
+    launcherApi
+      .inspectProfileAotCache(editing.id)
+      .then((res) => {
+        setAotStatus(res);
+        setAotError(null);
+      })
+      .catch((e) => {
+        setAotStatus(null);
+        setAotError(String(e));
+      });
+  }, [editing?.id, editing?.dlssInterposerArg, editing?.aotFastBoot, editing?.gcPreset]);
 
   const handleCreate = async () => {
     if (!newName.trim() || !selectedMc || !selectedFabric) return;
@@ -154,6 +171,16 @@ export function ProfilesView({
       const saved = await launcherApi.updateProfile(updated);
       setEditing(saved);
       await onProfilesChanged();
+      launcherApi
+        .inspectProfileAotCache(saved.id)
+        .then((res) => {
+          setAotStatus(res);
+          setAotError(null);
+        })
+        .catch((e) => {
+          setAotStatus(null);
+          setAotError(String(e));
+        });
     } catch (e) {
       onError(String(e));
     }
@@ -475,6 +502,90 @@ export function ProfilesView({
                 </label>
               </div>
             )}
+
+            {/* Java 25 AOT Fast-Boot & Compact Object Headers */}
+            <div className="p-4 rounded-2xl surface-subtle space-y-2.5 border border-emerald-500/20">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
+                    Java 25 Fast-Boot &amp; AOT Cache
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    Java 25 Compact Object Headers &amp; Fast ZGC are always active. Experimental AOT Cache requires G1GC.
+                  </div>
+                </div>
+                {(() => {
+                  const effectiveEnabled = editing.aotFastBoot ?? false;
+                  const state = aotStatus?.state;
+                  let badgeText = 'Checking...';
+                  let badgeClass = 'bg-slate-800 text-slate-400 border border-slate-700';
+
+                  if (!effectiveEnabled) {
+                    badgeText = 'Disabled';
+                  } else if (editing.gcPreset !== 'g1gc' || state === 'zgc_incompatible') {
+                    badgeText = 'G1GC Only';
+                    badgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-400/35';
+                  } else if (state === 'active') {
+                    badgeText = `Active (${((aotStatus?.sizeBytes ?? 0) / (1024 * 1024)).toFixed(1)} MB)`;
+                    badgeClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35';
+                  } else if (state === 'stale') {
+                    badgeText = 'Mods Changed (Re-Trains)';
+                    badgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-400/35';
+                  } else if (state === 'training') {
+                    badgeText = 'Trains Next Launch';
+                    badgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-400/35';
+                  } else if (state === 'disabled') {
+                    badgeText = 'Save to Enable';
+                    badgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-400/35';
+                  } else if (aotError) {
+                    badgeText = 'Restart Launcher';
+                    badgeClass = 'bg-amber-500/20 text-amber-300 border border-amber-400/35';
+                  }
+
+                  return (
+                    <span
+                      title={aotError ?? undefined}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${badgeClass}`}
+                    >
+                      {badgeText}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <label className="flex items-center gap-2 text-xs font-semibold text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editing.aotFastBoot ?? false}
+                    onChange={(e) =>
+                      setEditing({ ...editing, aotFastBoot: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-emerald-400"
+                  />
+                  Enable Java 25 AOT Cache (Experimental — G1GC only)
+                </label>
+
+                <button
+                  disabled={aotBusy || !aotStatus?.exists}
+                  onClick={async () => {
+                    if (!editing) return;
+                    setAotBusy(true);
+                    try {
+                      await launcherApi.clearProfileAotCache(editing.id);
+                      setAotStatus(await launcherApi.inspectProfileAotCache(editing.id));
+                    } catch (e) {
+                      onError(String(e));
+                    } finally {
+                      setAotBusy(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[11px] font-semibold text-slate-200 cursor-pointer"
+                >
+                  Rebuild Cache
+                </button>
+              </div>
+            </div>
 
             {/* Vulkan / DLSS Setup Helper */}
             <div className="p-4 rounded-2xl surface-subtle space-y-3 border border-sky-500/20">

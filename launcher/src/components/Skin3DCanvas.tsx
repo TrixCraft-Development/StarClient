@@ -1,5 +1,13 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import {
+  type AnimatedCosmeticRig,
+  buildAuraRig,
+  buildHeadwearRig,
+  buildPetRig,
+  buildWingsRig,
+  disposeCosmeticRig,
+} from '../utils/cosmetic3dBuilders';
 
 export type AnimationPose = 'idle' | 'walk' | 'run' | 'static';
 
@@ -12,6 +20,11 @@ interface Skin3DCanvasProps {
   capeDataUrl: string | null;
   capeWaveSpeed: number;
   capeWaveAmplitude: number;
+  wingsId?: string | null;
+  headwearId?: string | null;
+  petId?: string | null;
+  auraId?: string | null;
+  auraIntensity?: string;
   paintMode: boolean;
   onPaintPixel?: (px: number, py: number, phase: 'down' | 'move') => void;
 }
@@ -63,6 +76,11 @@ export function Skin3DCanvas({
   capeDataUrl,
   capeWaveSpeed,
   capeWaveAmplitude,
+  wingsId,
+  headwearId,
+  petId,
+  auraId,
+  auraIntensity = 'Normal',
   paintMode,
   onPaintPixel,
 }: Skin3DCanvasProps) {
@@ -70,6 +88,12 @@ export function Skin3DCanvas({
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const capeTextureRef = useRef<THREE.Texture | null>(null);
   const capeMeshRef = useRef<THREE.Mesh | null>(null);
+  const rootGroupRef = useRef<THREE.Group | null>(null);
+  const headGroupRef = useRef<THREE.Group | null>(null);
+  const wingsRigRef = useRef<AnimatedCosmeticRig | null>(null);
+  const headwearRigRef = useRef<AnimatedCosmeticRig | null>(null);
+  const petRigRef = useRef<AnimatedCosmeticRig | null>(null);
+  const auraRigRef = useRef<AnimatedCosmeticRig | null>(null);
 
   const propsRef = useRef({
     pose,
@@ -121,6 +145,7 @@ export function Skin3DCanvas({
 
     const root = new THREE.Group();
     scene.add(root);
+    rootGroupRef.current = root;
 
     const armW = variant === 'slim' ? 3 : 4;
     const armOffsetX = variant === 'slim' ? 5.5 : 6;
@@ -147,6 +172,7 @@ export function Skin3DCanvas({
     // Head pivot at neck y=8
     const headGroup = new THREE.Group();
     headGroup.position.set(0, 8, 0);
+    headGroupRef.current = headGroup;
     const headBase = addPart(8, 8, 8, 0, 0, baseMat);
     headBase.position.y = 4;
     headGroup.add(headBase);
@@ -340,6 +366,11 @@ export function Skin3DCanvas({
       const baseTilt = cur.pose === 'run' ? 0.45 : cur.pose === 'walk' ? 0.25 : 0.1;
       capePivot.rotation.x = -baseTilt - Math.abs(Math.sin(t * 2.2 * spd)) * 0.12 * amp;
 
+      wingsRigRef.current?.animate(t, cur.pose);
+      headwearRigRef.current?.animate(t, cur.pose);
+      petRigRef.current?.animate(t, cur.pose);
+      auraRigRef.current?.animate(t, cur.pose);
+
       renderer.render(scene, camera);
       raf = requestAnimationFrame(renderLoop);
     };
@@ -352,6 +383,16 @@ export function Skin3DCanvas({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       dom.removeEventListener('wheel', onWheel);
+      disposeCosmeticRig(wingsRigRef.current);
+      wingsRigRef.current = null;
+      disposeCosmeticRig(headwearRigRef.current);
+      headwearRigRef.current = null;
+      disposeCosmeticRig(petRigRef.current);
+      petRigRef.current = null;
+      disposeCosmeticRig(auraRigRef.current);
+      auraRigRef.current = null;
+      rootGroupRef.current = null;
+      headGroupRef.current = null;
       tex.dispose();
       capeTextureRef.current?.dispose();
       capeTextureRef.current = null;
@@ -392,6 +433,66 @@ export function Skin3DCanvas({
     };
     img.src = capeDataUrl;
   }, [capeDataUrl, variant, showOverlay]);
+
+  // Update 3D Wings without rebuilding scene
+  useEffect(() => {
+    disposeCosmeticRig(wingsRigRef.current);
+    wingsRigRef.current = null;
+    const root = rootGroupRef.current;
+    if (!root || !wingsId || wingsId === 'none') return;
+    const rig = buildWingsRig(wingsId);
+    root.add(rig.group);
+    wingsRigRef.current = rig;
+    return () => {
+      disposeCosmeticRig(wingsRigRef.current);
+      if (wingsRigRef.current === rig) wingsRigRef.current = null;
+    };
+  }, [wingsId, variant, showOverlay]);
+
+  // Update 3D Headwear attached to headGroup
+  useEffect(() => {
+    disposeCosmeticRig(headwearRigRef.current);
+    headwearRigRef.current = null;
+    const head = headGroupRef.current;
+    if (!head || !headwearId || headwearId === 'none') return;
+    const rig = buildHeadwearRig(headwearId);
+    head.add(rig.group);
+    headwearRigRef.current = rig;
+    return () => {
+      disposeCosmeticRig(headwearRigRef.current);
+      if (headwearRigRef.current === rig) headwearRigRef.current = null;
+    };
+  }, [headwearId, variant, showOverlay]);
+
+  // Update 3D Companion Pet beside player
+  useEffect(() => {
+    disposeCosmeticRig(petRigRef.current);
+    petRigRef.current = null;
+    const root = rootGroupRef.current;
+    if (!root || !petId || petId === 'none') return;
+    const rig = buildPetRig(petId);
+    root.add(rig.group);
+    petRigRef.current = rig;
+    return () => {
+      disposeCosmeticRig(petRigRef.current);
+      if (petRigRef.current === rig) petRigRef.current = null;
+    };
+  }, [petId, variant, showOverlay]);
+
+  // Update 3D Hybrid Aura around player
+  useEffect(() => {
+    disposeCosmeticRig(auraRigRef.current);
+    auraRigRef.current = null;
+    const root = rootGroupRef.current;
+    if (!root || !auraId || auraId === 'none') return;
+    const rig = buildAuraRig(auraId, auraIntensity);
+    root.add(rig.group);
+    auraRigRef.current = rig;
+    return () => {
+      disposeCosmeticRig(auraRigRef.current);
+      if (auraRigRef.current === rig) auraRigRef.current = null;
+    };
+  }, [auraId, auraIntensity, variant, showOverlay]);
 
   return (
     <div

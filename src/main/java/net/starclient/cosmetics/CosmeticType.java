@@ -4,7 +4,8 @@ public enum CosmeticType {
     CAPE("Capes", "✦"),
     WINGS("Wings", "★"),
     HEADWEAR("Headwear", "👑"),
-    TRAIL("Trails", "✨"),
+    PET("Pets", "🐾"),
+    AURA("Auras", "✨"),
     BADGE("Badges", "🏅"),
     PHYSICS("Wavey Physics", "⚙");
 

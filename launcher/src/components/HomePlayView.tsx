@@ -511,22 +511,43 @@ export function HomePlayView({
       {/* Latest Startup Timing Breakdown */}
       {startupTiming && (
         <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <Gauge className="w-4 h-4 text-sky-400" />
               <h3 className="font-display text-sm font-semibold text-white">
                 Last Star Client Startup Timing Breakdown
               </h3>
+              {startupTiming.aotMode && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                    startupTiming.aotMode === 'active'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                      : startupTiming.aotMode === 'training'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-400/35'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
+                  }`}
+                >
+                  Java 25 AOT: {startupTiming.aotMode}
+                </span>
+              )}
             </div>
             <span className="font-mono text-xs text-emerald-300 font-semibold">
               Total: {(startupTiming.totalMs / 1000).toFixed(2)}s ({startupTiming.totalMs.toFixed(0)} ms)
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
             <div className="surface-subtle rounded-xl p-2.5">
               <div className="text-slate-400 text-[11px]">Pre-Window</div>
               <div className="font-mono font-semibold text-slate-100 mt-0.5">
                 {startupTiming.preWindowMs.toFixed(0)} ms
+              </div>
+            </div>
+            <div className="surface-subtle rounded-xl p-2.5">
+              <div className="text-slate-400 text-[11px]">Resource Reload</div>
+              <div className="font-mono font-semibold text-slate-100 mt-0.5">
+                {startupTiming.resourceReloadMs != null
+                  ? `${startupTiming.resourceReloadMs.toFixed(0)} ms`
+                  : startupTiming.streamlineText}
               </div>
             </div>
             <div className="surface-subtle rounded-xl p-2.5">
@@ -536,9 +557,12 @@ export function HomePlayView({
               </div>
             </div>
             <div className="surface-subtle rounded-xl p-2.5">
-              <div className="text-slate-400 text-[11px]">Vulkan/Streamline</div>
-              <div className="font-mono font-semibold text-slate-100 mt-0.5 truncate" title={startupTiming.streamlineText}>
-                {startupTiming.streamlineText}
+              <div className="text-slate-400 text-[11px]">SoundEngine</div>
+              <div
+                className="font-mono font-semibold text-slate-100 mt-0.5 truncate"
+                title={startupTiming.soundInitText ?? startupTiming.streamlineText}
+              >
+                {startupTiming.soundInitText ?? startupTiming.streamlineText}
               </div>
             </div>
             <div className="surface-subtle rounded-xl p-2.5">

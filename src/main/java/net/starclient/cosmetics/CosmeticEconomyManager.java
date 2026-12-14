@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.starclient.StarClient;
 import net.starclient.gui.ToastNotificationManager;
@@ -80,7 +81,7 @@ public final class CosmeticEconomyManager {
 
     public synchronized void init() {
         if (initialized) return;
-        File dir = new File(Minecraft.getInstance().gameDirectory, StarClient.CONFIG_FOLDER);
+        File dir = new File(FabricLoader.getInstance().getGameDir().toFile(), StarClient.CONFIG_FOLDER);
         if (!dir.exists()) {
             dir.mkdirs();
         }

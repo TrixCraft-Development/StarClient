@@ -231,20 +231,36 @@ export function ConsoleView({
       {/* Startup Timing Bars */}
       {activeTiming && (
         <div className="glass-card rounded-2xl p-4 space-y-2.5 shrink-0">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-white flex items-center gap-1.5">
+          <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+            <span className="font-semibold text-white flex items-center gap-2">
               <Gauge className="w-4 h-4 text-sky-400" />
               Startup Timing Summary
+              {activeTiming.aotMode && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">
+                  AOT: {activeTiming.aotMode}
+                </span>
+              )}
             </span>
             <span className="font-mono text-emerald-300 font-semibold">
               Total to Title Screen: {(activeTiming.totalMs / 1000).toFixed(2)}s
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
             {[
               ['Pre-Window', `${activeTiming.preWindowMs.toFixed(1)} ms`, activeTiming.preWindowMs],
+              [
+                'Resource Reload',
+                activeTiming.resourceReloadMs != null
+                  ? `${activeTiming.resourceReloadMs.toFixed(1)} ms`
+                  : activeTiming.streamlineText,
+                activeTiming.resourceReloadMs ?? activeTiming.streamlineMs ?? 0,
+              ],
               ['DataFixer (BG)', activeTiming.datafixerText, activeTiming.datafixerMs ?? 0],
-              ['Vulkan / Streamline', activeTiming.streamlineText, activeTiming.streamlineMs ?? 0],
+              [
+                'SoundEngine',
+                activeTiming.soundInitText ?? 'n/a',
+                activeTiming.soundInitMs ?? 0,
+              ],
               ['StarClient Init', `${activeTiming.starclientInitMs.toFixed(1)} ms`, activeTiming.starclientInitMs],
               ['Config Load', `${activeTiming.configLoadMs.toFixed(1)} ms`, activeTiming.configLoadMs],
             ].map(([label, text, ms]) => {

@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -51,6 +52,8 @@ public class ClientStatsManager {
     private boolean wasDead;
     private long lastDeathTimestamp;
 
+    private volatile boolean initialized = false;
+
     private ClientStatsManager() {
     }
 
@@ -58,8 +61,11 @@ public class ClientStatsManager {
         return INSTANCE;
     }
 
-    public void init() {
-        File dir = new File(Minecraft.getInstance().gameDirectory, StarClient.CONFIG_FOLDER);
+    public synchronized void init() {
+        if (initialized) {
+            return;
+        }
+        File dir = new File(FabricLoader.getInstance().getGameDir().toFile(), StarClient.CONFIG_FOLDER);
         if (!dir.exists()) {
             dir.mkdirs();
         }
@@ -99,6 +105,7 @@ public class ClientStatsManager {
         }
 
         this.lastLoginDate = todayStr;
+        this.initialized = true;
         if (StartupOptimizer.isDeferNonEssentialClientInit()) {
             StartupOptimizer.submitBackgroundTask("stats-init-save", this::saveStats);
         } else {
@@ -166,6 +173,9 @@ public class ClientStatsManager {
     }
 
     public void updatePlaytime(Minecraft mc) {
+        if (!this.initialized) {
+            return;
+        }
         long now = System.currentTimeMillis();
         long fastElapsed = now - this.lastPlaytimeUpdateTimestamp;
         if (fastElapsed >= 0L && fastElapsed < 1000L) {

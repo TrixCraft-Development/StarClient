@@ -54,7 +54,8 @@ public class CosmeticManager {
     private volatile String previewCape;
     private volatile String previewWings;
     private volatile String previewHeadwear;
-    private volatile String previewTrail;
+    private volatile String previewPet;
+    private volatile String previewAura;
     private volatile String previewBadge;
     private final Map<String, String> remoteEquippedBadges = new ConcurrentHashMap<>();
 
@@ -62,12 +63,17 @@ public class CosmeticManager {
         public String equippedCape;
         public String equippedWings;
         public String equippedHeadwear;
-        public String equippedTrail;
+        public String equippedPet;
+        public String equippedAura;
         public String equippedBadge;
-        public String trailMode = "Always";
+        public String auraMode = "Always";
+        public String auraIntensity = "Normal";
+        public boolean hideAuraInFirstPerson = false;
         public float capeWaveSpeed = 1.0f;
         public float capeWaveAmplitude = 1.0f;
         public boolean capeWindSway = true;
+        public boolean autoHideHelmetHeadwear = false;
+        public boolean autoHideElytraWings = true;
 
         public AccountCosmetics() {}
 
@@ -76,12 +82,17 @@ public class CosmeticManager {
                 this.equippedCape = other.equippedCape;
                 this.equippedWings = other.equippedWings;
                 this.equippedHeadwear = other.equippedHeadwear;
-                this.equippedTrail = other.equippedTrail;
+                this.equippedPet = other.equippedPet;
+                this.equippedAura = other.equippedAura;
                 this.equippedBadge = other.equippedBadge;
-                this.trailMode = other.trailMode;
+                this.auraMode = other.auraMode;
+                this.auraIntensity = other.auraIntensity;
+                this.hideAuraInFirstPerson = other.hideAuraInFirstPerson;
                 this.capeWaveSpeed = other.capeWaveSpeed;
                 this.capeWaveAmplitude = other.capeWaveAmplitude;
                 this.capeWindSway = other.capeWindSway;
+                this.autoHideHelmetHeadwear = other.autoHideHelmetHeadwear;
+                this.autoHideElytraWings = other.autoHideElytraWings;
             }
         }
     }
@@ -230,7 +241,7 @@ public class CosmeticManager {
                 Rank.USER, true, "Seasonal Star Pass Mythic animated crimson eclipse cape", "🌒",
                 null, null, true, CosmeticRarity.MYTHIC, 2500));
 
-        // 2. Wings (Legendary)
+        // 2. Wings (Epic – Mythic)
         registerPreset(new CosmeticItem("dragon_void", "Dragon Void", CosmeticType.WINGS,
                 Rank.USER, false, "Massive dark obsidian wings with violet energy", "🐉",
                 null, null, true, CosmeticRarity.LEGENDARY, 1800));
@@ -243,8 +254,32 @@ public class CosmeticManager {
         registerPreset(new CosmeticItem("fairy_prismatic", "Prismatic Fairy", CosmeticType.WINGS,
                 Rank.USER, false, "Delicate iridescent wings with shifting pastel hue", "🧚",
                 null, null, true, CosmeticRarity.LEGENDARY, 1600));
+        registerPreset(new CosmeticItem("cyber_mecha", "Cyber Mecha Thrusters", CosmeticType.WINGS,
+                Rank.USER, false, "Sleek neon cyan thruster blades with glowing plasma vents", "⚡",
+                null, null, true, CosmeticRarity.LEGENDARY, 1700));
+        registerPreset(new CosmeticItem("phoenix_solar", "Phoenix Solar Wings", CosmeticType.WINGS,
+                Rank.USER, false, "Layered fiery gold and crimson solar feather plumes", "🔥",
+                null, null, true, CosmeticRarity.LEGENDARY, 1900));
+        registerPreset(new CosmeticItem("frost_crystal", "Frostfall Crystal Wings", CosmeticType.WINGS,
+                Rank.USER, false, "Translucent sculpted glacier shards with frost core", "❄",
+                null, null, true, CosmeticRarity.LEGENDARY, 1750));
+        registerPreset(new CosmeticItem("celestial_starlight", "Celestial Starlight", CosmeticType.WINGS,
+                Rank.USER, false, "Floating detached starlight ribbon wing segments", "✦",
+                null, null, true, CosmeticRarity.MYTHIC, 2600));
+        registerPreset(new CosmeticItem("monarch_butterfly", "Monarch Butterfly", CosmeticType.WINGS,
+                Rank.USER, false, "Vibrant orange, gold and obsidian 4-lobe butterfly wings", "🦋",
+                null, null, true, CosmeticRarity.EPIC, 1200));
+        registerPreset(new CosmeticItem("bone_wither", "Wither Bone Wings", CosmeticType.WINGS,
+                Rank.USER, false, "Skeletal obsidian and pale bone-rib dragon frame", "☠",
+                null, null, true, CosmeticRarity.EPIC, 1350));
+        registerPreset(new CosmeticItem("sakura_petals", "Sakura Blossom Wings", CosmeticType.WINGS,
+                Rank.USER, false, "Delicate layered pink cherry blossom petal fans", "🌸",
+                null, null, true, CosmeticRarity.EPIC, 1250));
+        registerPreset(new CosmeticItem("steampunk_clockwork", "Clockwork Brass Wings", CosmeticType.WINGS,
+                Rank.USER, false, "Articulated brass mechanical wings with spinning cogs", "⚙",
+                null, null, true, CosmeticRarity.LEGENDARY, 1850));
 
-        // 3. Headwear (Epic – Legendary)
+        // 3. Headwear (Rare – Mythic)
         registerPreset(new CosmeticItem("angel_halo", "Golden Halo", CosmeticType.HEADWEAR,
                 Rank.USER, false, "Floating radiant divine halo ring above head", "👑",
                 null, null, true, CosmeticRarity.LEGENDARY, 1200));
@@ -257,26 +292,94 @@ public class CosmeticManager {
         registerPreset(new CosmeticItem("cat_ears", "Neko Ears", CosmeticType.HEADWEAR,
                 Rank.USER, false, "Cute stylish cat ears perched on top of head", "🐱",
                 null, null, true, CosmeticRarity.EPIC, 950));
+        registerPreset(new CosmeticItem("royal_crown", "Royal Golden Crown", CosmeticType.HEADWEAR,
+                Rank.USER, false, "3D crenellated gold crown inset with ruby & sapphire gems", "👑",
+                null, null, true, CosmeticRarity.LEGENDARY, 1500));
+        registerPreset(new CosmeticItem("gaming_headset", "Neon Gaming Headset", CosmeticType.HEADWEAR,
+                Rank.USER, false, "3D glowing RGB earcups, headband & curved boom mic", "🎧",
+                null, null, true, CosmeticRarity.EPIC, 1050));
+        registerPreset(new CosmeticItem("wizard_hat", "Arcane Wizard Hat", CosmeticType.HEADWEAR,
+                Rank.USER, false, "Tall starry violet pointed hat with golden buckle", "🧙",
+                null, null, true, CosmeticRarity.EPIC, 1150));
+        registerPreset(new CosmeticItem("samurai_kabuto", "Shogun Kabuto", CosmeticType.HEADWEAR,
+                Rank.USER, false, "Crimson & obsidian samurai crest with golden crescent", "⚔",
+                null, null, true, CosmeticRarity.LEGENDARY, 1450));
+        registerPreset(new CosmeticItem("cyber_visor", "Cyberpunk Visor", CosmeticType.HEADWEAR,
+                Rank.USER, false, "Glowing wraparound neon HUD combat visor", "🕶",
+                null, null, true, CosmeticRarity.EPIC, 1000));
+        registerPreset(new CosmeticItem("straw_hat", "Sunweaver Straw Hat", CosmeticType.HEADWEAR,
+                Rank.USER, false, "Wide woven golden straw hat with crimson ribbon band", "👒",
+                null, null, true, CosmeticRarity.RARE, 750));
+        registerPreset(new CosmeticItem("bunny_ears", "Floppy Bunny Ears", CosmeticType.HEADWEAR,
+                Rank.USER, false, "Tall animated 3D bunny ears with soft bounce & twitch", "🐰",
+                null, null, true, CosmeticRarity.RARE, 850));
+        registerPreset(new CosmeticItem("astral_orbit", "Astral Star Crown", CosmeticType.HEADWEAR,
+                Rank.USER, false, "Orbiting radiant mini-stars and lunar crescents", "✦",
+                null, null, true, CosmeticRarity.MYTHIC, 2400));
 
-        // 4. Trails (Rare – Epic)
-        registerPreset(new CosmeticItem("stardust", "Stardust Sparkles", CosmeticType.TRAIL,
-                Rank.USER, false, "Drifting celestial end rod sparkles", "⭐",
-                null, null, true, CosmeticRarity.EPIC, 750));
-        registerPreset(new CosmeticItem("flame", "Blazing Flame", CosmeticType.TRAIL,
-                Rank.USER, false, "Fiery sparks and embers left in your wake", "🔥",
-                null, null, true, CosmeticRarity.RARE, 650));
-        registerPreset(new CosmeticItem("hearts", "Love Aura", CosmeticType.TRAIL,
-                Rank.USER, false, "Floating passionate hearts fluttering around you", "💖",
+        // 4. Companion Pets (4 Aerial + 4 Ground, Rare – Mythic)
+        registerPreset(new CosmeticItem("pet_star_wisp", "Celestial Star Wisp", CosmeticType.PET,
+                Rank.USER, false, "Radiant celestial star spirit with rotating orbital ring", "✦",
+                null, null, true, CosmeticRarity.MYTHIC, 2500));
+        registerPreset(new CosmeticItem("pet_mini_dragon", "Baby Ender Dragon", CosmeticType.PET,
+                Rank.USER, false, "Flapping miniature Ender Dragon with glowing violet eyes", "🐉",
+                null, null, true, CosmeticRarity.LEGENDARY, 1900));
+        registerPreset(new CosmeticItem("pet_cyber_drone", "Scout Cyber Drone", CosmeticType.PET,
+                Rank.USER, false, "Hovering quad-rotor cyber drone with scanning cyan optics", "🤖",
+                null, null, true, CosmeticRarity.EPIC, 1300));
+        registerPreset(new CosmeticItem("pet_phoenix_chick", "Ember Phoenix Chick", CosmeticType.PET,
+                Rank.USER, false, "Fiery golden-crimson phoenix chick with flapping wings", "🔥",
+                null, null, true, CosmeticRarity.LEGENDARY, 1750));
+        registerPreset(new CosmeticItem("pet_mini_wolf", "Loyal Mini Wolf", CosmeticType.PET,
+                Rank.USER, false, "Blocky mini wolf with crimson collar & wagging tail", "🐺",
+                null, null, true, CosmeticRarity.RARE, 950));
+        registerPreset(new CosmeticItem("pet_arctic_fox", "Arctic Snow Fox", CosmeticType.PET,
+                Rank.USER, false, "Fluffy snow fox that curls up for naps when you're AFK", "🦊",
+                null, null, true, CosmeticRarity.EPIC, 1150));
+        registerPreset(new CosmeticItem("pet_calico_cat", "Lucky Calico Cat", CosmeticType.PET,
+                Rank.USER, false, "Playful calico kitten with swishing tail & head tilt", "🐱",
+                null, null, true, CosmeticRarity.RARE, 900));
+        registerPreset(new CosmeticItem("pet_mini_golem", "Pocket Iron Golem", CosmeticType.PET,
+                Rank.USER, false, "Tiny stalwart iron golem carrying a bright red poppy", "🛡",
+                null, null, true, CosmeticRarity.LEGENDARY, 1600));
+
+        // 4. Custom 3D Hybrid Auras (Rare – Mythic)
+        registerPreset(new CosmeticItem("stardust", "Stardust Orbit", CosmeticType.AURA,
+                Rank.USER, false, "Orbiting golden-white 3D star crystals with twinkling stardust", "⭐",
+                null, null, true, CosmeticRarity.RARE, 500));
+        registerPreset(new CosmeticItem("hearts", "Heartbeat Halo", CosmeticType.AURA,
+                Rank.USER, false, "Floating rose-pink 3D heart orbs pulsing in a warm halo", "💖",
                 null, null, true, CosmeticRarity.RARE, 550));
-        registerPreset(new CosmeticItem("portal", "Void Rift", CosmeticType.TRAIL,
-                Rank.USER, false, "Mystic purple portal rift particles swirling behind", "🌀",
-                null, null, true, CosmeticRarity.EPIC, 850));
-        registerPreset(new CosmeticItem("chroma", "Runic Chroma", CosmeticType.TRAIL,
-                Rank.USER, false, "Enchanted galactic magic runes emitting softly", "🔮",
+        registerPreset(new CosmeticItem("flame", "Inferno Helix", CosmeticType.AURA,
+                Rank.USER, false, "Twin rising molten fire ribbons with crackling ember sparks", "🔥",
+                null, null, true, CosmeticRarity.RARE, 600));
+        registerPreset(new CosmeticItem("snow", "Frostfall Flurry", CosmeticType.AURA,
+                Rank.USER, false, "Rotating icy snowflake shards drifting in arctic mist", "❄",
+                null, null, true, CosmeticRarity.RARE, 650));
+        registerPreset(new CosmeticItem("portal", "Void Vortex", CosmeticType.AURA,
+                Rank.USER, false, "Tilted obsidian-violet rift ring swirling with dark ender wisps", "🌀",
+                null, null, true, CosmeticRarity.EPIC, 800));
+        registerPreset(new CosmeticItem("chroma", "Arcane Chroma Runes", CosmeticType.AURA,
+                Rank.USER, false, "Orbiting RGB-shifting floating rune glyphs & arcane dust", "🔮",
                 null, null, true, CosmeticRarity.EPIC, 950));
-        registerPreset(new CosmeticItem("snow", "Winter Snowflake", CosmeticType.TRAIL,
-                Rank.USER, false, "Crisp arctic snowflakes gently drifting down", "❄",
-                null, null, true, CosmeticRarity.RARE, 450));
+        registerPreset(new CosmeticItem("sakura_swirl", "Sakura Blossom Swirl", CosmeticType.AURA,
+                Rank.USER, false, "Swirling 3D cherry blossom petals in a soft spring vortex", "🌸",
+                null, null, true, CosmeticRarity.EPIC, 1150));
+        registerPreset(new CosmeticItem("emerald_wisps", "Emerald Spirit Wisps", CosmeticType.AURA,
+                Rank.USER, false, "Three bobbing luminescent jade spirit lanterns with leaf sparks", "💚",
+                null, null, true, CosmeticRarity.EPIC, 1250));
+        registerPreset(new CosmeticItem("cyber_matrix", "Cyber Matrix Grid", CosmeticType.AURA,
+                Rank.USER, false, "Rotating neon cyan & green holographic data cubes with ground ring", "⚡",
+                null, null, true, CosmeticRarity.LEGENDARY, 1650));
+        registerPreset(new CosmeticItem("lightning_storm", "Lightning Storm", CosmeticType.AURA,
+                Rank.USER, false, "Orbiting storm cloudlets with crackling electric cyan bolts", "🌩",
+                null, null, true, CosmeticRarity.LEGENDARY, 1800));
+        registerPreset(new CosmeticItem("solar_eclipse", "Solar Eclipse Rings", CosmeticType.AURA,
+                Rank.USER, false, "Interlocking tilted golden corona & dark eclipse rings", "☀",
+                null, null, true, CosmeticRarity.LEGENDARY, 1950));
+        registerPreset(new CosmeticItem("celestial_nova", "Celestial Galaxy Nova", CosmeticType.AURA,
+                Rank.USER, false, "Multi-ring tilted starfield with orbiting planets & cosmic dust", "🌌",
+                null, null, true, CosmeticRarity.MYTHIC, 2600));
 
         // 5. Name & TAB Badges (Pixel-art bitmap icons displayed behind player names)
         for (BadgeRegistry.BadgeSpec spec : BadgeRegistry.all().values()) {
@@ -436,7 +539,8 @@ public class CosmeticManager {
             case CAPE -> this.previewCape = clean;
             case WINGS -> this.previewWings = clean;
             case HEADWEAR -> this.previewHeadwear = clean;
-            case TRAIL -> this.previewTrail = clean;
+            case PET -> this.previewPet = clean;
+            case AURA -> this.previewAura = clean;
             case BADGE -> this.previewBadge = clean;
             default -> {}
         }
@@ -448,21 +552,23 @@ public class CosmeticManager {
             case CAPE -> this.previewCape;
             case WINGS -> this.previewWings;
             case HEADWEAR -> this.previewHeadwear;
-            case TRAIL -> this.previewTrail;
+            case PET -> this.previewPet;
+            case AURA -> this.previewAura;
             case BADGE -> this.previewBadge;
             default -> null;
         };
     }
 
     public boolean hasAnyPreviewOverride() {
-        return previewCape != null || previewWings != null || previewHeadwear != null || previewTrail != null || previewBadge != null;
+        return previewCape != null || previewWings != null || previewHeadwear != null || previewPet != null || previewAura != null || previewBadge != null;
     }
 
     public void clearPreviewOverrides() {
         this.previewCape = null;
         this.previewWings = null;
         this.previewHeadwear = null;
-        this.previewTrail = null;
+        this.previewPet = null;
+        this.previewAura = null;
         this.previewBadge = null;
     }
 
@@ -477,6 +583,14 @@ public class CosmeticManager {
 
     public String getPreviewOrEquippedHeadwear() {
         return this.previewHeadwear != null ? this.previewHeadwear : getEquippedHeadwear();
+    }
+
+    public String getPreviewOrEquippedPet() {
+        return this.previewPet != null ? this.previewPet : getEquippedPet();
+    }
+
+    public String getPreviewOrEquippedAura() {
+        return this.previewAura != null ? this.previewAura : getEquippedAura();
     }
 
     public String getPreviewOrEquippedBadge() {
@@ -586,21 +700,55 @@ public class CosmeticManager {
         }
     }
 
-    public String getEquippedTrail() {
-        String tr = getActiveCosmetics().equippedTrail;
-        if (tr == null || tr.isEmpty() || "none".equals(tr)) return null;
-        CosmeticItem item = getCosmeticById(tr);
-        return (item != null && item.type() == CosmeticType.TRAIL && canEquip(item)) ? tr : null;
+    public String getEquippedPet() {
+        String pet = getActiveCosmetics().equippedPet;
+        if (pet == null || pet.isEmpty() || "none".equals(pet)) return null;
+        CosmeticItem item = getCosmeticById(pet);
+        return (item != null && item.type() == CosmeticType.PET && canEquip(item)) ? pet : null;
     }
 
-    public synchronized void setEquippedTrail(String trailId) {
-        if (trailId == null || trailId.isEmpty() || "none".equals(trailId)) {
-            getActiveCosmetics().equippedTrail = null;
+    public synchronized void setEquippedPet(String petId) {
+        if (petId == null || petId.isEmpty() || "none".equals(petId)) {
+            getActiveCosmetics().equippedPet = null;
             return;
         }
-        CosmeticItem item = getCosmeticById(trailId);
-        if (item != null && item.type() == CosmeticType.TRAIL && canEquip(item)) {
-            getActiveCosmetics().equippedTrail = trailId;
+        CosmeticItem item = getCosmeticById(petId);
+        if (item != null && item.type() == CosmeticType.PET && canEquip(item)) {
+            getActiveCosmetics().equippedPet = petId;
+        }
+    }
+
+    public boolean isAutoHideHelmetHeadwear() {
+        return getActiveCosmetics().autoHideHelmetHeadwear;
+    }
+
+    public synchronized void setAutoHideHelmetHeadwear(boolean hide) {
+        getActiveCosmetics().autoHideHelmetHeadwear = hide;
+    }
+
+    public boolean isAutoHideElytraWings() {
+        return getActiveCosmetics().autoHideElytraWings;
+    }
+
+    public synchronized void setAutoHideElytraWings(boolean hide) {
+        getActiveCosmetics().autoHideElytraWings = hide;
+    }
+
+    public String getEquippedAura() {
+        String aura = getActiveCosmetics().equippedAura;
+        if (aura == null || aura.isEmpty() || "none".equals(aura)) return null;
+        CosmeticItem item = getCosmeticById(aura);
+        return (item != null && item.type() == CosmeticType.AURA && canEquip(item)) ? aura : null;
+    }
+
+    public synchronized void setEquippedAura(String auraId) {
+        if (auraId == null || auraId.isEmpty() || "none".equals(auraId)) {
+            getActiveCosmetics().equippedAura = null;
+            return;
+        }
+        CosmeticItem item = getCosmeticById(auraId);
+        if (item != null && item.type() == CosmeticType.AURA && canEquip(item)) {
+            getActiveCosmetics().equippedAura = auraId;
         }
     }
 
@@ -653,13 +801,40 @@ public class CosmeticManager {
         return null;
     }
 
-    public String getTrailMode() {
-        String mode = getActiveCosmetics().trailMode;
-        return mode != null ? mode : "Always";
+    public static String normalizeAuraMode(String mode) {
+        if (mode == null || mode.isEmpty()) return "Always";
+        if ("Only Airborne".equals(mode) || "Only Moving".equals(mode)) return "Only Moving";
+        if ("Only Sprinting".equals(mode)) return "Only Sprinting";
+        return "Always";
     }
 
-    public synchronized void setTrailMode(String mode) {
-        getActiveCosmetics().trailMode = (mode != null && !mode.isEmpty()) ? mode : "Always";
+    public String getAuraMode() {
+        return normalizeAuraMode(getActiveCosmetics().auraMode);
+    }
+
+    public synchronized void setAuraMode(String mode) {
+        getActiveCosmetics().auraMode = normalizeAuraMode(mode);
+    }
+
+    public static String normalizeAuraIntensity(String intensity) {
+        if ("Low".equals(intensity) || "High".equals(intensity)) return intensity;
+        return "Normal";
+    }
+
+    public String getAuraIntensity() {
+        return normalizeAuraIntensity(getActiveCosmetics().auraIntensity);
+    }
+
+    public synchronized void setAuraIntensity(String intensity) {
+        getActiveCosmetics().auraIntensity = normalizeAuraIntensity(intensity);
+    }
+
+    public boolean isHideAuraInFirstPerson() {
+        return getActiveCosmetics().hideAuraInFirstPerson;
+    }
+
+    public synchronized void setHideAuraInFirstPerson(boolean hide) {
+        getActiveCosmetics().hideAuraInFirstPerson = hide;
     }
 
     public float getCapeWaveSpeed() {

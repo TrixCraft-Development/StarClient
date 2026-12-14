@@ -428,7 +428,7 @@ public final class StarPassManager {
             PassReward free = switch (t) {
                 case 5 -> PassReward.cosmetic("sakura_blossom", "Sakura Blossom", "🌸");
                 case 10 -> PassReward.badge("badge_heart", "Crimson Heart Badge", "❤");
-                case 15 -> PassReward.cosmetic("snow", "Winter Snowflake Trail", "❄");
+                case 15 -> PassReward.cosmetic("snow", "Frostfall Flurry Aura", "❄");
                 case 20 -> PassReward.coins(250);
                 case 25 -> PassReward.badge(theme.featuredBadgeId(), seasonBadgeName + " Badge", "🏅");
                 case 30 -> PassReward.cosmetic("emerald_matrix", "Emerald Matrix", "❇");

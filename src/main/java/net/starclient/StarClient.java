@@ -14,8 +14,8 @@ import net.starclient.account.AccountManager;
 import net.starclient.config.ClientProfile;
 import net.starclient.config.ConfigManager;
 import net.starclient.config.ProfileManager;
+import net.starclient.cosmetics.CosmeticAuraManager;
 import net.starclient.cosmetics.CosmeticManager;
-import net.starclient.cosmetics.CosmeticTrailManager;
 import net.starclient.cosmetics.PresetCosmetics;
 import net.starclient.gui.ClickGuiScreen;
 import net.starclient.gui.HudEditorScreen;
@@ -59,24 +59,37 @@ public class StarClient implements ClientModInitializer {
         LOGGER.info("Initializing Star Client {} for Minecraft {}...", CLIENT_VERSION, MC_VERSION);
 
         // Initialize Managers
-        this.rankManager = new RankManager();
-        this.accountManager = new AccountManager();
+        boolean deferIo = StartupOptimizer.isDeferNonEssentialClientInit();
+        this.rankManager = new RankManager(deferIo);
+        this.accountManager = new AccountManager(deferIo);
         this.moduleManager = new ModuleManager();
         this.profileManager = new ProfileManager();
         this.configManager = new ConfigManager();
         this.cosmeticManager = new CosmeticManager();
-        net.starclient.cosmetics.CosmeticEconomyManager.getInstance().init();
-        net.starclient.cosmetics.PresetCosmetics.exportDefaultTexturesIfMissing();
         this.modManager = new FabricModManager();
         this.hudLayout = new HudLayout();
         this.clientSettings = new ClientSettings();
-        ClientStatsManager.getInstance().init();
-        net.starclient.pass.StarPassManager.getInstance().init();
 
-        // Eagerly preload GUI and Stats classes into memory (or defer off-thread after window opens)
-        if (StartupOptimizer.isDeferNonEssentialClientInit()) {
+        if (deferIo) {
+            StartupOptimizer.markAsyncManagersStart();
+            StartupOptimizer.submitBackgroundTask("async-managers-init", () -> {
+                try {
+                    this.rankManager.ensureLoaded();
+                    this.accountManager.ensureLoaded();
+                    net.starclient.cosmetics.CosmeticEconomyManager.getInstance().init();
+                    ClientStatsManager.getInstance().init();
+                    net.starclient.pass.StarPassManager.getInstance().init();
+                    net.starclient.cosmetics.PresetCosmetics.exportDefaultTexturesIfMissing();
+                } finally {
+                    StartupOptimizer.markAsyncManagersDone();
+                }
+            });
             StartupOptimizer.scheduleDeferredGuiPreload();
         } else {
+            net.starclient.cosmetics.CosmeticEconomyManager.getInstance().init();
+            net.starclient.cosmetics.PresetCosmetics.exportDefaultTexturesIfMissing();
+            ClientStatsManager.getInstance().init();
+            net.starclient.pass.StarPassManager.getInstance().init();
             try {
                 Class.forName(net.starclient.gui.StatsViewRenderer.class.getName());
                 Class.forName(net.starclient.gui.StatsViewRenderer.StatSection.class.getName());
@@ -135,7 +148,7 @@ public class StarClient implements ClientModInitializer {
         }));
 
         // Scan installed mods in .minecraft/mods (deferred post-window when enabled)
-        if (StartupOptimizer.isDeferNonEssentialClientInit()) {
+        if (deferIo) {
             StartupOptimizer.registerPostWindowTask(() -> this.modManager.scanInstalledMods());
         } else {
             this.modManager.scanInstalledMods();
@@ -151,23 +164,23 @@ public class StarClient implements ClientModInitializer {
             net.starclient.pass.StarPassManager.getInstance().onClientTick();
             net.starclient.network.StarBackendClient.onClientTick(client);
             net.starclient.module.AutoRespawnReconnectState.onClientTick(client);
-            net.starclient.module.ServerSessionTracker.sampleClientTick(client);
-            net.starclient.module.WaypointsState.onClientTick(client);
-            net.starclient.module.WorldMapManager.onClientTick(client);
-            net.starclient.module.StorageFinderManager.onClientTick(client);
-            net.starclient.module.DeathHistoryManager.onClientTick(client);
-            net.starclient.module.LagInspectorManager.onClientTick(client);
-            net.starclient.module.MobCapState.onClientTick(client);
             net.starclient.module.PerformanceState.onClientTick(client);
-            net.starclient.module.WorldEngineState.onClientTick(client);
-            net.starclient.module.ResolutionScaleState.onClientTick(client);
-            net.starclient.module.AutoGgState.onClientTick(client);
             net.starclient.friend.FriendManager.onClientTick(client);
             net.starclient.module.StopwatchTimerState.onClientTick(client);
-            net.starclient.module.SoundRadarState.onClientTick(client);
-            net.starclient.module.PotionAlertsState.onClientTick(client);
             boolean inGame = client.player != null && client.level != null;
             if (inGame) {
+                net.starclient.module.ServerSessionTracker.sampleClientTick(client);
+                net.starclient.module.WaypointsState.onClientTick(client);
+                net.starclient.module.WorldMapManager.onClientTick(client);
+                net.starclient.module.StorageFinderManager.onClientTick(client);
+                net.starclient.module.DeathHistoryManager.onClientTick(client);
+                net.starclient.module.LagInspectorManager.onClientTick(client);
+                net.starclient.module.MobCapState.onClientTick(client);
+                net.starclient.module.WorldEngineState.onClientTick(client);
+                net.starclient.module.ResolutionScaleState.onClientTick(client);
+                net.starclient.module.AutoGgState.onClientTick(client);
+                net.starclient.module.SoundRadarState.onClientTick(client);
+                net.starclient.module.PotionAlertsState.onClientTick(client);
                 if (client.gui.screen() == null) {
                     this.moduleManager.handleKeybinds(client);
                 } else {
@@ -175,13 +188,16 @@ public class StarClient implements ClientModInitializer {
                 }
                 this.moduleManager.onTick(client);
                 long cosStartNs = System.nanoTime();
-                CosmeticTrailManager.tick(client);
+                net.starclient.cosmetics.CosmeticAuraManager.tick(client);
+                net.starclient.cosmetics.PetCompanionManager.onClientTick(client);
                 net.starclient.module.ClientProfiler.recordCosmeticsNs(System.nanoTime() - cosStartNs);
             } else {
                 this.moduleManager.releaseHoldModules();
+                net.starclient.cosmetics.CosmeticAuraManager.reset();
+                net.starclient.cosmetics.PetCompanionManager.reset();
             }
             long cosAnimStartNs = System.nanoTime();
-            PresetCosmetics.tickAnimations(System.currentTimeMillis() / 50);
+            PresetCosmetics.tickAnimations(System.currentTimeMillis() / 50, client);
             net.starclient.module.ClientProfiler.recordCosmeticsNs(System.nanoTime() - cosAnimStartNs);
 
             boolean clickGuiKeyDown = clickGuiKeyBind.isDown()

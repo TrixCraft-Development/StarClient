@@ -521,6 +521,22 @@ export function getNonCapeArtwork(preset: StarCosmeticPreset): CosmeticArtworkSp
       return { primary: '#ef4444', secondary: '#450a0a', glyph: '🔥', tag: 'INFERNAL WINGS' };
     case 'fairy_prismatic':
       return { primary: '#f472b6', secondary: '#38bdf8', glyph: '🦋', tag: 'FAIRY WINGS' };
+    case 'cyber_mecha':
+      return { primary: '#22d3ee', secondary: '#0f172a', glyph: '⚡', tag: 'MECHA WINGS' };
+    case 'phoenix_solar':
+      return { primary: '#f97316', secondary: '#7c2d12', glyph: '🔥', tag: 'PHOENIX' };
+    case 'frost_crystal':
+      return { primary: '#38bdf8', secondary: '#0c4a6e', glyph: '❄', tag: 'FROST SHARDS' };
+    case 'celestial_starlight':
+      return { primary: '#a855f7', secondary: '#1e1b4b', glyph: '✦', tag: 'STARLIGHT' };
+    case 'monarch_butterfly':
+      return { primary: '#fb923c', secondary: '#18181b', glyph: '🦋', tag: 'MONARCH' };
+    case 'bone_wither':
+      return { primary: '#e7e5e4', secondary: '#18181b', glyph: '☠', tag: 'WITHER BONE' };
+    case 'sakura_petals':
+      return { primary: '#f472b6', secondary: '#831843', glyph: '🌸', tag: 'SAKURA' };
+    case 'steampunk_clockwork':
+      return { primary: '#fbbf24', secondary: '#451a03', glyph: '⚙', tag: 'CLOCKWORK' };
     case 'angel_halo':
       return { primary: '#fbbf24', secondary: '#fef08a', glyph: '😇', tag: 'DIVINE HALO' };
     case 'demon_horns':
@@ -529,18 +545,62 @@ export function getNonCapeArtwork(preset: StarCosmeticPreset): CosmeticArtworkSp
       return { primary: '#38bdf8', secondary: '#0f172a', glyph: '🥷', tag: 'SHINOBI' };
     case 'cat_ears':
       return { primary: '#f472b6', secondary: '#4c1d95', glyph: '🐱', tag: 'NEKO EARS' };
+    case 'royal_crown':
+      return { primary: '#facc15', secondary: '#7f1d1d', glyph: '👑', tag: 'ROYAL CROWN' };
+    case 'gaming_headset':
+      return { primary: '#22d3ee', secondary: '#1e293b', glyph: '🎧', tag: 'RGB HEADSET' };
+    case 'wizard_hat':
+      return { primary: '#a855f7', secondary: '#1e1b4b', glyph: '🧙', tag: 'ARCANE HAT' };
+    case 'samurai_kabuto':
+      return { primary: '#facc15', secondary: '#991b1b', glyph: '⚔', tag: 'KABUTO' };
+    case 'cyber_visor':
+      return { primary: '#22d3ee', secondary: '#0f172a', glyph: '🕶', tag: 'CYBER VISOR' };
+    case 'straw_hat':
+      return { primary: '#fde047', secondary: '#991b1b', glyph: '👒', tag: 'STRAW HAT' };
+    case 'bunny_ears':
+      return { primary: '#f472b6', secondary: '#312e81', glyph: '🐰', tag: 'BUNNY EARS' };
+    case 'astral_orbit':
+      return { primary: '#38bdf8', secondary: '#1e1b4b', glyph: '✦', tag: 'ASTRAL ORBIT' };
+    case 'pet_star_wisp':
+      return { primary: '#fde047', secondary: '#0c4a6e', glyph: '✦', tag: 'AERIAL PET' };
+    case 'pet_mini_dragon':
+      return { primary: '#c084fc', secondary: '#18181b', glyph: '🐉', tag: 'AERIAL PET' };
+    case 'pet_cyber_drone':
+      return { primary: '#22d3ee', secondary: '#0f172a', glyph: '🤖', tag: 'AERIAL PET' };
+    case 'pet_phoenix_chick':
+      return { primary: '#f97316', secondary: '#7c2d12', glyph: '🔥', tag: 'AERIAL PET' };
+    case 'pet_mini_wolf':
+      return { primary: '#e2e8f0', secondary: '#7f1d1d', glyph: '🐺', tag: 'GROUND PET' };
+    case 'pet_arctic_fox':
+      return { primary: '#bae6fd', secondary: '#0f172a', glyph: '🦊', tag: 'GROUND PET' };
+    case 'pet_calico_cat':
+      return { primary: '#fb923c', secondary: '#292524', glyph: '🐱', tag: 'GROUND PET' };
+    case 'pet_mini_golem':
+      return { primary: '#cbd5e1', secondary: '#14532d', glyph: '🛡', tag: 'GROUND PET' };
     case 'stardust':
-      return { primary: '#38bdf8', secondary: '#fef08a', glyph: '✨', tag: 'STARDUST' };
+      return { primary: '#fde047', secondary: '#0c4a6e', glyph: '⭐', tag: 'STAR ORBIT' };
     case 'flame':
-      return { primary: '#f97316', secondary: '#ef4444', glyph: '🔥', tag: 'EMBER TRAIL' };
+      return { primary: '#f97316', secondary: '#ef4444', glyph: '🔥', tag: 'FIRE HELIX' };
     case 'hearts':
-      return { primary: '#fb7185', secondary: '#be123c', glyph: '💖', tag: 'LOVE AURA' };
+      return { primary: '#fb7185', secondary: '#be123c', glyph: '💖', tag: 'HEART HALO' };
     case 'portal':
-      return { primary: '#a855f7', secondary: '#3b0764', glyph: '🌀', tag: 'VOID RIFT' };
+      return { primary: '#a855f7', secondary: '#3b0764', glyph: '🌀', tag: 'VOID VORTEX' };
     case 'chroma':
-      return { primary: '#22d3ee', secondary: '#c084fc', glyph: '🌈', tag: 'CHROMA RUNES' };
+      return { primary: '#22d3ee', secondary: '#c084fc', glyph: '🔮', tag: 'CHROMA RUNES' };
     case 'snow':
-      return { primary: '#bae6fd', secondary: '#0284c7', glyph: '❄️', tag: 'ARCTIC SNOW' };
+      return { primary: '#bae6fd', secondary: '#0284c7', glyph: '❄️', tag: 'FROST FLURRY' };
+    case 'sakura_swirl':
+      return { primary: '#f472b6', secondary: '#831843', glyph: '🌸', tag: 'SAKURA SWIRL' };
+    case 'emerald_wisps':
+      return { primary: '#34d399', secondary: '#064e3b', glyph: '💚', tag: 'SPIRIT WISPS' };
+    case 'cyber_matrix':
+      return { primary: '#22d3ee', secondary: '#065f46', glyph: '⚡', tag: 'CYBER MATRIX' };
+    case 'lightning_storm':
+      return { primary: '#38bdf8', secondary: '#1e293b', glyph: '🌩', tag: 'STORM AURA' };
+    case 'solar_eclipse':
+      return { primary: '#fbbf24', secondary: '#18181b', glyph: '☀', tag: 'ECLIPSE' };
+    case 'celestial_nova':
+      return { primary: '#818cf8', secondary: '#1e1b4b', glyph: '🌌', tag: 'GALAXY NOVA' };
     case 'badge_star':
       return { primary: '#fbbf24', secondary: '#784808', glyph: '★', tag: 'STAR BADGE' };
     case 'badge_shield':

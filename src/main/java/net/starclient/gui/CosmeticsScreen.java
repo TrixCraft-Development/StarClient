@@ -220,7 +220,7 @@ public class CosmeticsScreen extends Screen {
         int pW = panelWidth();
 
         // Search Bar in top header
-        int searchW = 100;
+        int searchW = pW >= 540 ? 88 : 68;
         int searchH = 20;
         int searchX = pX + pW - searchW - 28;
         int searchY = pY + (HEADER_HEIGHT - searchH) / 2;
@@ -373,16 +373,16 @@ public class CosmeticsScreen extends Screen {
 
         // Category Tabs Bar
         CosmeticType[] types = CosmeticType.values();
-        String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "✨ Trails", "🏅 Badges", "⚙ Physics"};
+        String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "🐾 Pets", "✨ Auras", "🏅 Badges", "⚙ Physics"};
         int tabH = 20;
         int[] tabWidths = new int[types.length];
         for (int i = 0; i < types.length; i++) {
-            tabWidths[i] = this.font.width(shortTabNames[i]) + 8;
+            tabWidths[i] = this.font.width(shortTabNames[i]) + 6;
         }
 
-        int searchBoxW = 100;
+        int searchBoxW = pW >= 540 ? 88 : 68;
         int searchX = pX + pW - searchBoxW - 28;
-        int tabStartX = backBtnX + backBtnW + 8;
+        int tabStartX = backBtnX + backBtnW + 6;
         int curTabX = tabStartX;
         int tabY = pY + (HEADER_HEIGHT - tabH) / 2;
 
@@ -405,7 +405,7 @@ public class CosmeticsScreen extends Screen {
             int textColor = selected ? 0xFFFFFFFF : (hovered ? 0xFFF1F5F9 : 0xFF94A3B8);
             GuiRenderUtils.drawCenteredText(extractor, this.font, shortTabNames[i], curTabX + tw / 2, tabY + 5, textColor);
 
-            curTabX += tw + 3;
+            curTabX += tw + 2;
         }
 
         // Search Bar container & input
@@ -566,15 +566,23 @@ public class CosmeticsScreen extends Screen {
             fx += fw + 4;
         }
 
-        if (activeType == CosmeticType.TRAIL) {
-            int modeW = 86;
-            int modeH = filterH;
-            int modeX = x + width - modeW;
-            String curMode = cosmetics.getTrailMode();
-            boolean modeHover = isHovered(cardMouseX, cardMouseY, modeX, filterY, modeW, modeH);
-            GuiRenderUtils.fillRoundedRect(extractor, modeX, filterY, modeW, modeH, 3, modeHover ? menuAccentDark() : menuAccentAlpha(0x35));
-            GuiRenderUtils.drawRoundedOutline(extractor, modeX, filterY, modeW, modeH, 3, menuAccent());
+        if (activeType == CosmeticType.AURA) {
+            boolean hasEquippedAura = cosmetics.getEquippedAura() != null;
+            int unequipW = hasEquippedAura ? 58 : 0;
+            int modeW = 92;
+            int modeX = hasEquippedAura ? (x + width - modeW - unequipW - 4) : (x + width - modeW);
+            String curMode = cosmetics.getAuraMode();
+            boolean modeHover = isHovered(cardMouseX, cardMouseY, modeX, filterY, modeW, filterH);
+            GuiRenderUtils.fillRoundedRect(extractor, modeX, filterY, modeW, filterH, 3, modeHover ? menuAccentDark() : menuAccentAlpha(0x35));
+            GuiRenderUtils.drawRoundedOutline(extractor, modeX, filterY, modeW, filterH, 3, menuAccent());
             GuiRenderUtils.drawCenteredText(extractor, this.font, "⚡ " + curMode, modeX + modeW / 2, filterY + 5, 0xFFFFFFFF);
+            if (hasEquippedAura) {
+                int unequipX = x + width - unequipW;
+                boolean unequipHover = isHovered(cardMouseX, cardMouseY, unequipX, filterY, unequipW, filterH);
+                GuiRenderUtils.fillRoundedRect(extractor, unequipX, filterY, unequipW, filterH, 3, unequipHover ? 0x50EF4444 : menuSurface());
+                GuiRenderUtils.drawRoundedOutline(extractor, unequipX, filterY, unequipW, filterH, 3, unequipHover ? 0xFFEF4444 : menuBorder());
+                GuiRenderUtils.drawCenteredText(extractor, this.font, "✕ Off", unequipX + unequipW / 2, filterY + 5, unequipHover ? 0xFFFFFFFF : 0xFF94A3B8);
+            }
         } else {
             boolean hasEquippedInCat = hasEquippedItemInType(cosmetics, activeType);
             if (hasEquippedInCat) {
@@ -634,7 +642,8 @@ public class CosmeticsScreen extends Screen {
             case CAPE -> cosmetics.getEquippedCape() != null;
             case WINGS -> cosmetics.getEquippedWings() != null;
             case HEADWEAR -> cosmetics.getEquippedHeadwear() != null;
-            case TRAIL -> cosmetics.getEquippedTrail() != null;
+            case PET -> cosmetics.getEquippedPet() != null;
+            case AURA -> cosmetics.getEquippedAura() != null;
             case BADGE -> cosmetics.getEquippedBadge() != null;
             default -> false;
         };
@@ -696,12 +705,18 @@ public class CosmeticsScreen extends Screen {
             int hwX = previewBoxX + (previewBoxW - hwSize) / 2;
             int hwY = previewBoxY + (previewBoxH - hwSize) / 2;
             extractor.blit(headTex, hwX, hwY, hwX + hwSize, hwY + hwSize, 0.0f, 1.0f, 0.0f, 1.0f);
-        } else if (item.type() == CosmeticType.TRAIL) {
-            Identifier partTex = resolveParticleTexture(item.id());
-            int pSize = 18;
-            int pX = previewBoxX + (previewBoxW - pSize) / 2;
-            int pY = previewBoxY + (previewBoxH - pSize) / 2;
-            extractor.blit(partTex, pX, pY, pX + pSize, pY + pSize, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.PET) {
+            Identifier petTex = PresetCosmetics.getOrRegisterPet(item.id());
+            int petSize = 24;
+            int px = previewBoxX + (previewBoxW - petSize) / 2;
+            int py = previewBoxY + (previewBoxH - petSize) / 2;
+            extractor.blit(petTex, px, py, px + petSize, py + petSize, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.AURA) {
+            Identifier auraTex = PresetCosmetics.getOrRegisterAura(item.id());
+            int aSize = 24;
+            int aX = previewBoxX + (previewBoxW - aSize) / 2;
+            int aY = previewBoxY + (previewBoxH - aSize) / 2;
+            extractor.blit(auraTex, aX, aY, aX + aSize, aY + aSize, 0.0f, 1.0f, 0.0f, 1.0f);
         } else if (item.type() == CosmeticType.BADGE) {
             int bSize = 22;
             drawBadgeThumbnail(extractor, item.id(),
@@ -788,95 +803,159 @@ public class CosmeticsScreen extends Screen {
         }
     }
 
-    private static Identifier resolveParticleTexture(String trailId) {
-        return switch (trailId) {
-            case "stardust" -> Identifier.fromNamespaceAndPath("minecraft", "textures/particle/glitter_0.png");
-            case "hearts" -> Identifier.fromNamespaceAndPath("minecraft", "textures/particle/heart.png");
-            case "portal" -> Identifier.fromNamespaceAndPath("minecraft", "textures/particle/spark_0.png");
-            case "chroma" -> Identifier.fromNamespaceAndPath("minecraft", "textures/particle/enchanted_hit.png");
-            case "snow" -> Identifier.fromNamespaceAndPath("minecraft", "textures/particle/generic_0.png");
-            default -> Identifier.fromNamespaceAndPath("minecraft", "textures/particle/flame.png");
-        };
+    // --- PHYSICS SETTINGS PANEL ---
+
+    private int autoHideSectionY(int contentTopY, boolean hasWavePermission) {
+        return hasWavePermission ? (contentTopY + 206) : (contentTopY + 150);
     }
 
-    // --- PHYSICS SETTINGS PANEL ---
+    private int auraControlsSectionY(int contentTopY, boolean hasWavePermission) {
+        return autoHideSectionY(contentTopY, hasWavePermission) + 86;
+    }
 
     private void drawPhysicsPanel(GuiGraphicsExtractor extractor, CosmeticManager cosmetics,
                                   int x, int width, int topY, int bottomY, int mouseX, int mouseY) {
         boolean hasPermission = cosmetics.hasWavePhysicsPermission();
         Rank selfRank = StarClient.getInstance().getRankManager().getSelfRank();
 
-        if (!hasPermission) {
-            int cardH = 150;
-            GuiRenderUtils.fillRoundedRect(extractor, x, topY + 4, width, cardH, 8, menuSurface());
-            GuiRenderUtils.drawRoundedOutline(extractor, x, topY + 4, width, cardH, 8, 0x60F59E0B);
+        int viewH = Math.max(60, bottomY - topY);
+        int totalContentH = auraControlsSectionY(0, hasPermission) + 124;
+        double maxScroll = Math.max(0, totalContentH - viewH);
+        targetScroll = Math.clamp(targetScroll, 0.0, maxScroll);
+        scroll += (targetScroll - scroll) * 0.35;
+        if (Math.abs(targetScroll - scroll) < 0.1) scroll = targetScroll;
 
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "★ PREMIUM SUPPORTER FEATURE", x + width / 2, topY + 18, 0xFFF59E0B);
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "Multi-Segment Wavey Cape Physics", x + width / 2, topY + 34, 0xFFF8FAFC);
+        int scrollOff = (int) Math.round(scroll);
+        int cardW = maxScroll > 0 ? (width - 10) : width;
+        int effTopY = topY - scrollOff;
+        boolean insidePanel = mouseX >= x && mouseX <= x + cardW && mouseY >= topY && mouseY <= bottomY;
+        int effMouseX = insidePanel ? mouseX : -1000;
+        int effMouseY = insidePanel ? mouseY : -1000;
+
+        extractor.enableScissor(x - 2, topY, x + cardW + 2, bottomY);
+
+        if (!hasPermission) {
+            int cardH = 136;
+            GuiRenderUtils.fillRoundedRect(extractor, x, effTopY + 4, cardW, cardH, 8, menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, x, effTopY + 4, cardW, cardH, 8, 0x60F59E0B);
+
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "★ PREMIUM SUPPORTER FEATURE", x + cardW / 2, effTopY + 14, 0xFFF59E0B);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "Multi-Segment Wavey Cape Physics", x + cardW / 2, effTopY + 29, 0xFFF8FAFC);
 
             String d1 = "Fine-tune 16-segment aerodynamic wave speed,";
             String d2 = "running flap amplitude, and wind sway in real time.";
             String d3 = "Exclusively reserved for Star Client Premium supporters.";
-            GuiRenderUtils.drawCenteredText(extractor, this.font, d1, x + width / 2, topY + 56, 0xFF94A3B8);
-            GuiRenderUtils.drawCenteredText(extractor, this.font, d2, x + width / 2, topY + 68, 0xFF94A3B8);
-            GuiRenderUtils.drawCenteredText(extractor, this.font, d3, x + width / 2, topY + 82, 0xFFFCD34D);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, d1, x + cardW / 2, effTopY + 49, 0xFF94A3B8);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, d2, x + cardW / 2, effTopY + 61, 0xFF94A3B8);
+            GuiRenderUtils.drawCenteredText(extractor, this.font, d3, x + cardW / 2, effTopY + 75, 0xFFFCD34D);
 
             int rankBadgeW = 120;
-            int rankBadgeX = x + (width - rankBadgeW) / 2;
-            int rankBadgeY = topY + 108;
+            int rankBadgeX = x + (cardW - rankBadgeW) / 2;
+            int rankBadgeY = effTopY + 98;
             GuiRenderUtils.fillRoundedRect(extractor, rankBadgeX, rankBadgeY, rankBadgeW, 22, 4, menuBgDark());
             GuiRenderUtils.drawRoundedOutline(extractor, rankBadgeX, rankBadgeY, rankBadgeW, 22, 4, menuBorder());
             String rName = selfRank != null ? selfRank.getDisplayName() : "User";
             int rCol = selfRank != null ? (0xFF000000 | selfRank.getArgb()) : 0xFF38BDF8;
             GuiRenderUtils.drawCenteredText(extractor, this.font, "Your Rank: " + rName, rankBadgeX + rankBadgeW / 2, rankBadgeY + 6, rCol);
-            return;
+        } else {
+            int curY = effTopY + 4;
+            extractor.text(this.font, "WAVEY CAPE PHYSICS CONTROLS", x + 4, curY, menuAccent());
+            extractor.text(this.font, "Aerodynamic wave equations & atmospheric sway", x + 4, curY + 11, 0xFF94A3B8);
+            curY += 28;
+
+            // 1. Wave Speed Slider
+            float speed = cosmetics.getCapeWaveSpeed();
+            drawSlider(extractor, "Wave Flap Speed", String.format(Locale.ROOT, "%.1fx", speed),
+                    x, curY, cardW, (speed - 0.5f) / 2.0f);
+            curY += 42;
+
+            // 2. Wave Amplitude Slider
+            float amp = cosmetics.getCapeWaveAmplitude();
+            drawSlider(extractor, "Wave Flap Amplitude", String.format(Locale.ROOT, "%.1fx", amp),
+                    x, curY, cardW, (amp - 0.5f) / 2.0f);
+            curY += 42;
+
+            // 3. Wind Flutter Toggle Switch
+            boolean wind = cosmetics.isCapeWindSway();
+            drawToggleRow(extractor, "Atmospheric Wind Sway", "Natural subtle air turbulence",
+                    wind, x, curY, cardW, effMouseX, effMouseY);
+            curY += 36;
+
+            // Reset to Defaults Button
+            int rstW = 120;
+            int rstH = 20;
+            int rstX = x + 4;
+            boolean rstHover = isHovered(effMouseX, effMouseY, rstX, curY, rstW, rstH);
+            GuiRenderUtils.fillRoundedRect(extractor, rstX, curY, rstW, rstH, 4, rstHover ? menuSurfaceHover() : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, rstX, curY, rstW, rstH, 4, rstHover ? menuAccent() : menuBorder());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "↺ Reset Defaults", rstX + rstW / 2, curY + 5, rstHover ? 0xFFFFFFFF : 0xFF94A3B8);
         }
 
-        int curY = topY + 4;
-        extractor.text(this.font, "WAVEY CAPE PHYSICS CONTROLS", x + 4, curY, menuAccent());
-        extractor.text(this.font, "Aerodynamic wave equations & atmospheric sway", x + 4, curY + 12, 0xFF94A3B8);
-        curY += 32;
+        // Smart Anti-Clip Auto-Hide section (available for ALL ranks)
+        int ahY = autoHideSectionY(effTopY, hasPermission);
+        extractor.text(this.font, "SMART ARMOR & ELYTRA AUTO-HIDE", x + 4, ahY, menuAccent());
+        drawToggleRow(extractor, "Auto-Hide Headwear with Helmet", "Prevents clipping while wearing a helmet",
+                cosmetics.isAutoHideHelmetHeadwear(), x, ahY + 14, cardW, effMouseX, effMouseY);
+        drawToggleRow(extractor, "Auto-Hide Wings with Elytra", "Automatically hides 3D wings while wearing Elytra",
+                cosmetics.isAutoHideElytraWings(), x, ahY + 48, cardW, effMouseX, effMouseY);
 
-        // 1. Wave Speed Slider
-        float speed = cosmetics.getCapeWaveSpeed();
-        drawSlider(extractor, "Wave Flap Speed", String.format(Locale.ROOT, "%.1fx", speed),
-                x, curY, width, (speed - 0.5f) / 2.0f);
-        curY += 46;
+        // Aura Controls section (available for ALL ranks)
+        int auraY = auraControlsSectionY(effTopY, hasPermission);
+        extractor.text(this.font, "CUSTOM AURA CONTROLS", x + 4, auraY, menuAccent());
+        drawCycleRow(extractor, "Aura Trigger Mode", "When world & 3D aura particles emit",
+                cosmetics.getAuraMode(), x, auraY + 14, cardW, effMouseX, effMouseY);
+        drawCycleRow(extractor, "Aura Particle Density", "Particle count & orbit burst strength",
+                cosmetics.getAuraIntensity(), x, auraY + 48, cardW, effMouseX, effMouseY);
+        drawToggleRow(extractor, "Hide Aura in 1st-Person", "OFF shows peripheral ground-ring sparks at feet",
+                cosmetics.isHideAuraInFirstPerson(), x, auraY + 82, cardW, effMouseX, effMouseY);
 
-        // 2. Wave Amplitude Slider
-        float amp = cosmetics.getCapeWaveAmplitude();
-        drawSlider(extractor, "Wave Flap Amplitude", String.format(Locale.ROOT, "%.1fx", amp),
-                x, curY, width, (amp - 0.5f) / 2.0f);
-        curY += 46;
+        extractor.disableScissor();
 
-        // 3. Wind Flutter Toggle Switch
-        boolean wind = cosmetics.isCapeWindSway();
-        int toggleH = 30;
-        boolean toggleHover = isHovered(mouseX, mouseY, x, curY, width, toggleH);
-        GuiRenderUtils.fillRoundedRect(extractor, x, curY, width, toggleH, 4, toggleHover ? menuSurfaceHover() : menuSurface());
-        GuiRenderUtils.drawRoundedOutline(extractor, x, curY, width, toggleH, 4, wind ? menuAccent() : menuBorder());
-        extractor.text(this.font, "Atmospheric Wind Sway", x + 8, curY + 5, 0xFFF8FAFC);
-        extractor.text(this.font, "Natural subtle air turbulence", x + 8, curY + 16, 0xFF64748B);
+        if (maxScroll > 0) {
+            int sbX = x + width - 4;
+            int sbW = 3;
+            int sbH = Math.max(18, (int) ((double) viewH / totalContentH * viewH));
+            int sbY = topY + (int) ((scroll / maxScroll) * (viewH - sbH));
+            GuiRenderUtils.fillRoundedRect(extractor, sbX, topY, sbW, viewH, 1, 0x18FFFFFF);
+            GuiRenderUtils.fillRoundedRect(extractor, sbX, sbY, sbW, sbH, 1, menuAccent());
+        }
+    }
+
+    private void drawCycleRow(GuiGraphicsExtractor extractor, String title, String subtitle, String value,
+                              int x, int y, int width, int mouseX, int mouseY) {
+        int rowH = 29;
+        boolean hover = isHovered(mouseX, mouseY, x, y, width, rowH);
+        GuiRenderUtils.fillRoundedRect(extractor, x, y, width, rowH, 4, hover ? menuSurfaceHover() : menuSurface());
+        GuiRenderUtils.drawRoundedOutline(extractor, x, y, width, rowH, 4, hover ? menuAccent() : menuBorder());
+        extractor.text(this.font, title, x + 8, y + 4, 0xFFF8FAFC);
+        extractor.text(this.font, GuiRenderUtils.truncate(this.font, subtitle, width - 92), x + 8, y + 15, 0xFF64748B);
+
+        int pillW = Math.max(58, this.font.width(value) + 14);
+        int pillH = 16;
+        int pillX = x + width - pillW - 8;
+        int pillY = y + (rowH - pillH) / 2;
+        GuiRenderUtils.fillRoundedRect(extractor, pillX, pillY, pillW, pillH, 4, menuAccentAlpha(0x38));
+        GuiRenderUtils.drawRoundedOutline(extractor, pillX, pillY, pillW, pillH, 4, menuAccent());
+        GuiRenderUtils.drawCenteredText(extractor, this.font, value, pillX + pillW / 2, pillY + 4, 0xFFFFFFFF);
+    }
+
+    private void drawToggleRow(GuiGraphicsExtractor extractor, String title, String subtitle, boolean enabled,
+                               int x, int y, int width, int mouseX, int mouseY) {
+        int toggleH = 29;
+        boolean toggleHover = isHovered(mouseX, mouseY, x, y, width, toggleH);
+        GuiRenderUtils.fillRoundedRect(extractor, x, y, width, toggleH, 4, toggleHover ? menuSurfaceHover() : menuSurface());
+        GuiRenderUtils.drawRoundedOutline(extractor, x, y, width, toggleH, 4, enabled ? menuAccent() : menuBorder());
+        extractor.text(this.font, title, x + 8, y + 4, 0xFFF8FAFC);
+        extractor.text(this.font, GuiRenderUtils.truncate(this.font, subtitle, width - 58), x + 8, y + 15, 0xFF64748B);
 
         int pillW = 36;
         int pillH = 16;
         int pillX = x + width - pillW - 8;
-        int pillY = curY + (toggleH - pillH) / 2;
-        int pillBg = wind ? menuAccent() : 0xFF334155;
+        int pillY = y + (toggleH - pillH) / 2;
+        int pillBg = enabled ? menuAccent() : 0xFF334155;
         GuiRenderUtils.fillRoundedRect(extractor, pillX, pillY, pillW, pillH, 8, pillBg);
-        int thumbX = wind ? pillX + pillW - 14 : pillX + 2;
+        int thumbX = enabled ? pillX + pillW - 14 : pillX + 2;
         GuiRenderUtils.fillRoundedRect(extractor, thumbX, pillY + 2, 12, 12, 6, 0xFFFFFFFF);
-
-        curY += toggleH + 14;
-
-        // Reset to Defaults Button
-        int rstW = 120;
-        int rstH = 22;
-        int rstX = x + 4;
-        boolean rstHover = isHovered(mouseX, mouseY, rstX, curY, rstW, rstH);
-        GuiRenderUtils.fillRoundedRect(extractor, rstX, curY, rstW, rstH, 4, rstHover ? menuSurfaceHover() : menuSurface());
-        GuiRenderUtils.drawRoundedOutline(extractor, rstX, curY, rstW, rstH, 4, rstHover ? menuAccent() : menuBorder());
-        GuiRenderUtils.drawCenteredText(extractor, this.font, "↺ Reset Defaults", rstX + rstW / 2, curY + 6, rstHover ? 0xFFFFFFFF : 0xFF94A3B8);
     }
 
     private void drawSlider(GuiGraphicsExtractor extractor, String label, String valueStr,
@@ -1180,7 +1259,8 @@ public class CosmeticsScreen extends Screen {
         if (cosmetics.getEquippedCape() != null) sb.append("✦ Cape ");
         if (cosmetics.getEquippedWings() != null) sb.append("★ Wings ");
         if (cosmetics.getEquippedHeadwear() != null) sb.append("👑 Head ");
-        if (cosmetics.getEquippedTrail() != null) sb.append("✨ Trail ");
+        if (cosmetics.getEquippedPet() != null) sb.append("🐾 Pet ");
+        if (cosmetics.getEquippedAura() != null) sb.append("✨ Aura ");
         if (cosmetics.getEquippedBadge() != null) sb.append("🏅 Badge ");
         return !sb.isEmpty() ? sb.toString().trim() : "None equipped";
     }
@@ -1245,9 +1325,12 @@ public class CosmeticsScreen extends Screen {
         } else if (item.type() == CosmeticType.HEADWEAR) {
             Identifier tex = PresetCosmetics.getOrRegisterHeadwear(item.id());
             extractor.blit(tex, thumbX + 6, thumbY + 7, thumbX + 28, thumbY + 29, 0.0f, 1.0f, 0.0f, 1.0f);
-        } else if (item.type() == CosmeticType.TRAIL) {
-            Identifier tex = resolveParticleTexture(item.id());
-            extractor.blit(tex, thumbX + 8, thumbY + 9, thumbX + 26, thumbY + 27, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.PET) {
+            Identifier tex = PresetCosmetics.getOrRegisterPet(item.id());
+            extractor.blit(tex, thumbX + 5, thumbY + 6, thumbX + 29, thumbY + 30, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (item.type() == CosmeticType.AURA) {
+            Identifier tex = PresetCosmetics.getOrRegisterAura(item.id());
+            extractor.blit(tex, thumbX + 5, thumbY + 6, thumbX + 29, thumbY + 30, 0.0f, 1.0f, 0.0f, 1.0f);
         } else if (item.type() == CosmeticType.BADGE) {
             drawBadgeThumbnail(extractor, item.id(), thumbX + 7, thumbY + 8, 20);
         }
@@ -1560,7 +1643,7 @@ public class CosmeticsScreen extends Screen {
             }
 
             // Search clear '✕' button
-            int searchBoxW = 100;
+            int searchBoxW = pW >= 540 ? 88 : 68;
             int searchH = 20;
             int searchX = pX + pW - searchBoxW - 28;
             int searchY = pY + (HEADER_HEIGHT - searchH) / 2;
@@ -1576,13 +1659,13 @@ public class CosmeticsScreen extends Screen {
 
             // Category Tabs
             CosmeticType[] types = CosmeticType.values();
-            String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "✨ Trails", "🏅 Badges", "⚙ Physics"};
+            String[] shortTabNames = {"✦ Capes", "★ Wings", "👑 Head", "🐾 Pets", "✨ Auras", "🏅 Badges", "⚙ Physics"};
             int tabH = 20;
             int[] tabWidths = new int[types.length];
             for (int i = 0; i < types.length; i++) {
-                tabWidths[i] = this.font.width(shortTabNames[i]) + 8;
+                tabWidths[i] = this.font.width(shortTabNames[i]) + 6;
             }
-            int curTabX = backBtnX + backBtnW + 8;
+            int curTabX = backBtnX + backBtnW + 6;
             int tabY = pY + (HEADER_HEIGHT - tabH) / 2;
 
             for (int i = 0; i < types.length; i++) {
@@ -1594,7 +1677,7 @@ public class CosmeticsScreen extends Screen {
                     this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                     return true;
                 }
-                curTabX += tw + 3;
+                curTabX += tw + 2;
             }
 
             // 2. Stage Click & Controls
@@ -1657,7 +1740,7 @@ public class CosmeticsScreen extends Screen {
                 int botY = contentBottom();
 
                 if (activeType == CosmeticType.PHYSICS) {
-                    if (handlePhysicsClick(cosmetics, libX, libW, topY, mx, my)) return true;
+                    if (handlePhysicsClick(cosmetics, libX, libW, topY, botY, mx, my)) return true;
                 } else {
                     if (handleLibraryClick(cosmetics, libX, libW, topY, botY, mx, my)) return true;
                 }
@@ -1941,16 +2024,28 @@ public class CosmeticsScreen extends Screen {
             fx += fw + 4;
         }
 
-        if (activeType == CosmeticType.TRAIL) {
-            int modeW = 86;
-            int modeX = x + width - modeW;
+        if (activeType == CosmeticType.AURA) {
+            boolean hasEquippedAura = cosmetics.getEquippedAura() != null;
+            int unequipW = hasEquippedAura ? 58 : 0;
+            int modeW = 92;
+            int modeX = hasEquippedAura ? (x + width - modeW - unequipW - 4) : (x + width - modeW);
             if (isHovered(mx, my, modeX, filterY, modeW, filterH)) {
-                String cur = cosmetics.getTrailMode();
-                if ("Always".equals(cur)) cosmetics.setTrailMode("Only Sprinting");
-                else if ("Only Sprinting".equals(cur)) cosmetics.setTrailMode("Only Airborne");
-                else cosmetics.setTrailMode("Always");
+                String cur = cosmetics.getAuraMode();
+                if ("Always".equals(cur)) cosmetics.setAuraMode("Only Moving");
+                else if ("Only Moving".equals(cur)) cosmetics.setAuraMode("Only Sprinting");
+                else cosmetics.setAuraMode("Always");
+                this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 StarClient.getInstance().getConfigManager().saveConfig();
                 return true;
+            }
+            if (hasEquippedAura) {
+                int unequipX = x + width - unequipW;
+                if (isHovered(mx, my, unequipX, filterY, unequipW, filterH)) {
+                    unequipActiveCategory(cosmetics);
+                    this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 0.9F));
+                    StarClient.getInstance().getConfigManager().saveConfig();
+                    return true;
+                }
             }
         } else {
             if (hasEquippedItemInType(cosmetics, activeType)) {
@@ -2033,6 +2128,9 @@ public class CosmeticsScreen extends Screen {
             if (Math.abs(previewYaw % 360.0f) < 25.0f) {
                 previewYaw = 155.0f;
             }
+        } else if (item.type() == CosmeticType.PET) {
+            // Face front-ish angled toward viewer so pet beside player is clearly visible
+            previewYaw = -20.0f;
         }
     }
 
@@ -2057,7 +2155,8 @@ public class CosmeticsScreen extends Screen {
             case CAPE -> cosmetics.setEquippedCape(item.id());
             case WINGS -> cosmetics.setEquippedWings(item.id());
             case HEADWEAR -> cosmetics.setEquippedHeadwear(item.id());
-            case TRAIL -> cosmetics.setEquippedTrail(item.id());
+            case PET -> cosmetics.setEquippedPet(item.id());
+            case AURA -> cosmetics.setEquippedAura(item.id());
             case BADGE -> cosmetics.setEquippedBadge(item.id());
             default -> {}
         }
@@ -2071,7 +2170,8 @@ public class CosmeticsScreen extends Screen {
             case CAPE -> cosmetics.setEquippedCape(null);
             case WINGS -> cosmetics.setEquippedWings(null);
             case HEADWEAR -> cosmetics.setEquippedHeadwear(null);
-            case TRAIL -> cosmetics.setEquippedTrail(null);
+            case PET -> cosmetics.setEquippedPet(null);
+            case AURA -> cosmetics.setEquippedAura(null);
             case BADGE -> cosmetics.setEquippedBadge(null);
             default -> {}
         }
@@ -2088,7 +2188,8 @@ public class CosmeticsScreen extends Screen {
             case CAPE -> cosmetics.setEquippedCape(newId);
             case WINGS -> cosmetics.setEquippedWings(newId);
             case HEADWEAR -> cosmetics.setEquippedHeadwear(newId);
-            case TRAIL -> cosmetics.setEquippedTrail(newId);
+            case PET -> cosmetics.setEquippedPet(newId);
+            case AURA -> cosmetics.setEquippedAura(newId);
             case BADGE -> cosmetics.setEquippedBadge(newId);
             default -> {}
         }
@@ -2103,17 +2204,64 @@ public class CosmeticsScreen extends Screen {
             case CAPE -> item.id().equalsIgnoreCase(cosmetics.getEquippedCape());
             case WINGS -> item.id().equalsIgnoreCase(cosmetics.getEquippedWings());
             case HEADWEAR -> item.id().equalsIgnoreCase(cosmetics.getEquippedHeadwear());
-            case TRAIL -> item.id().equalsIgnoreCase(cosmetics.getEquippedTrail());
+            case PET -> item.id().equalsIgnoreCase(cosmetics.getEquippedPet());
+            case AURA -> item.id().equalsIgnoreCase(cosmetics.getEquippedAura());
             case BADGE -> item.id().equalsIgnoreCase(cosmetics.getEquippedBadge());
             default -> false;
         };
     }
 
-    private boolean handlePhysicsClick(CosmeticManager cosmetics, int x, int width, int topY,
+    private boolean handlePhysicsClick(CosmeticManager cosmetics, int x, int width, int topY, int bottomY,
                                        double mx, double my) {
-        if (!cosmetics.hasWavePhysicsPermission()) return false;
+        if (my < topY || my > bottomY) return false;
+        boolean hasPermission = cosmetics.hasWavePhysicsPermission();
+        int effTopY = topY - (int) Math.round(scroll);
+        int ahY = autoHideSectionY(effTopY, hasPermission);
 
-        int curY = topY + 36;
+        // Smart Auto-Hide Toggles (accessible for all ranks)
+        if (isHovered(mx, my, x, ahY + 14, width, 29)) {
+            cosmetics.setAutoHideHelmetHeadwear(!cosmetics.isAutoHideHelmetHeadwear());
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            StarClient.getInstance().getConfigManager().saveConfig();
+            return true;
+        }
+        if (isHovered(mx, my, x, ahY + 48, width, 29)) {
+            cosmetics.setAutoHideElytraWings(!cosmetics.isAutoHideElytraWings());
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            StarClient.getInstance().getConfigManager().saveConfig();
+            return true;
+        }
+
+        // Custom Aura Controls (accessible for all ranks)
+        int auraY = auraControlsSectionY(effTopY, hasPermission);
+        if (isHovered(mx, my, x, auraY + 14, width, 29)) {
+            String cur = cosmetics.getAuraMode();
+            if ("Always".equals(cur)) cosmetics.setAuraMode("Only Moving");
+            else if ("Only Moving".equals(cur)) cosmetics.setAuraMode("Only Sprinting");
+            else cosmetics.setAuraMode("Always");
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            StarClient.getInstance().getConfigManager().saveConfig();
+            return true;
+        }
+        if (isHovered(mx, my, x, auraY + 48, width, 29)) {
+            String cur = cosmetics.getAuraIntensity();
+            if ("Low".equals(cur)) cosmetics.setAuraIntensity("Normal");
+            else if ("Normal".equals(cur)) cosmetics.setAuraIntensity("High");
+            else cosmetics.setAuraIntensity("Low");
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            StarClient.getInstance().getConfigManager().saveConfig();
+            return true;
+        }
+        if (isHovered(mx, my, x, auraY + 82, width, 29)) {
+            cosmetics.setHideAuraInFirstPerson(!cosmetics.isHideAuraInFirstPerson());
+            this.minecraft.getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            StarClient.getInstance().getConfigManager().saveConfig();
+            return true;
+        }
+
+        if (!hasPermission) return false;
+
+        int curY = effTopY + 32;
 
         // Wave Speed slider
         if (isHovered(mx, my, x + 4, curY + 10, width - 8, 14)) {
@@ -2121,7 +2269,7 @@ public class CosmeticsScreen extends Screen {
             updateSpeedSlider(cosmetics, x, width, mx);
             return true;
         }
-        curY += 46;
+        curY += 42;
 
         // Wave Amplitude slider
         if (isHovered(mx, my, x + 4, curY + 10, width - 8, 14)) {
@@ -2129,18 +2277,18 @@ public class CosmeticsScreen extends Screen {
             updateAmpSlider(cosmetics, x, width, mx);
             return true;
         }
-        curY += 46;
+        curY += 42;
 
         // Wind Sway toggle
-        if (isHovered(mx, my, x, curY, width, 30)) {
+        if (isHovered(mx, my, x, curY, width, 29)) {
             cosmetics.setCapeWindSway(!cosmetics.isCapeWindSway());
             StarClient.getInstance().getConfigManager().saveConfig();
             return true;
         }
-        curY += 44;
+        curY += 36;
 
         // Reset to Defaults
-        if (isHovered(mx, my, x + 4, curY, 120, 22)) {
+        if (isHovered(mx, my, x + 4, curY, 120, 20)) {
             cosmetics.setCapeWaveSpeed(1.0f);
             cosmetics.setCapeWaveAmplitude(1.0f);
             cosmetics.setCapeWindSway(true);

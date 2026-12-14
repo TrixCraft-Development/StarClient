@@ -644,6 +644,26 @@ public class ClickGuiScreen extends Screen {
             GuiRenderUtils.fillRoundedRect(extractor, passX, docY, passW, docH, 4, passHov ? menuSurfaceHover() : menuSurface());
             GuiRenderUtils.drawRoundedOutline(extractor, passX, docY, passW, docH, 4, passHov ? 0xFFFBBF24 : menuBorder());
             GuiRenderUtils.drawCenteredText(extractor, this.font, passLabel, passX + passW / 2, docY + 4, passHov ? 0xFFFDE68A : 0xFFE2E8F0);
+
+            int kbConflicts = KeybindMapScreen.countConflictingKeys();
+            String kbLabel = kbConflicts > 0 ? ("⌨ Keybinds (" + kbConflicts + ")") : "⌨ Keybinds";
+            int kbW = GuiRenderUtils.textWidth(this.font, kbLabel) + 14;
+            int kbX = passX - kbW - 6;
+            boolean kbHov = isHovered(mouseX, mouseY, kbX, docY, kbW, docH);
+            GuiRenderUtils.fillRoundedRect(extractor, kbX, docY, kbW, docH, 4,
+                    kbConflicts > 0 ? (kbHov ? 0x44EF4444 : 0x26EF4444) : (kbHov ? menuSurfaceHover() : menuSurface()));
+            GuiRenderUtils.drawRoundedOutline(extractor, kbX, docY, kbW, docH, 4,
+                    kbConflicts > 0 ? 0xFFEF4444 : (kbHov ? menuAccent() : menuBorder()));
+            GuiRenderUtils.drawCenteredText(extractor, this.font, kbLabel, kbX + kbW / 2, docY + 4,
+                    kbConflicts > 0 ? 0xFFFCA5A5 : (kbHov ? menuAccent() : 0xFFE2E8F0));
+
+            String wizLabel = "✨ Setup";
+            int wizW = GuiRenderUtils.textWidth(this.font, wizLabel) + 14;
+            int wizX = kbX - wizW - 6;
+            boolean wizHov = isHovered(mouseX, mouseY, wizX, docY, wizW, docH);
+            GuiRenderUtils.fillRoundedRect(extractor, wizX, docY, wizW, docH, 4, wizHov ? menuSurfaceHover() : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, wizX, docY, wizW, docH, 4, wizHov ? menuAccent() : menuBorder());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, wizLabel, wizX + wizW / 2, docY + 4, wizHov ? menuAccent() : 0xFFE2E8F0);
         } else if (isProfilesView()) {
             ProfileManager pm = StarClient.getInstance().getProfileManager();
             ClientProfile act = pm != null ? pm.getActiveProfile() : null;
@@ -1880,6 +1900,22 @@ public class ClickGuiScreen extends Screen {
             if (isHovered(mouseX, mouseY, passX, docY, passW, 15)) {
                 Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 Minecraft.getInstance().gui.setScreen(new StarPassScreen(this));
+                return true;
+            }
+            int kbConflicts = KeybindMapScreen.countConflictingKeys();
+            String kbLabel = kbConflicts > 0 ? ("⌨ Keybinds (" + kbConflicts + ")") : "⌨ Keybinds";
+            int kbW = GuiRenderUtils.textWidth(this.font, kbLabel) + 14;
+            int kbX = passX - kbW - 6;
+            if (isHovered(mouseX, mouseY, kbX, docY, kbW, 15)) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new KeybindMapScreen(this));
+                return true;
+            }
+            int wizW = GuiRenderUtils.textWidth(this.font, "✨ Setup") + 14;
+            int wizX = kbX - wizW - 6;
+            if (isHovered(mouseX, mouseY, wizX, docY, wizW, 15)) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new OnboardingWizardScreen(this));
                 return true;
             }
         }

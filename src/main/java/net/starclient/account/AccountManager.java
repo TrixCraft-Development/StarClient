@@ -15,6 +15,7 @@ import com.mojang.authlib.services.ProfileResult;
 //?} else {
 import com.mojang.authlib.yggdrasil.ProfileResult;
 //?}
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;
@@ -47,19 +48,33 @@ public final class AccountManager {
     private final List<MinecraftAccount> accounts = new ArrayList<>();
     private final Map<String, ResolvableProfile> skinProfileCache = new ConcurrentHashMap<>();
     private boolean initialCaptured;
+    private volatile boolean loaded;
     private volatile String statusMessage = "";
 
     public AccountManager() {
-        File dir = new File(Minecraft.getInstance().gameDirectory, StarClient.CONFIG_FOLDER);
+        this(false);
+    }
+
+    public AccountManager(boolean deferLoad) {
+        File dir = new File(FabricLoader.getInstance().getGameDir().toFile(), StarClient.CONFIG_FOLDER);
         if (!dir.exists()) {
             dir.mkdirs();
         }
         this.accountsFile = new File(dir, "accounts.json");
         this.gson = new GsonBuilder().setPrettyPrinting().create();
-        load();
+        if (!deferLoad) {
+            load();
+        }
+    }
+
+    public void ensureLoaded() {
+        if (!loaded) {
+            load();
+        }
     }
 
     public synchronized void ensureInitialAccountCaptured() {
+        ensureLoaded();
         if (initialCaptured) {
             return;
         }
@@ -251,42 +266,46 @@ public final class AccountManager {
 
     public synchronized void load() {
         accounts.clear();
-        if (!accountsFile.exists()) {
-            return;
-        }
-        try (FileReader reader = new FileReader(accountsFile, StandardCharsets.UTF_8)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-            if (!root.has("accounts") || !root.get("accounts").isJsonArray()) {
+        try {
+            if (!accountsFile.exists()) {
                 return;
             }
-            JsonArray arr = root.getAsJsonArray("accounts");
-            for (JsonElement elem : arr) {
-                if (!elem.isJsonObject()) continue;
-                JsonObject obj = elem.getAsJsonObject();
-                String typeStr = obj.has("type") ? obj.get("type").getAsString() : "OFFLINE";
-                String username = obj.has("username") ? obj.get("username").getAsString() : "";
-                String uuidStr = obj.has("uuid") ? obj.get("uuid").getAsString() : "";
-                String accessToken = obj.has("accessToken") ? obj.get("accessToken").getAsString() : "";
-                String refreshToken = obj.has("refreshToken") ? obj.get("refreshToken").getAsString() : "";
-                String clientId = obj.has("clientId") ? obj.get("clientId").getAsString() : "";
-                if (username.isBlank()) continue;
-
-                UUID uuid;
-                try {
-                    uuid = uuidStr.isBlank()
-                            ? UUIDUtil.createOfflinePlayerUUID(username)
-                            : UUID.fromString(uuidStr);
-                } catch (IllegalArgumentException ex) {
-                    uuid = UUIDUtil.createOfflinePlayerUUID(username);
+            try (FileReader reader = new FileReader(accountsFile, StandardCharsets.UTF_8)) {
+                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                if (!root.has("accounts") || !root.get("accounts").isJsonArray()) {
+                    return;
                 }
+                JsonArray arr = root.getAsJsonArray("accounts");
+                for (JsonElement elem : arr) {
+                    if (!elem.isJsonObject()) continue;
+                    JsonObject obj = elem.getAsJsonObject();
+                    String typeStr = obj.has("type") ? obj.get("type").getAsString() : "OFFLINE";
+                    String username = obj.has("username") ? obj.get("username").getAsString() : "";
+                    String uuidStr = obj.has("uuid") ? obj.get("uuid").getAsString() : "";
+                    String accessToken = obj.has("accessToken") ? obj.get("accessToken").getAsString() : "";
+                    String refreshToken = obj.has("refreshToken") ? obj.get("refreshToken").getAsString() : "";
+                    String clientId = obj.has("clientId") ? obj.get("clientId").getAsString() : "";
+                    if (username.isBlank()) continue;
 
-                MinecraftAccount.AccountType type = "MICROSOFT".equalsIgnoreCase(typeStr)
-                        ? MinecraftAccount.AccountType.MICROSOFT
-                        : MinecraftAccount.AccountType.OFFLINE;
-                accounts.add(new MinecraftAccount(type, username, uuid, accessToken, refreshToken, clientId, false));
+                    UUID uuid;
+                    try {
+                        uuid = uuidStr.isBlank()
+                                ? UUIDUtil.createOfflinePlayerUUID(username)
+                                : UUID.fromString(uuidStr);
+                    } catch (IllegalArgumentException ex) {
+                        uuid = UUIDUtil.createOfflinePlayerUUID(username);
+                    }
+
+                    MinecraftAccount.AccountType type = "MICROSOFT".equalsIgnoreCase(typeStr)
+                            ? MinecraftAccount.AccountType.MICROSOFT
+                            : MinecraftAccount.AccountType.OFFLINE;
+                    accounts.add(new MinecraftAccount(type, username, uuid, accessToken, refreshToken, clientId, false));
+                }
+            } catch (Exception e) {
+                StarClient.LOGGER.error("Failed to load accounts.json", e);
             }
-        } catch (Exception e) {
-            StarClient.LOGGER.error("Failed to load accounts.json", e);
+        } finally {
+            loaded = true;
         }
     }
 

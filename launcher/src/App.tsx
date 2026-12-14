@@ -1,5 +1,15 @@
 import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, AlertTriangle, Cpu, Play, Users, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpCircle,
+  Cpu,
+  ExternalLink,
+  Play,
+  ShieldAlert,
+  Users,
+  X,
+} from 'lucide-react';
 import { launcherApi } from './api/tauri';
 import { AccountsView } from './components/AccountsView';
 import { ConsoleView } from './components/ConsoleView';
@@ -21,11 +31,13 @@ import type {
   JavaRuntime,
   LauncherSettings,
   LaunchProgressEvent,
+  ModCompatIssue,
   NavTab,
   Profile,
   RunningInstanceState,
   StartupTiming,
   SystemInfo,
+  UpdateCheckResult,
 } from './types/launcher';
 import { getRankColorTheme } from './utils/cosmeticArt';
 
@@ -80,6 +92,8 @@ export function App() {
     downloadConcurrency: 10,
     devBuildLibsDir: null,
     autoSyncDevStarclient: true,
+    updateManifestUrl: null,
+    autoCheckUpdates: true,
   });
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [devJar, setDevJar] = useState<DevJarInfo | null>(null);
@@ -102,6 +116,16 @@ export function App() {
     profile: Profile;
     quickPlayServer: string | null;
   } | null>(null);
+
+  const [pendingCompatWarning, setPendingCompatWarning] = useState<{
+    profile: Profile;
+    quickPlayServer: string | null;
+    issues: ModCompatIssue[];
+  } | null>(null);
+  const [disablingCompat, setDisablingCompat] = useState(false);
+
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
 
   const [ramWarning, setRamWarning] = useState<{
     profile: Profile;
@@ -130,7 +154,19 @@ export function App() {
     Promise.all([
       refreshProfiles(),
       launcherApi.getAccounts().then(setAccounts),
-      launcherApi.getSettings().then(setSettings),
+      launcherApi.getSettings().then((loadedSettings) => {
+        setSettings(loadedSettings);
+        if (loadedSettings.autoCheckUpdates !== false) {
+          launcherApi
+            .checkForUpdates(null)
+            .then((res) => {
+              if (res.launcherUpdateAvailable || res.modUpdateAvailable) {
+                setUpdateInfo(res);
+              }
+            })
+            .catch(() => {});
+        }
+      }),
       launcherApi.getSystemInfo().then(setSystemInfo),
       launcherApi.getDevJarInfo().then(setDevJar),
       refreshJava(),
@@ -374,21 +410,39 @@ export function App() {
     [runningInstances, systemInfo, executeLaunch],
   );
 
+  const proceedAfterCompat = useCallback(
+    (profile: Profile, quickPlayServer: string | null) => {
+      // Pop up Account Picker when launching another instance while >=1 is running and multiple accounts exist
+      if (runningInstances.length > 0 && accounts.length > 1) {
+        setPendingAccountPick({ profile, quickPlayServer });
+        return;
+      }
+
+      checkRamAndLaunch(profile, activeAccount?.uuid ?? null, quickPlayServer);
+    },
+    [runningInstances.length, accounts.length, activeAccount?.uuid, checkRamAndLaunch],
+  );
+
   const handleRequestLaunch = useCallback(
-    (profileId: string, quickPlayServer?: string | null) => {
+    async (profileId: string, quickPlayServer?: string | null) => {
       const profile = profiles.find((p) => p.id === profileId);
       if (!profile) return;
       const srv = quickPlayServer ?? null;
 
-      // Pop up Account Picker when launching another instance while >=1 is running and multiple accounts exist
-      if (runningInstances.length > 0 && accounts.length > 1) {
-        setPendingAccountPick({ profile, quickPlayServer: srv });
-        return;
+      try {
+        const report = await launcherApi.inspectModCompatibility(profileId);
+        const errors = report.issues.filter((i) => i.severity === 'error');
+        if (errors.length > 0) {
+          setPendingCompatWarning({ profile, quickPlayServer: srv, issues: errors });
+          return;
+        }
+      } catch {
+        // Non-fatal: continue launch if compat check fails unexpectedly
       }
 
-      checkRamAndLaunch(profile, activeAccount?.uuid ?? null, srv);
+      proceedAfterCompat(profile, srv);
     },
-    [profiles, runningInstances.length, accounts.length, activeAccount?.uuid, checkRamAndLaunch],
+    [profiles, proceedAfterCompat],
   );
 
   const anyProgress = Object.values(launchProgressByProfile)[0] ?? null;
@@ -405,6 +459,70 @@ export function App() {
 
       <main className="flex-1 min-w-0 h-screen overflow-y-auto flex flex-col relative">
         <ViewErrorBoundary viewKey={activeTab}>
+          {updateInfo &&
+            !updateBannerDismissed &&
+            (updateInfo.launcherUpdateAvailable || updateInfo.modUpdateAvailable) && (
+              <div className="mx-7 mt-5 px-4 py-3 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-100 text-xs flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ArrowUpCircle className="w-4 h-4 text-sky-300 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="font-bold text-white">
+                      {updateInfo.launcherUpdateAvailable
+                        ? `Launcher v${updateInfo.latestLauncherVersion} available`
+                        : `Star Client mod update ready (${updateInfo.latestModLabel})`}
+                    </span>
+                    <span className="text-slate-300 ml-2">{updateInfo.note}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {updateInfo.modUpdateAvailable &&
+                    updateInfo.latestModSource &&
+                    activeProfile &&
+                    !runningProfileIds.has(activeProfile.id) && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            await launcherApi.applyStarclientModUpdate(
+                              activeProfile.id,
+                              updateInfo.latestModSource!,
+                            );
+                            const refreshed = await launcherApi.checkForUpdates(activeProfile.id);
+                            setUpdateInfo(refreshed);
+                          } catch (e) {
+                            setErrorBanner(String(e));
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer"
+                      >
+                        Update Mod Now
+                      </button>
+                    )}
+                  {updateInfo.launcherUpdateAvailable && updateInfo.launcherDownloadUrl && (
+                    <button
+                      onClick={() => launcherApi.openExternalUrl(updateInfo.launcherDownloadUrl!)}
+                      className="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Download
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setActiveTab('settings')}
+                    className="px-2.5 py-1 rounded-lg surface-subtle text-[11px] font-semibold text-slate-200 cursor-pointer"
+                  >
+                    Details
+                  </button>
+                  <button
+                    onClick={() => setUpdateBannerDismissed(true)}
+                    className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                    title="Dismiss"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
           {errorBanner && (
             <div className="mx-7 mt-5 px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
@@ -494,6 +612,7 @@ export function App() {
               isProfileRunning={
                 activeProfile ? runningProfileIds.has(activeProfile.id) : false
               }
+              onProfileImported={refreshProfiles}
               onError={setErrorBanner}
             />
           )}
@@ -580,11 +699,19 @@ export function App() {
               settings={settings}
               systemInfo={systemInfo}
               devJar={devJar}
+              activeProfile={activeProfile}
+              isActiveProfileRunning={
+                activeProfile ? runningProfileIds.has(activeProfile.id) : false
+              }
               javaRuntimes={javaRuntimes}
               progress={anyProgress}
               onSettingsSaved={async (next) => {
                 setSettings(next);
                 setDevJar(await launcherApi.getDevJarInfo());
+              }}
+              onUpdateCheckResult={(res) => {
+                setUpdateInfo(res);
+                setUpdateBannerDismissed(false);
               }}
               onRefreshJava={refreshJava}
               onError={setErrorBanner}
@@ -601,6 +728,95 @@ export function App() {
           onProfilesChanged={refreshProfiles}
           onError={(msg) => setErrorBanner(msg)}
         />
+      )}
+
+      {pendingCompatWarning && (
+        <div
+          onClick={() => setPendingCompatWarning(null)}
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-card rounded-2xl w-full max-w-lg p-6 border border-rose-400/50 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-rose-300 shrink-0">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-white">
+                    Incompatible Mods Detected
+                  </h2>
+                  <div className="text-xs text-rose-300">
+                    {pendingCompatWarning.profile.name} • MC {pendingCompatWarning.profile.mcVersion}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setPendingCompatWarning(null)}
+                className="p-1.5 rounded-lg surface-subtle text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {pendingCompatWarning.issues.map((iss, idx) => (
+                <div
+                  key={`${iss.jarFileName}-${iss.modId}-${idx}`}
+                  className="surface-subtle rounded-xl p-3 text-xs space-y-1"
+                >
+                  <div className="font-mono font-semibold text-white">{iss.jarFileName}</div>
+                  <div className="text-rose-200/90">{iss.reason}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                onClick={() => setPendingCompatWarning(null)}
+                className="px-4 py-2 rounded-xl surface-subtle text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const pending = pendingCompatWarning;
+                  setPendingCompatWarning(null);
+                  proceedAfterCompat(pending.profile, pending.quickPlayServer);
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                Launch Anyway
+              </button>
+              <button
+                disabled={disablingCompat || runningProfileIds.has(pendingCompatWarning.profile.id)}
+                onClick={async () => {
+                  const pending = pendingCompatWarning;
+                  setDisablingCompat(true);
+                  try {
+                    const uniqueJars = Array.from(
+                      new Set(pending.issues.map((i) => i.jarFileName)),
+                    );
+                    for (const jar of uniqueJars) {
+                      await launcherApi.disableProfileMod(pending.profile.id, jar);
+                    }
+                    setPendingCompatWarning(null);
+                    proceedAfterCompat(pending.profile, pending.quickPlayServer);
+                  } catch (e) {
+                    setErrorBanner(String(e));
+                  } finally {
+                    setDisablingCompat(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-45 text-slate-950 font-bold text-xs cursor-pointer"
+              >
+                {disablingCompat ? 'Disabling...' : 'Disable Incompatible & Continue'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {pendingAccountPick && (
