@@ -245,6 +245,49 @@ public final class TacticalPingRenderer {
             ACTIVE_PINGS.removeFirst();
         }
         playPingEffects(client, mod, created);
+        if (client.getCurrentServer() != null) {
+            String dim = level.dimension().identifier().toString();
+            net.starclient.social.StarSocialClient.getInstance().broadcastTacticalPing(
+                    created.category.name(), created.displayLabel,
+                    created.worldPos.x, created.worldPos.y, created.worldPos.z,
+                    created.fixedColor, dim, created.durationMs);
+        }
+    }
+
+    public static synchronized void addRemotePing(String senderName, String categoryName, String label,
+                                                  double x, double y, double z, int color,
+                                                  String dimension, long durationMs) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.level == null || client.player == null) {
+            return;
+        }
+        String localDim = client.level.dimension().identifier().toString();
+        if (dimension != null && !dimension.isBlank() && !localDim.equalsIgnoreCase(dimension)) {
+            return;
+        }
+        PingCategory cat;
+        try {
+            cat = PingCategory.valueOf(categoryName != null ? categoryName.trim().toUpperCase(Locale.ROOT) : "LOCATION");
+        } catch (IllegalArgumentException e) {
+            cat = PingCategory.LOCATION;
+        }
+        long now = System.currentTimeMillis();
+        long dur = Math.max(3000L, Math.min(60000L, durationMs));
+        String safeSender = (senderName == null || senderName.isBlank()) ? "Friend" : senderName;
+        String fullLabel = "[♥ " + safeSender + "] " + (label == null || label.isBlank() ? "Ping" : label);
+        Vec3 pos = new Vec3(x, y, z);
+        BlockPos bp = BlockPos.containing(pos);
+        AABB box = new AABB(bp);
+        PingEntry entry = new PingEntry(cat, fullLabel, fullLabel, pos, bp, box, -1, color, now, dur);
+        ACTIVE_PINGS.add(entry);
+        while (ACTIVE_PINGS.size() > 8) {
+            ACTIVE_PINGS.removeFirst();
+        }
+        if (client.getSoundManager() != null) {
+            client.getSoundManager().play(SoundCompat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.15F));
+        }
+        ToastNotificationManager.pushToast("ping_from_" + safeSender, "Shared Ping",
+                fullLabel, "PING", color | 0xFF000000, 2800L);
     }
 
     private static PingEntry createEntityPing(Player localPlayer, Entity target, long now, long durationMs) {

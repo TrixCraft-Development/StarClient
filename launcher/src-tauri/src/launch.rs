@@ -20,8 +20,8 @@ use crate::java::{
     discover_java_runtimes, install_adoptium_jdk, pick_best_java_for_major, probe_java_exe,
 };
 use crate::models::{
-    AccountType, AotCacheStatus, GameExitEvent, GameLogEvent, GcPreset, LaunchProgressEvent,
-    LauncherData, Profile, RunningInstanceState, StarClientEdition,
+    AccountType, AotCacheStatus, GameExitEvent, GameLogEvent, GcPreset, JvmAutoTuneRecommendation,
+    LaunchProgressEvent, LauncherData, Profile, RunningInstanceState, StarClientEdition,
 };
 use crate::storage::{
     find_dev_starclient_jar_for_mc, get_data_dir, get_instance_dir, save_launcher_data,
@@ -525,6 +525,148 @@ fn aot_cache_paths(profile_dir: &Path) -> (PathBuf, PathBuf, PathBuf) {
     (cache_dir, aot_path, fp_path)
 }
 
+pub fn count_enabled_mod_jars(profile_dir: &Path) -> usize {
+    let mods_dir = profile_dir.join("mods");
+    let Ok(entries) = fs::read_dir(&mods_dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|e| {
+            e.path().is_file()
+                && e.file_name()
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+                    .ends_with(".jar")
+        })
+        .count()
+}
+
+pub fn compute_jvm_auto_tune(
+    profile_dir: &Path,
+    profile: &Profile,
+    total_ram_mb: u32,
+    cpu_cores: usize,
+    java_major: u32,
+) -> JvmAutoTuneRecommendation {
+    let mod_count = count_enabled_mod_jars(profile_dir);
+    let base_ram: u32 = if mod_count < 25 {
+        3072
+    } else if mod_count < 80 {
+        4096
+    } else if mod_count < 150 {
+        6144
+    } else {
+        8192
+    };
+
+    let reserve_max = total_ram_mb.saturating_sub(2048);
+    let pct_max = (total_ram_mb.saturating_mul(60)) / 100;
+    let safe_max = reserve_max.min(pct_max).max(2048);
+    let clamped = base_ram.clamp(2048, safe_max);
+    let recommended_ram_mb = ((clamped + 255) / 512) * 512;
+
+    let mut reasons = Vec::new();
+    reasons.push(format!(
+        "{mod_count} enabled mod(s) detected on {:.1} GB RAM -> allocating {:.1} GB heap (leaving headroom for OS & GPU drivers).",
+        total_ram_mb as f64 / 1024.0,
+        recommended_ram_mb as f64 / 1024.0
+    ));
+
+    let (recommended_gc, effective_gc_label, mut recommended_flags) =
+        if profile.aot_fast_boot && java_major >= 25 {
+            reasons.push(
+                "Selected G1GC because Java 25 AOT Fast-Boot is enabled (JDK 25 AOT Cache requires G1GC with Fabric).".to_string(),
+            );
+            (
+                GcPreset::G1gc,
+                "G1GC (AOT-Compatible)".to_string(),
+                vec![
+                    "-XX:+UseG1GC".to_string(),
+                    "-XX:+ParallelRefProcEnabled".to_string(),
+                    "-XX:MaxGCPauseMillis=100".to_string(),
+                    "-XX:+UnlockExperimentalVMOptions".to_string(),
+                    "-XX:+DisableExplicitGC".to_string(),
+                    "-XX:G1NewSizePercent=30".to_string(),
+                    "-XX:G1MaxNewSizePercent=40".to_string(),
+                    "-XX:G1HeapRegionSize=8M".to_string(),
+                ],
+            )
+        } else if java_major >= 21 && recommended_ram_mb >= 4096 && cpu_cores >= 6 {
+            let mut flags = vec!["-XX:+UseZGC".to_string()];
+            if (21..=23).contains(&java_major) {
+                flags.push("-XX:+ZGenerational".to_string());
+                reasons.push(format!(
+                    "Selected Generational ZGC (JDK {java_major}, {cpu_cores} threads, >=4 GB heap) for ultra-low frame-time stutters."
+                ));
+            } else {
+                reasons.push(format!(
+                    "Selected ZGC (JDK {java_major}, {cpu_cores} threads, >=4 GB heap) for near-zero GC pause stutters."
+                ));
+            }
+            (GcPreset::Zgc, "ZGC (Low Latency)".to_string(), flags)
+        } else {
+            reasons.push(format!(
+                "Selected tuned G1GC (JDK {java_major}, {cpu_cores} threads, {:.1} GB heap) for balanced throughput & stability.",
+                recommended_ram_mb as f64 / 1024.0
+            ));
+            (
+                GcPreset::G1gc,
+                "G1GC (Tuned Balanced)".to_string(),
+                vec![
+                    "-XX:+UseG1GC".to_string(),
+                    "-XX:+ParallelRefProcEnabled".to_string(),
+                    "-XX:MaxGCPauseMillis=100".to_string(),
+                    "-XX:+UnlockExperimentalVMOptions".to_string(),
+                    "-XX:+DisableExplicitGC".to_string(),
+                    "-XX:G1NewSizePercent=30".to_string(),
+                    "-XX:G1MaxNewSizePercent=40".to_string(),
+                    "-XX:G1HeapRegionSize=8M".to_string(),
+                ],
+            )
+        };
+
+    if total_ram_mb >= 16384 {
+        recommended_flags.push("-XX:+AlwaysPreTouch".to_string());
+        reasons.push("Added -XX:+AlwaysPreTouch (>=16 GB system RAM) to prevent runtime page-fault stalls.".to_string());
+    }
+    if java_major >= 25 {
+        recommended_flags.push("-XX:+UseCompactObjectHeaders".to_string());
+        reasons.push("Added -XX:+UseCompactObjectHeaders (JDK 25) to reduce heap footprint & improve CPU cache density.".to_string());
+    }
+
+    JvmAutoTuneRecommendation {
+        recommended_ram_mb,
+        recommended_gc,
+        effective_gc_label,
+        recommended_flags,
+        mod_count,
+        total_system_ram_mb: total_ram_mb,
+        cpu_cores,
+        reasons,
+    }
+}
+
+fn current_system_ram_and_cores() -> (u32, usize) {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_memory();
+    let total_mb = (sys.total_memory() / (1024 * 1024)) as u32;
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    (total_mb, cores)
+}
+
+fn effective_gc_for_profile(profile_dir: &Path, profile: &Profile, java_major: u32) -> GcPreset {
+    match profile.gc_preset {
+        GcPreset::Auto => {
+            let (total_mb, cores) = current_system_ram_and_cores();
+            compute_jvm_auto_tune(profile_dir, profile, total_mb, cores, java_major).recommended_gc
+        }
+        other => other,
+    }
+}
+
 pub fn inspect_aot_cache(profile_dir: &Path, profile: &Profile) -> AotCacheStatus {
     let (_, aot_path, fp_path) = aot_cache_paths(profile_dir);
     let exists = aot_path.is_file();
@@ -532,10 +674,11 @@ pub fn inspect_aot_cache(profile_dir: &Path, profile: &Profile) -> AotCacheStatu
     let expected_fp = compute_aot_fingerprint(profile_dir, profile);
     let saved_fp = fs::read_to_string(&fp_path).unwrap_or_default();
     let valid = exists && size_bytes > 512 * 1024 && saved_fp.trim() == expected_fp;
+    let eff_gc = effective_gc_for_profile(profile_dir, profile, 25);
 
     let state = if !profile.aot_fast_boot {
         "disabled"
-    } else if profile.gc_preset != GcPreset::G1gc {
+    } else if eff_gc != GcPreset::G1gc {
         "zgc_incompatible"
     } else if valid {
         "active"
@@ -548,7 +691,7 @@ pub fn inspect_aot_cache(profile_dir: &Path, profile: &Profile) -> AotCacheStatu
     AotCacheStatus {
         enabled: profile.aot_fast_boot,
         exists,
-        valid: valid && profile.gc_preset == GcPreset::G1gc,
+        valid: valid && eff_gc == GcPreset::G1gc,
         size_bytes,
         cache_path: aot_path.to_string_lossy().to_string(),
         state: state.to_string(),
@@ -598,6 +741,7 @@ fn has_crash_report_since(profile_dir: &Path, started_at_ms: u64) -> bool {
 }
 
 fn build_jvm_args(
+    profile_dir: &Path,
     profile: &Profile,
     natives_dir: &Path,
     mojang_jvm_args: &[String],
@@ -622,6 +766,15 @@ fn build_jvm_args(
             args.push("-XX:G1NewSizePercent=30".to_string());
             args.push("-XX:G1MaxNewSizePercent=40".to_string());
             args.push("-XX:G1HeapRegionSize=8M".to_string());
+        }
+        GcPreset::Auto => {
+            let (total_mb, cores) = current_system_ram_and_cores();
+            let tune = compute_jvm_auto_tune(profile_dir, profile, total_mb, cores, java_major);
+            for flag in tune.recommended_flags {
+                if flag != "-XX:+UseCompactObjectHeaders" {
+                    args.push(flag);
+                }
+            }
         }
         GcPreset::Custom => {}
     }
@@ -954,6 +1107,7 @@ pub async fn launch_profile_task(
 
     let natives_dir = profile_dir.join("natives");
     let mut jvm_args = build_jvm_args(
+        &profile_dir,
         &profile,
         &natives_dir,
         &resolved.mojang_jvm_args,
@@ -978,9 +1132,10 @@ pub async fn launch_profile_task(
     let mut aot_training_fp: Option<String> = None;
     let mut aot_mode_used = "off";
     let mut aot_skip_note: Option<String> = None;
+    let eff_gc_for_aot = effective_gc_for_profile(&profile_dir, &profile, java_major);
     if java_major >= 25
         && profile.aot_fast_boot
-        && profile.gc_preset == GcPreset::G1gc
+        && eff_gc_for_aot == GcPreset::G1gc
         && !is_sandbox
         && !custom_has_aot
         && cp_joined.len() < 24_000
@@ -1006,7 +1161,7 @@ pub async fn launch_profile_task(
     } else if custom_has_aot {
         aot_mode_used = "custom";
     } else {
-        if java_major >= 25 && profile.aot_fast_boot && profile.gc_preset != GcPreset::G1gc {
+        if java_major >= 25 && profile.aot_fast_boot && eff_gc_for_aot != GcPreset::G1gc {
             aot_skip_note = Some(
                 "[Launcher] Skipping Java 25 AOT Cache under ZGC (JDK 25 AOTCacheOutput can hang with ZGC + Fabric); using ZGC + Compact Object Headers fast-boot instead.".to_string(),
             );

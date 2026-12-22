@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowUpCircle,
   CheckCircle2,
   Copy,
+  Cpu,
   Download,
   FolderOpen,
   Layers,
@@ -19,9 +21,11 @@ import type {
   FabricLoaderInfo,
   GcPreset,
   JavaRuntime,
+  JvmAutoTuneRecommendation,
   McVersionInfo,
   ModrinthCandidate,
   Profile,
+  ProfileUpgradeResult,
   SystemInfo,
 } from '../types/launcher';
 
@@ -59,6 +63,20 @@ export function ProfilesView({
   const [aotBusy, setAotBusy] = useState(false);
   const [customDllFolder, setCustomDllFolder] = useState('');
   const [dlssBusy, setDlssBusy] = useState(false);
+
+  // JVM Auto-Tuner state
+  const [autoTune, setAutoTune] = useState<JvmAutoTuneRecommendation | null>(null);
+  const [autoTuneBusy, setAutoTuneBusy] = useState(false);
+
+  // Upgrade MC Version Wizard state
+  const [upgradingProfile, setUpgradingProfile] = useState<Profile | null>(null);
+  const [upgradeVersions, setUpgradeVersions] = useState<McVersionInfo[]>([]);
+  const [upgradeTargetMc, setUpgradeTargetMc] = useState('');
+  const [upgradeLoaders, setUpgradeLoaders] = useState<FabricLoaderInfo[]>([]);
+  const [upgradeTargetFabric, setUpgradeTargetFabric] = useState('');
+  const [upgradeNewName, setUpgradeNewName] = useState('');
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeResult, setUpgradeResult] = useState<ProfileUpgradeResult | null>(null);
 
   // Create modal state
   const [newName, setNewName] = useState('Star Client 26.2');
@@ -115,6 +133,7 @@ export function ProfilesView({
       setDlssStatus(null);
       setAotStatus(null);
       setAotError(null);
+      setAutoTune(null);
       return;
     }
     setAotError(null);
@@ -132,7 +151,42 @@ export function ProfilesView({
         setAotStatus(null);
         setAotError(String(e));
       });
+    launcherApi
+      .getJvmAutoTune(editing.id)
+      .then(setAutoTune)
+      .catch(() => setAutoTune(null));
   }, [editing?.id, editing?.dlssInterposerArg, editing?.aotFastBoot, editing?.gcPreset]);
+
+  useEffect(() => {
+    if (!upgradingProfile) return;
+    setUpgradeResult(null);
+    launcherApi
+      .getMinecraftVersions(false)
+      .then((list) => {
+        setUpgradeVersions(list);
+        const preferred =
+          list.find((v) => v.starClientCompatible && v.id !== upgradingProfile.mcVersion) ??
+          list.find((v) => v.id !== upgradingProfile.mcVersion) ??
+          list[0];
+        if (preferred) {
+          setUpgradeTargetMc(preferred.id);
+          setUpgradeNewName(`${upgradingProfile.name} (MC ${preferred.id})`);
+        }
+      })
+      .catch((e) => onError(String(e)));
+  }, [upgradingProfile?.id]);
+
+  useEffect(() => {
+    if (!upgradingProfile || !upgradeTargetMc) return;
+    launcherApi
+      .getFabricLoaders(upgradeTargetMc)
+      .then((list) => {
+        setUpgradeLoaders(list);
+        const stable = list.find((l) => l.stable) ?? list[0];
+        setUpgradeTargetFabric(stable ? stable.version : '');
+      })
+      .catch(() => setUpgradeLoaders([]));
+  }, [upgradingProfile?.id, upgradeTargetMc]);
 
   const handleCreate = async () => {
     if (!newName.trim() || !selectedMc || !selectedFabric) return;
@@ -306,6 +360,14 @@ export function ProfilesView({
                       Settings & DLSS
                     </button>
                     <button
+                      onClick={() => setUpgradingProfile(p)}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium surface-subtle text-emerald-300 hover:border-emerald-400/40 transition flex items-center gap-1 cursor-pointer"
+                      title="Upgrade MC Version"
+                    >
+                      <ArrowUpCircle className="w-3.5 h-3.5" />
+                      Upgrade MC
+                    </button>
+                    <button
                       onClick={() => launcherApi.openProfileFolder(p.id)}
                       className="p-1.5 rounded-lg surface-subtle text-slate-300 hover:text-sky-300 transition cursor-pointer"
                       title="Open Folder"
@@ -406,23 +468,69 @@ export function ProfilesView({
             </div>
 
             {/* GC Preset */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Garbage Collector Preset</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['zgc', 'g1gc', 'custom'] as GcPreset[]).map((preset) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-semibold text-slate-300">Garbage Collector Preset</label>
+                <button
+                  disabled={autoTuneBusy}
+                  onClick={async () => {
+                    if (!editing) return;
+                    setAutoTuneBusy(true);
+                    try {
+                      const updated = await launcherApi.applyJvmAutoTune(editing.id);
+                      setEditing(updated);
+                      setAutoTune(await launcherApi.getJvmAutoTune(editing.id));
+                      await onProfilesChanged();
+                    } catch (e) {
+                      onError(String(e));
+                    } finally {
+                      setAutoTuneBusy(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-45 border border-emerald-400/40 text-[11px] font-bold text-emerald-200 flex items-center gap-1 cursor-pointer"
+                >
+                  <Cpu className="w-3 h-3" />
+                  {autoTuneBusy ? 'Tuning...' : 'Auto-Tune for My PC'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(['auto', 'zgc', 'g1gc', 'custom'] as GcPreset[]).map((preset) => (
                   <button
                     key={preset}
                     onClick={() => setEditing({ ...editing, gcPreset: preset })}
-                    className={`py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                       editing.gcPreset === preset
                         ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
                         : 'surface-subtle text-slate-300 hover:border-slate-600'
                     }`}
                   >
-                    {preset === 'zgc' ? 'ZGC (Low Stutter)' : preset === 'g1gc' ? 'G1GC Balanced' : 'Custom Only'}
+                    {preset === 'auto'
+                      ? 'Auto'
+                      : preset === 'zgc'
+                      ? 'ZGC'
+                      : preset === 'g1gc'
+                      ? 'G1GC'
+                      : 'Custom'}
                   </button>
                 ))}
               </div>
+              {autoTune && (
+                <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-3 space-y-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-300">
+                      Recommended: {(autoTune.recommendedRamMb / 1024).toFixed(1)} GB • {autoTune.effectiveGcLabel}
+                    </span>
+                    <span className="font-mono text-slate-400">
+                      {(autoTune.totalSystemRamMb / 1024).toFixed(0)} GB RAM • {autoTune.cpuCores}T • {autoTune.modCount} mods
+                    </span>
+                  </div>
+                  <ul className="space-y-0.5 text-slate-400 list-disc list-inside">
+                    {autoTune.reasons.map((r, idx) => (
+                      <li key={idx}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
             {/* Java Runtime */}
@@ -783,6 +891,154 @@ export function ProfilesView({
                 {creating ? 'Creating...' : 'Create Profile'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upgrade MC Version Wizard Modal */}
+      {upgradingProfile && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="glass-card rounded-2xl w-full max-w-lg p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                  <ArrowUpCircle className="w-5 h-5 text-emerald-400" />
+                  Upgrade MC Version Wizard
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Clones &ldquo;{upgradingProfile.name}&rdquo; (MC {upgradingProfile.mcVersion}), updates compatible Modrinth mods, and disables incompatible JARs.
+                </p>
+              </div>
+              <button
+                onClick={() => setUpgradingProfile(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {!upgradeResult ? (
+              <>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-300">New Profile Name</label>
+                  <input
+                    value={upgradeNewName}
+                    onChange={(e) => setUpgradeNewName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl surface-subtle text-sm text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-300">Target Minecraft Version</label>
+                    <select
+                      value={upgradeTargetMc}
+                      onChange={(e) => {
+                        setUpgradeTargetMc(e.target.value);
+                        setUpgradeNewName(`${upgradingProfile.name} (MC ${e.target.value})`);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-[#080D18] border border-slate-800 text-xs text-white"
+                    >
+                      {upgradeVersions.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.id} {v.starClientCompatible ? '★ Star Client' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-300">Fabric Loader</label>
+                    <select
+                      value={upgradeTargetFabric}
+                      onChange={(e) => setUpgradeTargetFabric(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[#080D18] border border-slate-800 text-xs text-white"
+                    >
+                      {upgradeLoaders.map((l) => (
+                        <option key={l.version} value={l.version}>
+                          {l.version} {l.stable ? '(Stable)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    onClick={() => setUpgradingProfile(null)}
+                    className="px-4 py-2 rounded-xl surface-subtle text-xs font-semibold text-slate-300 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={upgradeBusy || !upgradeTargetMc || !upgradeTargetFabric}
+                    onClick={async () => {
+                      setUpgradeBusy(true);
+                      try {
+                        const res = await launcherApi.upgradeProfileMcVersion(
+                          upgradingProfile.id,
+                          upgradeTargetMc,
+                          upgradeTargetFabric,
+                          upgradeNewName,
+                        );
+                        setUpgradeResult(res);
+                        await onProfilesChanged();
+                      } catch (e) {
+                        onError(String(e));
+                      } finally {
+                        setUpgradeBusy(false);
+                      }
+                    }}
+                    className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 text-slate-950 text-xs font-bold cursor-pointer"
+                  >
+                    {upgradeBusy ? 'Cloning & Upgrading...' : 'Clone & Upgrade'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 p-3 text-emerald-200 font-semibold">
+                  Created &ldquo;{upgradeResult.newProfile.name}&rdquo; for MC {upgradeResult.newProfile.mcVersion}!
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="surface-subtle rounded-xl p-2.5">
+                    <div className="text-base font-bold text-sky-300">{upgradeResult.updatedMods.length}</div>
+                    <div className="text-[10px] text-slate-400">Updated</div>
+                  </div>
+                  <div className="surface-subtle rounded-xl p-2.5">
+                    <div className="text-base font-bold text-emerald-300">{upgradeResult.keptCompatible.length}</div>
+                    <div className="text-[10px] text-slate-400">Kept</div>
+                  </div>
+                  <div className="surface-subtle rounded-xl p-2.5">
+                    <div className="text-base font-bold text-amber-300">{upgradeResult.disabledIncompatible.length}</div>
+                    <div className="text-[10px] text-slate-400">Disabled</div>
+                  </div>
+                </div>
+                {upgradeResult.disabledIncompatible.length > 0 && (
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3 space-y-1 max-h-36 overflow-y-auto">
+                    <div className="font-semibold text-amber-200">Auto-disabled incompatible JARs:</div>
+                    {upgradeResult.disabledIncompatible.map((f) => (
+                      <div key={f} className="font-mono text-[11px] text-slate-300">{f}</div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    onClick={() => setUpgradingProfile(null)}
+                    className="px-4 py-2 rounded-xl surface-subtle text-xs font-semibold text-slate-200 cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={() => {
+                      const id = upgradeResult.newProfile.id;
+                      setUpgradingProfile(null);
+                      onSelectAndPlay(id);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer"
+                  >
+                    Play Upgraded Profile
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

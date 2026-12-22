@@ -4,8 +4,11 @@ import net.starclient.setting.BooleanSetting;
 import net.starclient.setting.ColorModeSetting;
 import net.starclient.setting.FriendListSetting;
 import net.starclient.setting.ModeSetting;
+import net.starclient.setting.NumberSetting;
 import net.starclient.setting.Setting;
 import net.starclient.setting.TextSetting;
+import net.starclient.theme.CustomFontManager;
+import net.starclient.theme.ThemeManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +29,7 @@ public final class ClientSettings {
 
     private static final Map<String, Integer> MENU_BACKGROUND_COLORS = ColorModeSetting.ofPairs(
             "Slate", "FF0F172A",
+            "OLED Black", "FF000000",
             "Midnight", "FF050D1A",
             "Near Black", "FF09090B",
             "Charcoal", "FF18181B",
@@ -40,8 +44,22 @@ public final class ClientSettings {
     public static final String BG_MODERN = "Modern Dark";
     public static final String BG_VANILLA = "Vanilla Panorama";
     public static final String PREVENT_GAME_CRASHES_NAME = "Prevent Game Crashes";
+    public static final List<String> HUD_STYLE_PRESETS = List.of(
+            "Glass", "Pill", "Flat Minimal", "Classic Box", "Transparent Text");
+    public static final List<String> UI_THEME_PRESETS = List.of(
+            "Glassmorphic", "Minimalist", "OLED Black", "Vanilla+", "Cyber", "Custom");
 
     private final List<Setting<?>> settings = new ArrayList<>();
+    private final ModeSetting uiThemePreset;
+    private final NumberSetting uiCornerRadius;
+    private final NumberSetting hudBgOpacity;
+    private final NumberSetting hudBorderOpacity;
+    private final BooleanSetting hudDropShadow;
+    private final BooleanSetting chromaAccent;
+    private final NumberSetting chromaSpeed;
+    private final TextSetting clientFontId;
+    private final NumberSetting clientFontSize;
+    private final ModeSetting hudStylePreset;
     private final BooleanSetting hudTextShadow;
     private final BooleanSetting tabIcon;
     private final BooleanSetting removeSplash;
@@ -82,6 +100,26 @@ public final class ClientSettings {
     private final BooleanSetting preventGameCrashes;
 
     public ClientSettings() {
+        this.uiThemePreset = new ModeSetting("UI Theme Preset",
+                "Global OneClient-style UI and HUD theme preset", "Glassmorphic", UI_THEME_PRESETS);
+        this.uiCornerRadius = new NumberSetting("UI Corner Radius",
+                "Corner roundness across panels, cards, and HUD widgets (0 = sharp)", 6.0, 0.0, 12.0, 1.0);
+        this.hudBgOpacity = new NumberSetting("HUD Background Opacity",
+                "Background fill opacity percentage for HUD widgets", 80.0, 0.0, 100.0, 5.0);
+        this.hudBorderOpacity = new NumberSetting("HUD Border Opacity",
+                "Outline border opacity percentage for HUD widgets", 50.0, 0.0, 100.0, 5.0);
+        this.hudDropShadow = new BooleanSetting("HUD Drop Shadow",
+                "Render soft drop shadows beneath HUD cards", true);
+        this.chromaAccent = new BooleanSetting("Chroma Accent & Borders",
+                "Animate menu accents and HUD borders through a smooth rainbow spectrum", false);
+        this.chromaSpeed = new NumberSetting("Chroma Speed",
+                "Animation speed multiplier for chroma accents and borders", 1.5, 0.5, 5.0, 0.5);
+        this.clientFontId = new TextSetting("Client Font",
+                "Active font ID used across Star Client UI and HUDs", CustomFontManager.VANILLA_ID, false);
+        this.clientFontSize = new NumberSetting("Client Font Size",
+                "Point size used when rendering custom TTF/OTF fonts", 10.0, 8.0, 14.0, 0.5);
+        this.hudStylePreset = new ModeSetting("HUD Style Preset",
+                "Global visual style applied across Star Client HUD widgets", "Glass", HUD_STYLE_PRESETS);
         this.hudTextShadow = new BooleanSetting("HUD Text Shadow",
                 "Draw a dark shadow behind all HUD text for better readability", true);
         this.tabIcon = new BooleanSetting("Show Name Icon",
@@ -161,12 +199,22 @@ public final class ClientSettings {
         this.preventGameCrashes = new BooleanSetting(PREVENT_GAME_CRASHES_NAME,
                 "Attempts to intercept game crashes and return you to the Main Menu instead of closing the game", false);
 
+        settings.add(uiThemePreset);
         settings.add(menuAccentColor);
         settings.add(menuBackgroundColor);
+        settings.add(uiCornerRadius);
+        settings.add(chromaAccent);
+        settings.add(chromaSpeed);
+        settings.add(clientFontId);
+        settings.add(clientFontSize);
         settings.add(titleBackground);
         settings.add(modernButtons);
         settings.add(customServerBrowser);
         settings.add(customSingleplayerBrowser);
+        settings.add(hudStylePreset);
+        settings.add(hudBgOpacity);
+        settings.add(hudBorderOpacity);
+        settings.add(hudDropShadow);
         settings.add(hudTextShadow);
         settings.add(tabIcon);
         settings.add(keybindNotifications);
@@ -211,6 +259,24 @@ public final class ClientSettings {
                 setting.reset();
             }
         }
+    }
+
+    public String getHudStylePreset() {
+        return hudStylePreset == null ? "Glass" : hudStylePreset.getValue();
+    }
+
+    public void setHudStylePreset(String preset) {
+        if (hudStylePreset != null && preset != null && HUD_STYLE_PRESETS.contains(preset)) {
+            hudStylePreset.setValue(preset);
+        }
+    }
+
+    public String cycleHudStylePreset() {
+        String current = getHudStylePreset();
+        int idx = HUD_STYLE_PRESETS.indexOf(current);
+        String next = HUD_STYLE_PRESETS.get((idx + 1) % HUD_STYLE_PRESETS.size());
+        setHudStylePreset(next);
+        return next;
     }
 
     public boolean isHudTextShadow() {
@@ -407,11 +473,133 @@ public final class ClientSettings {
         return id == null ? "" : id.trim();
     }
 
+    public String getUiThemePreset() {
+        return uiThemePreset == null ? "Glassmorphic" : uiThemePreset.getValue();
+    }
+
+    public void setUiThemePreset(String preset) {
+        if (uiThemePreset != null && preset != null && UI_THEME_PRESETS.contains(preset)) {
+            uiThemePreset.setValue(preset);
+        }
+    }
+
+    public int getUiCornerRadius() {
+        return uiCornerRadius == null ? 6 : (int) Math.round(uiCornerRadius.getValue());
+    }
+
+    public void setUiCornerRadius(int radius) {
+        if (uiCornerRadius != null) {
+            uiCornerRadius.setValue((double) Math.clamp(radius, 0, 12));
+        }
+    }
+
+    public int getHudBgOpacity() {
+        return hudBgOpacity == null ? 80 : (int) Math.round(hudBgOpacity.getValue());
+    }
+
+    public void setHudBgOpacity(int opacity) {
+        if (hudBgOpacity != null) {
+            hudBgOpacity.setValue((double) Math.clamp(opacity, 0, 100));
+        }
+    }
+
+    public int getHudBorderOpacity() {
+        return hudBorderOpacity == null ? 50 : (int) Math.round(hudBorderOpacity.getValue());
+    }
+
+    public void setHudBorderOpacity(int opacity) {
+        if (hudBorderOpacity != null) {
+            hudBorderOpacity.setValue((double) Math.clamp(opacity, 0, 100));
+        }
+    }
+
+    public boolean isHudDropShadow() {
+        return hudDropShadow == null || hudDropShadow.getValue();
+    }
+
+    public void setHudDropShadow(boolean enabled) {
+        if (hudDropShadow != null) {
+            hudDropShadow.setValue(enabled);
+        }
+    }
+
+    public boolean isChromaAccent() {
+        return chromaAccent != null && chromaAccent.getValue();
+    }
+
+    public void setChromaAccent(boolean enabled) {
+        if (chromaAccent != null) {
+            chromaAccent.setValue(enabled);
+        }
+    }
+
+    public double getChromaSpeed() {
+        return chromaSpeed == null ? 1.5 : chromaSpeed.getValue();
+    }
+
+    public void setChromaSpeed(double speed) {
+        if (chromaSpeed != null) {
+            chromaSpeed.setValue(Math.clamp(speed, 0.5, 5.0));
+        }
+    }
+
+    public String getClientFontId() {
+        String id = clientFontId == null ? CustomFontManager.VANILLA_ID : clientFontId.getValue();
+        return (id == null || id.isBlank()) ? CustomFontManager.VANILLA_ID : id.trim();
+    }
+
+    public void setClientFontId(String fontId) {
+        if (clientFontId != null) {
+            clientFontId.setValue((fontId == null || fontId.isBlank()) ? CustomFontManager.VANILLA_ID : fontId.trim());
+        }
+    }
+
+    public double getClientFontSize() {
+        return clientFontSize == null ? 10.0 : clientFontSize.getValue();
+    }
+
+    public void setClientFontSize(double size) {
+        if (clientFontSize != null) {
+            clientFontSize.setValue(Math.clamp(size, 8.0, 14.0));
+        }
+    }
+
+    public String getMenuAccentColorName() {
+        return menuAccentColor.getValue();
+    }
+
+    public void setMenuAccentColorName(String name) {
+        if (name != null && MENU_ACCENT_COLORS.containsKey(name)) {
+            menuAccentColor.setValue(name);
+        }
+    }
+
+    public ColorModeSetting getMenuBackgroundColorSetting() {
+        return menuBackgroundColor;
+    }
+
+    public String getMenuBackgroundColorName() {
+        return menuBackgroundColor.getValue();
+    }
+
+    public void setMenuBackgroundColorName(String name) {
+        if (name != null && MENU_BACKGROUND_COLORS.containsKey(name)) {
+            menuBackgroundColor.setValue(name);
+        }
+    }
+
     public ColorModeSetting getMenuAccentColorSetting() {
         return menuAccentColor;
     }
 
+    public int getBaseMenuAccentColor() {
+        return menuAccentColor.getColor();
+    }
+
     public int getMenuAccentColor() {
+        if (isChromaAccent()) {
+            return ThemeManager.getChromaColor(0L);
+        }
         return menuAccentColor.getColor();
     }
 

@@ -1,5 +1,7 @@
 pub mod auth;
+pub mod bundles;
 pub mod content;
+pub mod curseforge;
 pub mod diagnostics;
 pub mod dlss;
 pub mod downloader;
@@ -132,11 +134,15 @@ async fn get_system_info(state: State<'_, AppState>) -> Result<SystemInfo, Strin
     sys.refresh_memory();
     let total_mb = (sys.total_memory() / (1024 * 1024)) as u32;
     let rec_max = (total_mb.saturating_sub(2048)).clamp(2048, 16384);
+    let cpu_cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
     let data = state.data.lock().await;
     let dev_jar = find_latest_dev_starclient_jar(&data.settings).map(|j| j.path);
     Ok(SystemInfo {
         total_ram_mb: total_mb,
         recommended_max_ram_mb: rec_max,
+        cpu_cores,
         data_dir: state.data_dir.to_string_lossy().to_string(),
         dev_jar_path: dev_jar,
     })
@@ -584,6 +590,10 @@ async fn update_settings(
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty()),
         auto_check_updates: settings.auto_check_updates,
+        curseforge_api_key: settings
+            .curseforge_api_key
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
     };
     save_launcher_data(&state.data_dir, &data)?;
     Ok(data.settings.clone())
@@ -1497,6 +1507,306 @@ async fn open_crash_log_file(app: AppHandle, path: String) -> Result<(), String>
         .map_err(|e| e.to_string())
 }
 
+// --- OneClient Milestones 1 & 2 Tauri Commands ---
+
+#[tauri::command]
+async fn cmd_list_mod_bundles(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<Vec<crate::models::ModBundleStatus>, String> {
+    let profile_dir = get_instance_dir(&state.data_dir, &profile_id);
+    let custom = state.data.lock().await.custom_bundles.clone();
+    Ok(crate::bundles::list_mod_bundles(&profile_dir, &custom))
+}
+
+#[tauri::command]
+async fn cmd_toggle_mod_bundle(
+    state: State<'_, AppState>,
+    profile_id: String,
+    bundle_id: String,
+    enable: bool,
+) -> Result<crate::models::BundleToggleResult, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let profile_dir = get_instance_dir(&state.data_dir, &profile_id);
+    let (mc_version, bundle, cf_key) = {
+        let data = state.data.lock().await;
+        let prof = data
+            .profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .ok_or_else(|| "Profile not found".to_string())?;
+        let bundle = crate::bundles::all_bundles(&data.custom_bundles)
+            .into_iter()
+            .find(|b| b.id == bundle_id)
+            .ok_or_else(|| "Bundle not found".to_string())?;
+        let key = crate::curseforge::resolve_curseforge_api_key(&data.settings);
+        (prof.mc_version.clone(), bundle, key)
+    };
+    crate::bundles::toggle_mod_bundle(
+        &state.http,
+        &profile_dir,
+        &mc_version,
+        &bundle,
+        enable,
+        cf_key.as_deref(),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn cmd_save_custom_bundle(
+    state: State<'_, AppState>,
+    profile_id: String,
+    name: String,
+    description: String,
+    category: String,
+    file_names: Vec<String>,
+) -> Result<crate::models::ModBundleDefinition, String> {
+    let profile_dir = get_instance_dir(&state.data_dir, &profile_id);
+    let bundle = crate::bundles::create_custom_bundle_from_files(
+        &profile_dir,
+        name,
+        description,
+        category,
+        &file_names,
+    )?;
+    let mut data = state.data.lock().await;
+    data.custom_bundles.push(bundle.clone());
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(bundle)
+}
+
+#[tauri::command]
+async fn cmd_delete_custom_bundle(
+    state: State<'_, AppState>,
+    bundle_id: String,
+) -> Result<(), String> {
+    let mut data = state.data.lock().await;
+    let before = data.custom_bundles.len();
+    data.custom_bundles.retain(|b| b.id != bundle_id);
+    if data.custom_bundles.len() == before {
+        return Err("Custom bundle not found".to_string());
+    }
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn cmd_export_bundle_json(
+    state: State<'_, AppState>,
+    bundle_id: String,
+) -> Result<String, String> {
+    let data = state.data.lock().await;
+    let bundle = crate::bundles::all_bundles(&data.custom_bundles)
+        .into_iter()
+        .find(|b| b.id == bundle_id)
+        .ok_or_else(|| "Bundle not found".to_string())?;
+    serde_json::to_string_pretty(&bundle).map_err(|e| format!("Failed serializing bundle: {e}"))
+}
+
+#[tauri::command]
+async fn cmd_import_bundle_json(
+    state: State<'_, AppState>,
+    raw_json: String,
+) -> Result<crate::models::ModBundleDefinition, String> {
+    let mut bundle: crate::models::ModBundleDefinition = serde_json::from_str(&raw_json)
+        .map_err(|e| format!("Invalid bundle JSON: {e}"))?;
+    if bundle.name.trim().is_empty() || bundle.items.is_empty() {
+        return Err("Bundle must include a name and at least one mod item.".to_string());
+    }
+    bundle.builtin = false;
+    bundle.id = format!(
+        "custom_{}_{}",
+        bundle
+            .name
+            .to_ascii_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect::<String>()
+            .trim_matches('_'),
+        &uuid::Uuid::new_v4().simple().to_string()[..6]
+    );
+    let mut data = state.data.lock().await;
+    data.custom_bundles.push(bundle.clone());
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(bundle)
+}
+
+#[tauri::command]
+async fn cmd_upgrade_profile_mc_version(
+    state: State<'_, AppState>,
+    profile_id: String,
+    target_mc_version: String,
+    target_fabric_version: String,
+    new_name: String,
+) -> Result<crate::models::ProfileUpgradeResult, String> {
+    let data_dir = state.data_dir.clone();
+    let (src_profile, existing_ids) = {
+        let data = state.data.lock().await;
+        let src = data
+            .profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .cloned()
+            .ok_or_else(|| "Source profile not found".to_string())?;
+        let ids: Vec<String> = data.profiles.iter().map(|p| p.id.clone()).collect();
+        (src, ids)
+    };
+    let clean_name = if new_name.trim().is_empty() {
+        format!("{} ({target_mc_version})", src_profile.name)
+    } else {
+        new_name.trim().to_string()
+    };
+    let new_id = unique_profile_id(&existing_ids, &clean_name);
+    let src_dir = get_instance_dir(&data_dir, &src_profile.id);
+    let dst_dir = get_instance_dir(&data_dir, &new_id);
+
+    let result = crate::bundles::upgrade_profile_mc_version(
+        &state.http,
+        &src_profile,
+        &src_dir,
+        new_id,
+        clean_name,
+        &dst_dir,
+        target_mc_version,
+        target_fabric_version,
+    )
+    .await?;
+
+    let mut data = state.data.lock().await;
+    data.profiles.push(result.new_profile.clone());
+    save_launcher_data(&data_dir, &data)?;
+    Ok(result)
+}
+
+#[tauri::command]
+async fn cmd_search_curseforge(
+    state: State<'_, AppState>,
+    query: String,
+    kind: String,
+    mc_version: String,
+) -> Result<Vec<crate::models::CurseForgeSearchHit>, String> {
+    let api_key = {
+        let data = state.data.lock().await;
+        crate::curseforge::require_curseforge_api_key(&data.settings)?
+    };
+    crate::curseforge::search_curseforge(&state.http, &api_key, &query, &kind, &mc_version).await
+}
+
+#[tauri::command]
+async fn cmd_install_curseforge_project(
+    state: State<'_, AppState>,
+    profile_id: String,
+    project_id: u64,
+    kind: String,
+    mc_version: String,
+) -> Result<crate::models::CurseForgeInstallResult, String> {
+    assert_profile_not_running(&state, &profile_id).await?;
+    let profile_dir = get_instance_dir(&state.data_dir, &profile_id);
+    let api_key = {
+        let data = state.data.lock().await;
+        crate::curseforge::require_curseforge_api_key(&data.settings)?
+    };
+    crate::curseforge::install_curseforge_project(
+        &state.http,
+        &api_key,
+        &profile_dir,
+        project_id,
+        &kind,
+        &mc_version,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn cmd_import_curseforge_zip_profile(
+    state: State<'_, AppState>,
+    zip_path: String,
+    name: Option<String>,
+) -> Result<crate::models::CurseForgeModpackImportResult, String> {
+    let (api_key, existing_ids, default_ram, default_gc) = {
+        let data = state.data.lock().await;
+        let key = crate::curseforge::require_curseforge_api_key(&data.settings)?;
+        let ids: Vec<String> = data.profiles.iter().map(|p| p.id.clone()).collect();
+        (
+            key,
+            ids,
+            data.settings.default_ram_mb,
+            data.settings.default_gc_preset,
+        )
+    };
+    let result = crate::curseforge::import_curseforge_zip_profile(
+        &state.http,
+        &api_key,
+        &state.data_dir,
+        &existing_ids,
+        Path::new(zip_path.trim()),
+        name,
+        default_ram,
+        default_gc,
+    )
+    .await?;
+
+    let mut data = state.data.lock().await;
+    data.profiles.push(result.profile.clone());
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(result)
+}
+
+#[tauri::command]
+async fn cmd_get_jvm_auto_tune(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<crate::models::JvmAutoTuneRecommendation, String> {
+    let profile_dir = get_instance_dir(&state.data_dir, &profile_id);
+    let profile = {
+        let data = state.data.lock().await;
+        data.profiles
+            .iter()
+            .find(|p| p.id == profile_id)
+            .cloned()
+            .ok_or_else(|| "Profile not found".to_string())?
+    };
+    let mut sys = System::new();
+    sys.refresh_memory();
+    let total_mb = (sys.total_memory() / (1024 * 1024)) as u32;
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let runtimes = discover_java_runtimes(&state.data_dir);
+    let java_major = runtimes
+        .iter()
+        .find(|r| profile.java_path.as_deref() == Some(r.path.as_str()))
+        .map(|r| r.major_version)
+        .or_else(|| runtimes.iter().map(|r| r.major_version).max())
+        .unwrap_or(25);
+
+    Ok(crate::launch::compute_jvm_auto_tune(
+        &profile_dir,
+        &profile,
+        total_mb,
+        cores,
+        java_major,
+    ))
+}
+
+#[tauri::command]
+async fn cmd_apply_jvm_auto_tune(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<Profile, String> {
+    let rec = cmd_get_jvm_auto_tune(state.clone(), profile_id.clone()).await?;
+    let mut data = state.data.lock().await;
+    let Some(slot) = data.profiles.iter_mut().find(|p| p.id == profile_id) else {
+        return Err("Profile not found".to_string());
+    };
+    slot.ram_mb = rec.recommended_ram_mb;
+    slot.gc_preset = crate::models::GcPreset::Auto;
+    let updated = slot.clone();
+    save_launcher_data(&state.data_dir, &data)?;
+    Ok(updated)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let data_dir = get_data_dir().expect("Failed resolving launcher data directory");
@@ -1613,6 +1923,18 @@ pub fn run() {
             inspect_profile_aot_cache,
             clear_profile_aot_cache,
             open_crash_log_file,
+            cmd_list_mod_bundles,
+            cmd_toggle_mod_bundle,
+            cmd_save_custom_bundle,
+            cmd_delete_custom_bundle,
+            cmd_export_bundle_json,
+            cmd_import_bundle_json,
+            cmd_upgrade_profile_mc_version,
+            cmd_search_curseforge,
+            cmd_install_curseforge_project,
+            cmd_import_curseforge_zip_profile,
+            cmd_get_jvm_auto_tune,
+            cmd_apply_jvm_auto_tune,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

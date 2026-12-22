@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Cpu,
   Download,
   FolderOpen,
@@ -8,6 +9,7 @@ import {
   Play,
   Plus,
   Server,
+  ShieldAlert,
   Sliders,
   Square,
   Terminal,
@@ -19,6 +21,7 @@ import type {
   AccountPublic,
   DevJarInfo,
   LaunchProgressEvent,
+  ModCompatIssue,
   NavTab,
   Profile,
   RunningInstanceState,
@@ -68,6 +71,8 @@ export function HomePlayView({
   const [servers, setServers] = useState<SavedServer[]>([]);
   const [srvName, setSrvName] = useState('');
   const [srvIp, setSrvIp] = useState('');
+  const [compatErrors, setCompatErrors] = useState<ModCompatIssue[]>([]);
+  const [disablingBroken, setDisablingBroken] = useState(false);
 
   const refreshServers = useCallback(async () => {
     if (!activeProfile) {
@@ -81,9 +86,23 @@ export function HomePlayView({
     }
   }, [activeProfile]);
 
+  const refreshCompat = useCallback(async () => {
+    if (!activeProfile) {
+      setCompatErrors([]);
+      return;
+    }
+    try {
+      const report = await launcherApi.inspectModCompatibility(activeProfile.id);
+      setCompatErrors(report.issues.filter((i) => i.severity === 'error'));
+    } catch {
+      setCompatErrors([]);
+    }
+  }, [activeProfile]);
+
   useEffect(() => {
     refreshServers();
-  }, [refreshServers]);
+    refreshCompat();
+  }, [refreshServers, refreshCompat]);
 
   const activeProfileRunningCount = activeProfile
     ? runningInstances.filter((i) => i.profileId === activeProfile.id).length
@@ -121,6 +140,56 @@ export function HomePlayView({
       </div>
 
       {/* Main Hero */}
+      {activeProfile && compatErrors.length > 0 && (
+        <div className="rounded-2xl bg-rose-500/10 border border-rose-400/40 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-rose-200 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                {compatErrors.length} incompatible mod(s) detected for MC {activeProfile.mcVersion}
+              </div>
+              <div className="text-[11px] text-rose-100/80 mt-0.5 truncate">
+                {compatErrors
+                  .slice(0, 3)
+                  .map((i) => i.jarFileName)
+                  .join(', ')}
+                {compatErrors.length > 3 ? ` +${compatErrors.length - 3} more` : ''}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => onNavigate('content')}
+              className="px-3 py-1.5 rounded-xl surface-subtle text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
+            >
+              Inspect Mods
+            </button>
+            <button
+              disabled={disablingBroken || activeProfileRunningCount > 0}
+              onClick={async () => {
+                setDisablingBroken(true);
+                try {
+                  const uniqueJars = Array.from(
+                    new Set(compatErrors.filter((i) => i.canDisable).map((i) => i.jarFileName)),
+                  );
+                  for (const jar of uniqueJars) {
+                    await launcherApi.disableProfileMod(activeProfile.id, jar);
+                  }
+                  await refreshCompat();
+                  onLaunch(activeProfile.id);
+                } finally {
+                  setDisablingBroken(false);
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-45 text-slate-950 text-xs font-bold cursor-pointer"
+            >
+              {disablingBroken ? 'Disabling...' : 'Disable Broken Mods & Launch'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {activeProfile ? (
         <div className="glass-card rounded-2xl p-6 relative overflow-hidden">
           <div className="absolute -right-24 -top-24 w-72 h-72 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />

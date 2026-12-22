@@ -27,12 +27,15 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.starclient.StarClient;
 import net.starclient.gui.BossBarRenderer;
+import net.starclient.gui.GuiRenderUtils;
+import net.starclient.gui.HudLayout;
 import net.starclient.gui.HungerOverlayRenderer;
 import net.starclient.gui.ScoreboardRenderer;
 import net.starclient.gui.TabListRenderer;
 import net.starclient.module.CustomCrosshairState;
 import net.starclient.module.Module;
 import net.starclient.module.SlotLockState;
+import net.starclient.module.VanillaHudState;
 import net.starclient.setting.ColorModeSetting;
 import net.starclient.setting.NumberSetting;
 import net.starclient.setting.Setting;
@@ -68,14 +71,312 @@ public abstract class HudMixin {
     @Final
     private static Identifier FOOD_HALF_SPRITE;
 
+    @Shadow
+    private net.minecraft.network.chat.Component overlayMessageString;
+
+    @Shadow
+    private int overlayMessageTime;
+
+    @Unique private boolean starclient$actionBarPushed;
+    @Unique private boolean starclient$titlePushed;
+    @Unique private boolean starclient$effectsPushed;
+    @Unique private boolean starclient$clusterPushed;
+    @Unique private boolean starclient$hotbarPushed;
+    @Unique private boolean starclient$healthPushed;
+    @Unique private boolean starclient$foodPushed;
+    @Unique private boolean starclient$airPushed;
+    @Unique private boolean starclient$xpPushed;
+    @Unique private boolean starclient$heldItemPushed;
+    @Unique private boolean starclient$heldItemSuspendedCluster;
+    @Unique private boolean starclient$chatPushed;
+
+    @Unique private int starclient$clusterDefX, starclient$clusterDefY, starclient$clusterEffX, starclient$clusterEffY;
+    @Unique private float starclient$clusterScale = 1.0f;
+    @Unique private int starclient$healthDefX, starclient$healthDefY, starclient$healthEffX, starclient$healthEffY;
+    @Unique private float starclient$healthScale = 1.0f;
+
+    @Unique
+    private static boolean starclient$pushTransform(GuiGraphicsExtractor g, String id, int defX, int defY, int w, float extraScale) {
+        if (!VanillaHudState.isEnabled()) return false;
+        StarClient mod = StarClient.getInstance();
+        if (mod == null || mod.getHudLayout() == null) return false;
+        HudLayout layout = mod.getHudLayout();
+        float scale = layout.getScale(id) * extraScale;
+        if (layout.isAuto(id) && Math.abs(scale - 1.0f) < 0.001f) {
+            return false;
+        }
+        int effX = layout.effectiveX(id, g.guiWidth(), w);
+        int effY = layout.effectiveY(id, g.guiHeight());
+        g.pose().pushMatrix();
+        g.pose().translate(effX, effY);
+        g.pose().scale(scale, scale);
+        g.pose().translate(-defX, -defY);
+        return true;
+    }
+
+    @Unique
+    private static void starclient$popTransform(GuiGraphicsExtractor g, boolean pushed) {
+        if (pushed) {
+            g.pose().popMatrix();
+        }
+    }
+
+    @Inject(method = "extractOverlayMessage", at = @At("HEAD"))
+    //? if >=26.4 {
+    /*
+    private void starclient$actionBarHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$actionBarHead(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        int defX = (w - HudLayout.VANILLA_ACTION_BAR_W) / 2;
+        int defY = Math.max(0, h - 72);
+        this.starclient$actionBarPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_ACTION_BAR, defX, defY, HudLayout.VANILLA_ACTION_BAR_W, 1.0f);
+        if (VanillaHudState.isActionBarBackdrop() && this.overlayMessageString != null && this.overlayMessageTime > 0) {
+            int tw = Minecraft.getInstance().font.width(this.overlayMessageString);
+            int alpha = Math.clamp((int) Math.round(VanillaHudState.getActionBarOpacity() * 2.0), 30, 220);
+            int bx = w / 2 - tw / 2 - 6;
+            int by = h - 68 - 2;
+            GuiRenderUtils.fillRoundedRect(graphics, bx, by, tw + 12, 12, 4, alpha << 24);
+        }
+    }
+
+    @Inject(method = "extractOverlayMessage", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$actionBarTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$actionBarTail(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        starclient$popTransform(graphics, this.starclient$actionBarPushed);
+        this.starclient$actionBarPushed = false;
+    }
+
+    @Inject(method = "extractTitle", at = @At("HEAD"))
+    //? if >=26.4 {
+    /*
+    private void starclient$titleHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$titleHead(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        int defX = (w - HudLayout.VANILLA_TITLE_W) / 2;
+        int defY = Math.max(0, h / 2 - 22);
+        this.starclient$titlePushed = starclient$pushTransform(graphics, HudLayout.VANILLA_TITLE, defX, defY, HudLayout.VANILLA_TITLE_W, VanillaHudState.getTitleScaleMultiplier());
+    }
+
+    @Inject(method = "extractTitle", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$titleTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$titleTail(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        starclient$popTransform(graphics, this.starclient$titlePushed);
+        this.starclient$titlePushed = false;
+    }
+
+    @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
+    //? if >=26.4 {
+    /*
+    private void starclient$hotbarClusterHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$hotbarClusterHead(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        this.starclient$clusterPushed = false;
+        if (!VanillaHudState.isEnabled() || VanillaHudState.isDetachHotbarBars()) return;
+        StarClient mod = StarClient.getInstance();
+        if (mod == null || mod.getHudLayout() == null) return;
+        HudLayout layout = mod.getHudLayout();
+        float scale = layout.getScale(HudLayout.VANILLA_HOTBAR_CLUSTER);
+        if (layout.isAuto(HudLayout.VANILLA_HOTBAR_CLUSTER) && Math.abs(scale - 1.0f) < 0.001f) return;
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        this.starclient$clusterDefX = (w - HudLayout.VANILLA_HOTBAR_CLUSTER_W) / 2;
+        this.starclient$clusterDefY = Math.max(0, h - HudLayout.VANILLA_HOTBAR_CLUSTER_H);
+        this.starclient$clusterEffX = layout.effectiveX(HudLayout.VANILLA_HOTBAR_CLUSTER, w, HudLayout.VANILLA_HOTBAR_CLUSTER_W);
+        this.starclient$clusterEffY = layout.effectiveY(HudLayout.VANILLA_HOTBAR_CLUSTER, h);
+        this.starclient$clusterScale = scale;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.starclient$clusterEffX, this.starclient$clusterEffY);
+        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(-this.starclient$clusterDefX, -this.starclient$clusterDefY);
+        this.starclient$clusterPushed = true;
+    }
+
+    @Inject(method = "extractHotbarAndDecorations", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$hotbarClusterTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$hotbarClusterTail(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        starclient$popTransform(graphics, this.starclient$clusterPushed);
+        this.starclient$clusterPushed = false;
+    }
+
+    @Inject(
+            method = "extractHotbarAndDecorations",
+            at = @At(
+                    value = "INVOKE",
+                    //? if >=26.4 {
+                    /*
+                    target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
+                    */
+                    //?} else {
+                    target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"
+                    //?}
+            )
+    )
+    //? if >=26.4 {
+    /*
+    private void starclient$xpBarHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$xpBarHead(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        this.starclient$xpPushed = false;
+        if (!VanillaHudState.isDetachHotbarBars()) return;
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        this.starclient$xpPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_XP_BAR,
+                (w - HudLayout.VANILLA_XP_BAR_W) / 2, Math.max(0, h - 32), HudLayout.VANILLA_XP_BAR_W, 1.0f);
+    }
+
+    @Inject(
+            method = "extractHotbarAndDecorations",
+            at = @At(
+                    value = "INVOKE",
+                    //? if >=26.4 {
+                    /*
+                    target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+                    */
+                    //?} else {
+                    target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+                    //?}
+                    shift = At.Shift.AFTER
+            )
+    )
+    //? if >=26.4 {
+    /*
+    private void starclient$xpBarTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$xpBarTail(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        starclient$popTransform(graphics, this.starclient$xpPushed);
+        this.starclient$xpPushed = false;
+    }
+
+    @Inject(method = "extractPlayerHealth", at = @At("HEAD"))
+    private void starclient$healthBarHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        this.starclient$healthPushed = false;
+        if (!VanillaHudState.isDetachHotbarBars()) return;
+        StarClient mod = StarClient.getInstance();
+        if (mod == null || mod.getHudLayout() == null) return;
+        HudLayout layout = mod.getHudLayout();
+        float scale = layout.getScale(HudLayout.VANILLA_HEALTH_BAR);
+        if (layout.isAuto(HudLayout.VANILLA_HEALTH_BAR) && Math.abs(scale - 1.0f) < 0.001f) return;
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        this.starclient$healthDefX = w / 2 - 91;
+        this.starclient$healthDefY = Math.max(0, h - 49);
+        this.starclient$healthEffX = layout.effectiveX(HudLayout.VANILLA_HEALTH_BAR, w, HudLayout.VANILLA_HEALTH_BAR_W);
+        this.starclient$healthEffY = layout.effectiveY(HudLayout.VANILLA_HEALTH_BAR, h);
+        this.starclient$healthScale = scale;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.starclient$healthEffX, this.starclient$healthEffY);
+        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(-this.starclient$healthDefX, -this.starclient$healthDefY);
+        this.starclient$healthPushed = true;
+    }
+
+    @Inject(method = "extractPlayerHealth", at = @At("TAIL"))
+    private void starclient$healthBarTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        starclient$popTransform(graphics, this.starclient$healthPushed);
+        this.starclient$healthPushed = false;
+    }
+
     @Inject(method = "extractFood", at = @At("HEAD"))
     private void starclient$renderExhaustionUnderlay(GuiGraphicsExtractor graphics, Player player, int y, int rightX, CallbackInfo ci) {
+        this.starclient$foodPushed = false;
+        if (VanillaHudState.isDetachHotbarBars()) {
+            if (this.starclient$healthPushed) {
+                graphics.pose().popMatrix();
+            }
+            int w = graphics.guiWidth();
+            int h = graphics.guiHeight();
+            this.starclient$foodPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_FOOD_BAR,
+                    w / 2 + 10, Math.max(0, h - 49), HudLayout.VANILLA_FOOD_BAR_W, 1.0f);
+        }
         HungerOverlayRenderer.renderExhaustionUnderlay(graphics, player, y, rightX);
     }
 
     @Inject(method = "extractFood", at = @At("TAIL"))
     private void starclient$renderSaturationAndFoodPreview(GuiGraphicsExtractor graphics, Player player, int y, int rightX, CallbackInfo ci) {
         HungerOverlayRenderer.renderSaturationAndPreview(graphics, player, y, rightX, FOOD_FULL_SPRITE, FOOD_HALF_SPRITE);
+        if (VanillaHudState.isDetachHotbarBars()) {
+            starclient$popTransform(graphics, this.starclient$foodPushed);
+            this.starclient$foodPushed = false;
+            if (this.starclient$healthPushed) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(this.starclient$healthEffX, this.starclient$healthEffY);
+                graphics.pose().scale(this.starclient$healthScale, this.starclient$healthScale);
+                graphics.pose().translate(-this.starclient$healthDefX, -this.starclient$healthDefY);
+            }
+        }
+    }
+
+    @Inject(method = "extractAirBubbles", at = @At("HEAD"))
+    private void starclient$airHead(GuiGraphicsExtractor graphics, Player player, int vehicleMaxHearts, int y, int rightX, CallbackInfo ci) {
+        this.starclient$airPushed = false;
+        if (VanillaHudState.isDetachHotbarBars()) {
+            if (this.starclient$healthPushed) {
+                graphics.pose().popMatrix();
+            }
+            int w = graphics.guiWidth();
+            int h = graphics.guiHeight();
+            this.starclient$airPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_FOOD_BAR,
+                    w / 2 + 10, Math.max(0, h - 49), HudLayout.VANILLA_FOOD_BAR_W, 1.0f);
+        }
+    }
+
+    @Inject(method = "extractAirBubbles", at = @At("TAIL"))
+    private void starclient$airTail(GuiGraphicsExtractor graphics, Player player, int vehicleMaxHearts, int y, int rightX, CallbackInfo ci) {
+        if (VanillaHudState.isDetachHotbarBars()) {
+            starclient$popTransform(graphics, this.starclient$airPushed);
+            this.starclient$airPushed = false;
+            if (this.starclient$healthPushed) {
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(this.starclient$healthEffX, this.starclient$healthEffY);
+                graphics.pose().scale(this.starclient$healthScale, this.starclient$healthScale);
+                graphics.pose().translate(-this.starclient$healthDefX, -this.starclient$healthDefY);
+            }
+        }
+    }
+
+    @Inject(method = "extractItemHotbar", at = @At("HEAD"))
+    //? if >=26.4 {
+    /*
+    private void starclient$hotbarOnlyHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$hotbarOnlyHead(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        this.starclient$hotbarPushed = false;
+        if (!VanillaHudState.isDetachHotbarBars()) return;
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        this.starclient$hotbarPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_HOTBAR,
+                (w - HudLayout.VANILLA_HOTBAR_W) / 2, Math.max(0, h - HudLayout.VANILLA_HOTBAR_H), HudLayout.VANILLA_HOTBAR_W, 1.0f);
     }
 
     @Inject(method = "extractItemHotbar", at = @At("TAIL"))
@@ -90,6 +391,72 @@ public abstract class HudMixin {
         if (client.player != null) {
             SlotLockState.renderHotbarOverlays(graphics, client.player);
         }
+        starclient$popTransform(graphics, this.starclient$hotbarPushed);
+        this.starclient$hotbarPushed = false;
+    }
+
+    @Inject(method = "extractSelectedItemName", at = @At("HEAD"), cancellable = true)
+    private void starclient$heldItemHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        this.starclient$heldItemPushed = false;
+        this.starclient$heldItemSuspendedCluster = false;
+        if (VanillaHudState.isHideHeldItemName()) {
+            ci.cancel();
+            return;
+        }
+        if (!VanillaHudState.isEnabled()) return;
+        StarClient mod = StarClient.getInstance();
+        if (mod == null || mod.getHudLayout() == null) return;
+        HudLayout layout = mod.getHudLayout();
+        if (layout.isAuto(HudLayout.VANILLA_HELD_ITEM) && Math.abs(layout.getScale(HudLayout.VANILLA_HELD_ITEM) - 1.0f) < 0.001f) {
+            return;
+        }
+        if (this.starclient$clusterPushed) {
+            graphics.pose().popMatrix();
+            this.starclient$heldItemSuspendedCluster = true;
+        }
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        this.starclient$heldItemPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_HELD_ITEM,
+                (w - HudLayout.VANILLA_HELD_ITEM_W) / 2, Math.max(0, h - 59), HudLayout.VANILLA_HELD_ITEM_W, 1.0f);
+    }
+
+    @Inject(method = "extractSelectedItemName", at = @At("TAIL"))
+    private void starclient$heldItemTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        starclient$popTransform(graphics, this.starclient$heldItemPushed);
+        this.starclient$heldItemPushed = false;
+        if (this.starclient$heldItemSuspendedCluster) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(this.starclient$clusterEffX, this.starclient$clusterEffY);
+            graphics.pose().scale(this.starclient$clusterScale, this.starclient$clusterScale);
+            graphics.pose().translate(-this.starclient$clusterDefX, -this.starclient$clusterDefY);
+            this.starclient$heldItemSuspendedCluster = false;
+        }
+    }
+
+    @Inject(method = "extractChat", at = @At("HEAD"))
+    //? if >=26.4 {
+    /*
+    private void starclient$chatHead(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$chatHead(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        int w = graphics.guiWidth();
+        int h = graphics.guiHeight();
+        int chatW = VanillaHudState.getCustomChatWidth() > 0 ? VanillaHudState.getCustomChatWidth() : HudLayout.VANILLA_CHAT_W;
+        this.starclient$chatPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_CHAT, 2, Math.max(0, h - 140), chatW, 1.0f);
+    }
+
+    @Inject(method = "extractChat", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$chatTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$chatTail(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        starclient$popTransform(graphics, this.starclient$chatPushed);
+        this.starclient$chatPushed = false;
     }
 
     @Unique
@@ -110,15 +477,37 @@ public abstract class HudMixin {
     //?} else {
     private void hideVanillaEffects(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
     //?}
+        this.starclient$effectsPushed = false;
+        if (VanillaHudState.isHideVanillaEffects()) {
+            ci.cancel();
+            return;
+        }
         StarClient mod = StarClient.getInstance();
-        if (mod == null || mod.getModuleManager() == null) return;
-        Module potions = mod.getModuleManager().getModuleByName("Potion Effects");
-        if (potions != null && potions.isEnabled()) {
-            Setting<?> hideVanilla = potions.getSetting("Hide Vanilla Icons");
-            if (hideVanilla == null || (boolean) hideVanilla.getValue()) {
-                ci.cancel();
+        if (mod != null && mod.getModuleManager() != null) {
+            Module potions = mod.getModuleManager().getModuleByName("Potion Effects");
+            if (potions != null && potions.isEnabled()) {
+                Setting<?> hideVanilla = potions.getSetting("Hide Vanilla Icons");
+                if (hideVanilla == null || (boolean) hideVanilla.getValue()) {
+                    ci.cancel();
+                    return;
+                }
             }
         }
+        int w = graphics.guiWidth();
+        this.starclient$effectsPushed = starclient$pushTransform(graphics, HudLayout.VANILLA_EFFECTS,
+                Math.max(0, w - HudLayout.VANILLA_EFFECTS_W - 2), 4, HudLayout.VANILLA_EFFECTS_W, 1.0f);
+    }
+
+    @Inject(method = "extractEffects", at = @At("TAIL"))
+    //? if >=26.4 {
+    /*
+    private void starclient$effectsTail(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+    */
+    //?} else {
+    private void starclient$effectsTail(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    //?}
+        starclient$popTransform(graphics, this.starclient$effectsPushed);
+        this.starclient$effectsPushed = false;
     }
 
     @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)

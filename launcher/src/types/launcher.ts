@@ -1,4 +1,4 @@
-export type GcPreset = 'zgc' | 'g1gc' | 'custom';
+export type GcPreset = 'zgc' | 'g1gc' | 'auto' | 'custom';
 export type StarClientEdition = 'full' | 'lite';
 
 export interface Profile {
@@ -159,11 +159,13 @@ export interface LauncherSettings {
   autoSyncDevStarclient: boolean;
   updateManifestUrl?: string | null;
   autoCheckUpdates?: boolean;
+  curseforgeApiKey?: string | null;
 }
 
 export interface SystemInfo {
   totalRamMb: number;
   recommendedMaxRamMb: number;
+  cpuCores?: number;
   dataDir: string;
   devJarPath: string | null;
 }
@@ -543,4 +545,91 @@ export interface UpdateCheckResult {
   latestModSource: string | null;
   checkedRemote: boolean;
   note: string;
+}
+
+export interface ModBundleItem {
+  modrinthProjectId?: string | null;
+  curseforgeProjectId?: number | null;
+  modId: string;
+  label: string;
+  fileName?: string | null;
+}
+
+export interface ModBundleDefinition {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  icon: string;
+  builtin: boolean;
+  items: ModBundleItem[];
+}
+
+export interface ModBundleStatus {
+  bundle: ModBundleDefinition;
+  enabled: boolean;
+  installedCount: number;
+  totalCount: number;
+  ownedFiles: string[];
+}
+
+export interface BundleToggleResult {
+  bundleId: string;
+  enabled: boolean;
+  installed: string[];
+  reenabled: string[];
+  disabled: string[];
+  unavailable: string[];
+  failed: string[];
+}
+
+export interface ProfileUpgradeResult {
+  newProfile: Profile;
+  keptCompatible: string[];
+  updatedMods: string[];
+  disabledIncompatible: string[];
+  failedUpdates: string[];
+  report: ModCompatibilityReport;
+}
+
+export interface CurseForgeSearchHit {
+  projectId: number;
+  slug: string;
+  title: string;
+  description: string;
+  author: string;
+  iconUrl: string | null;
+  downloads: number;
+  websiteUrl: string;
+  categories: string[];
+}
+
+export interface RestrictedModInfo {
+  name: string;
+  fileName: string;
+  websiteUrl: string;
+}
+
+export interface CurseForgeInstallResult {
+  primaryFile: string | null;
+  installedDependencies: string[];
+  restrictedItems: RestrictedModInfo[];
+}
+
+export interface CurseForgeModpackImportResult {
+  profile: Profile;
+  installedCount: number;
+  restrictedItems: RestrictedModInfo[];
+  failed: string[];
+}
+
+export interface JvmAutoTuneRecommendation {
+  recommendedRamMb: number;
+  recommendedGc: GcPreset;
+  effectiveGcLabel: string;
+  recommendedFlags: string[];
+  modCount: number;
+  totalSystemRamMb: number;
+  cpuCores: number;
+  reasons: string[];
 }

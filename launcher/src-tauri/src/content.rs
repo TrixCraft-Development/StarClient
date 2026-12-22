@@ -257,7 +257,7 @@ pub async fn install_modrinth_project(
     Ok(res.primary_file)
 }
 
-fn read_fabric_mod_json_from_zip<R: Read + std::io::Seek>(archive: &mut ZipArchive<R>) -> Option<Value> {
+pub(crate) fn read_fabric_mod_json_from_zip<R: Read + std::io::Seek>(archive: &mut ZipArchive<R>) -> Option<Value> {
     let mut entry = archive.by_name("fabric.mod.json").ok()?;
     let mut raw = String::new();
     entry.read_to_string(&mut raw).ok()?;

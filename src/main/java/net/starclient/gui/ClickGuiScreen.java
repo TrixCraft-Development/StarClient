@@ -132,6 +132,7 @@ public class ClickGuiScreen extends Screen {
     private Module pendingExperimentalModule = null;
     private final StatsViewRenderer statsViewRenderer = new StatsViewRenderer();
     private final ProfilesViewRenderer profilesViewRenderer = new ProfilesViewRenderer();
+    private final ModsViewRenderer modsViewRenderer = new ModsViewRenderer();
 
     private final Screen parent;
 
@@ -142,6 +143,16 @@ public class ClickGuiScreen extends Screen {
     public ClickGuiScreen(Screen parent) {
         super(Component.literal("Star Client ClickGUI"));
         this.parent = parent;
+    }
+
+    public void openModuleDrawer(Module module) {
+        if (module == null) return;
+        activeSidebarSection = SidebarSection.CATEGORY;
+        selectedCategory = module.getCategory();
+        this.drawerModule = module;
+        this.drawerProgress = 1.0F;
+        this.drawerScroll = 0.0;
+        this.targetDrawerScroll = 0.0;
     }
 
     @Override
@@ -213,10 +224,10 @@ public class ClickGuiScreen extends Screen {
 
         // Soft outer drop shadow & main rounded window
         GuiRenderUtils.drawDropShadow(extractor, startX, startY, guiWidth, guiHeight, 8, 8, (int) (130 * openProgress));
-        GuiRenderUtils.fillRoundedRect(extractor, startX, startY, guiWidth, guiHeight, 8, menuBg());
+        GuiRenderUtils.fillRoundedRect(extractor, startX, startY, guiWidth, guiHeight, net.starclient.theme.ThemeManager.scaleRadius(8), menuBg());
 
         // Sidebar background (left column)
-        GuiRenderUtils.fillRoundedRect(extractor, startX, startY + HEADER_HEIGHT, SIDEBAR_WIDTH, guiHeight - HEADER_HEIGHT, 8, menuBgDark());
+        GuiRenderUtils.fillRoundedRect(extractor, startX, startY + HEADER_HEIGHT, SIDEBAR_WIDTH, guiHeight - HEADER_HEIGHT, net.starclient.theme.ThemeManager.scaleRadius(8), menuBgDark());
         extractor.fill(startX + SIDEBAR_WIDTH - 1, startY + HEADER_HEIGHT, startX + SIDEBAR_WIDTH, startY + guiHeight, menuBorder());
 
         // Header bar
@@ -247,6 +258,8 @@ public class ClickGuiScreen extends Screen {
             extractor.enableScissor(contentLeft - 2, panelTop, contentRight + 2, panelBottom);
             if (isSettingsView()) {
                 drawGeneralSettingsView(extractor, contentLeft, contentWidth, panelTop, panelBottom, mouseX, mouseY);
+            } else if (isModsView()) {
+                this.modsViewRenderer.draw(extractor, this.font, contentLeft, contentWidth, panelTop, panelBottom, mouseX, mouseY, moduleScroll);
             } else if (isProfilesView()) {
                 this.profilesViewRenderer.draw(extractor, this.font, contentLeft, contentWidth, panelTop, panelBottom, mouseX, mouseY, moduleScroll);
             } else {
@@ -311,7 +324,7 @@ public class ClickGuiScreen extends Screen {
         float openSpeed = 14.0F * dt;
         openProgress = openProgress + (1.0F - openProgress) * Math.min(1.0F, openSpeed);
 
-        float targetDrawer = (drawerModule != null && !isSettingsView() && !isStatsView() && !isProfilesView()) ? 1.0F : 0.0F;
+        float targetDrawer = (drawerModule != null && !isSettingsView() && !isStatsView() && !isProfilesView() && !isModsView()) ? 1.0F : 0.0F;
         drawerProgress = drawerProgress + (targetDrawer - drawerProgress) * Math.min(1.0F, 16.0F * dt);
         if (targetDrawer == 0.0F && drawerProgress < 0.01F) {
             drawerProgress = 0.0F;
@@ -481,7 +494,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private int sidebarItemHeight() {
-        return guiHeight >= 390 ? 19 : 16;
+        return guiHeight >= 400 ? 18 : 16;
     }
 
     private int sidebarItemGap() {
@@ -525,7 +538,12 @@ public class ClickGuiScreen extends Screen {
                     && activeSidebarSection == SidebarSection.CATEGORY
                     && selectedCategory == category;
             String badge = null;
-            if (category == Category.PROFILES) {
+            if (category == Category.MODS) {
+                net.starclient.mod.FabricModManager mm = StarClient.getInstance().getModManager();
+                if (mm != null) {
+                    badge = String.valueOf(mm.getVisibleModCount());
+                }
+            } else if (category == Category.PROFILES) {
                 ProfileManager pm = StarClient.getInstance().getProfileManager();
                 if (pm != null) {
                     badge = String.valueOf(pm.getProfiles().size());
@@ -542,36 +560,49 @@ public class ClickGuiScreen extends Screen {
             curY += itemH + itemGap;
         }
 
-        // 3. Bottom Quick-Tool Pills (Screenshot Gallery & Quick Server Switcher)
+        // 3. Bottom Quick-Tool Pills (Gallery, Server Switcher & Social Hub)
         int toolH = 20;
         int toolY = Math.max(curY + 4, startY + guiHeight - toolH - 7);
         if (toolY + toolH <= startY + guiHeight - 3) {
             extractor.fill(itemX + 4, toolY - 5, itemX + itemW - 4, toolY - 4, menuBorder());
-            int halfW = (itemW - 4) / 2;
+            int thirdW = (itemW - 6) / 3;
             int galX = itemX;
-            int srvX = itemX + halfW + 4;
-            int srvW = itemW - halfW - 4;
+            int srvX = itemX + thirdW + 3;
+            int socX = srvX + thirdW + 3;
+            int socW = itemW - (thirdW * 2 + 6);
 
-            boolean galHov = isHovered(mouseX, mouseY, galX, toolY, halfW, toolH);
-            GuiRenderUtils.fillRoundedRect(extractor, galX, toolY, halfW, toolH, 5,
+            boolean galHov = isHovered(mouseX, mouseY, galX, toolY, thirdW, toolH);
+            GuiRenderUtils.fillRoundedRect(extractor, galX, toolY, thirdW, toolH, 5,
                     galHov ? menuSurfaceHover() : menuSurface());
-            GuiRenderUtils.drawRoundedOutline(extractor, galX, toolY, halfW, toolH, 5,
+            GuiRenderUtils.drawRoundedOutline(extractor, galX, toolY, thirdW, toolH, 5,
                     galHov ? menuAccent() : menuBorder());
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "📷 Shots", galX + halfW / 2, toolY + 6,
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "📷", galX + thirdW / 2, toolY + 6,
                     galHov ? menuAccent() : 0xFFE2E8F0);
             if (galHov) {
                 setTooltip("Screenshot Gallery", "Browse, preview, copy, rename & delete your screenshots in-game.");
             }
 
-            boolean srvHov = isHovered(mouseX, mouseY, srvX, toolY, srvW, toolH);
-            GuiRenderUtils.fillRoundedRect(extractor, srvX, toolY, srvW, toolH, 5,
+            boolean srvHov = isHovered(mouseX, mouseY, srvX, toolY, thirdW, toolH);
+            GuiRenderUtils.fillRoundedRect(extractor, srvX, toolY, thirdW, toolH, 5,
                     srvHov ? menuSurfaceHover() : menuSurface());
-            GuiRenderUtils.drawRoundedOutline(extractor, srvX, toolY, srvW, toolH, 5,
+            GuiRenderUtils.drawRoundedOutline(extractor, srvX, toolY, thirdW, toolH, 5,
                     srvHov ? menuAccent() : menuBorder());
-            GuiRenderUtils.drawCenteredText(extractor, this.font, "🌐 Switch", srvX + srvW / 2, toolY + 6,
+            GuiRenderUtils.drawCenteredText(extractor, this.font, "🌐", srvX + thirdW / 2, toolY + 6,
                     srvHov ? menuAccent() : 0xFFE2E8F0);
             if (srvHov) {
                 setTooltip("Quick Server Switcher", "Ping saved servers and switch with 1 click without returning to the Main Menu.");
+            }
+
+            boolean socHov = isHovered(mouseX, mouseY, socX, toolY, socW, toolH);
+            int unread = net.starclient.social.StarSocialClient.getInstance().getTotalUnreadCount();
+            GuiRenderUtils.fillRoundedRect(extractor, socX, toolY, socW, toolH, 5,
+                    socHov ? menuSurfaceHover() : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, socX, toolY, socW, toolH, 5,
+                    socHov ? menuAccent() : (unread > 0 ? 0xFF34D399 : menuBorder()));
+            GuiRenderUtils.drawCenteredText(extractor, this.font, unread > 0 ? ("👥" + unread) : "👥",
+                    socX + socW / 2, toolY + 6, socHov ? menuAccent() : (unread > 0 ? 0xFF34D399 : 0xFFE2E8F0));
+            if (socHov) {
+                setTooltip("Star Social & Co-op Hub", "Friends presence, cross-server DMs, shared pings, and 1-click world hosting.");
             }
         }
     }
@@ -664,6 +695,20 @@ public class ClickGuiScreen extends Screen {
             GuiRenderUtils.fillRoundedRect(extractor, wizX, docY, wizW, docH, 4, wizHov ? menuSurfaceHover() : menuSurface());
             GuiRenderUtils.drawRoundedOutline(extractor, wizX, docY, wizW, docH, 4, wizHov ? menuAccent() : menuBorder());
             GuiRenderUtils.drawCenteredText(extractor, this.font, wizLabel, wizX + wizW / 2, docY + 4, wizHov ? menuAccent() : 0xFFE2E8F0);
+
+            String themeLabel = "🎨 Themes";
+            int themeW = GuiRenderUtils.textWidth(this.font, themeLabel) + 14;
+            int themeX = wizX - themeW - 6;
+            boolean themeHov = isHovered(mouseX, mouseY, themeX, docY, themeW, docH);
+            GuiRenderUtils.fillRoundedRect(extractor, themeX, docY, themeW, docH, 4, themeHov ? menuSurfaceHover() : menuSurface());
+            GuiRenderUtils.drawRoundedOutline(extractor, themeX, docY, themeW, docH, 4, themeHov ? menuAccent() : menuBorder());
+            GuiRenderUtils.drawCenteredText(extractor, this.font, themeLabel, themeX + themeW / 2, docY + 4, themeHov ? menuAccent() : 0xFFE2E8F0);
+        } else if (isModsView()) {
+            net.starclient.mod.FabricModManager mm = StarClient.getInstance().getModManager();
+            int vis = mm != null ? mm.getVisibleModCount() : 0;
+            int cfg = mm != null ? mm.getConfigurableVisibleModCount() : 0;
+            title = Category.MODS.getIcon() + " Installed Mods";
+            subtitle = vis + " mods • " + cfg + " configurable";
         } else if (isProfilesView()) {
             ProfileManager pm = StarClient.getInstance().getProfileManager();
             ClientProfile act = pm != null ? pm.getActiveProfile() : null;
@@ -719,8 +764,9 @@ public class ClickGuiScreen extends Screen {
             borderColor = GuiRenderUtils.lerpColor(menuBorder(), GuiRenderUtils.withAlpha(menuAccent(), 130), hoverAnim);
         }
 
-        GuiRenderUtils.fillRoundedRect(extractor, tile.x, tile.y, tile.width, TILE_HEIGHT, 6, cardBg);
-        GuiRenderUtils.drawRoundedOutline(extractor, tile.x, tile.y, tile.width, TILE_HEIGHT, 6, borderColor);
+        int tileR = net.starclient.theme.ThemeManager.scaleRadius(6);
+        GuiRenderUtils.fillRoundedRect(extractor, tile.x, tile.y, tile.width, TILE_HEIGHT, tileR, cardBg);
+        GuiRenderUtils.drawRoundedOutline(extractor, tile.x, tile.y, tile.width, TILE_HEIGHT, tileR, borderColor);
 
         // Top Row: Module Name + Favorite Star + Toggle Switch (or Lock Badge)
         int textLeft = tile.x + 10;
@@ -1567,7 +1613,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private int drawerVisibleWidth() {
-        if (isSettingsView() || isStatsView() || isProfilesView()) return 0;
+        if (isSettingsView() || isStatsView() || isProfilesView() || isModsView()) return 0;
         if (drawerModule == null && drawerProgress <= 0.01F) return 0;
         return Math.round(DRAWER_WIDTH * drawerProgress);
     }
@@ -1625,6 +1671,9 @@ public class ClickGuiScreen extends Screen {
         }
         if (isStatsView()) {
             return this.statsViewRenderer.computeMaxScroll(contentWidth, viewportHeight);
+        }
+        if (isModsView()) {
+            return this.modsViewRenderer.computeMaxScroll(contentWidth, viewportHeight);
         }
         if (isProfilesView()) {
             return this.profilesViewRenderer.computeMaxScroll(contentWidth, viewportHeight);
@@ -1769,6 +1818,7 @@ public class ClickGuiScreen extends Screen {
         }
         if (isHovered(mouseX, mouseY, searchX, searchY, searchW, SEARCH_HEIGHT)) {
             this.profilesViewRenderer.clearFocus();
+            this.modsViewRenderer.clearFocus();
             this.searchBox.setFocused(true);
             this.setFocused(this.searchBox);
             return super.mouseClicked(event, action);
@@ -1802,6 +1852,7 @@ public class ClickGuiScreen extends Screen {
             activeSidebarSection = SidebarSection.FAVORITES;
             clearSearchIfActive();
             this.profilesViewRenderer.clearFocus();
+            this.modsViewRenderer.clearFocus();
             targetModuleScroll = 0;
             return true;
         }
@@ -1811,6 +1862,7 @@ public class ClickGuiScreen extends Screen {
             activeSidebarSection = SidebarSection.ACTIVE;
             clearSearchIfActive();
             this.profilesViewRenderer.clearFocus();
+            this.modsViewRenderer.clearFocus();
             targetModuleScroll = 0;
             return true;
         }
@@ -1829,8 +1881,9 @@ public class ClickGuiScreen extends Screen {
                 selectedCategory = category;
                 clearSearchIfActive();
                 this.profilesViewRenderer.clearFocus();
+                this.modsViewRenderer.clearFocus();
                 targetModuleScroll = 0;
-                if (category == Category.SETTINGS || category == Category.PROFILES || category == Category.STATS) {
+                if (category == Category.SETTINGS || category == Category.PROFILES || category == Category.STATS || category == Category.MODS) {
                     drawerModule = null;
                     expandedDropdown = null;
                 }
@@ -1843,24 +1896,30 @@ public class ClickGuiScreen extends Screen {
         int toolH = 20;
         int toolY = Math.max(curY + 4, startY + guiHeight - toolH - 7);
         if (toolY + toolH <= startY + guiHeight - 3) {
-            int halfW = (itemW - 4) / 2;
+            int thirdW = (itemW - 6) / 3;
             int galX = itemX;
-            int srvX = itemX + halfW + 4;
-            int srvW = itemW - halfW - 4;
-            if (isHovered(mouseX, mouseY, galX, toolY, halfW, toolH)) {
+            int srvX = itemX + thirdW + 3;
+            int socX = srvX + thirdW + 3;
+            int socW = itemW - (thirdW * 2 + 6);
+            if (isHovered(mouseX, mouseY, galX, toolY, thirdW, toolH)) {
                 Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 Minecraft.getInstance().gui.setScreen(new ScreenshotGalleryScreen(this));
                 return true;
             }
-            if (isHovered(mouseX, mouseY, srvX, toolY, srvW, toolH)) {
+            if (isHovered(mouseX, mouseY, srvX, toolY, thirdW, toolH)) {
                 Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 Minecraft.getInstance().gui.setScreen(new ServerSwitcherScreen(this));
+                return true;
+            }
+            if (isHovered(mouseX, mouseY, socX, toolY, socW, toolH)) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new SocialHubScreen(this));
                 return true;
             }
         }
 
         // 5. Check Settings Drawer interactions if open
-        if (drawerModule != null && !isSettingsView() && !isStatsView() && !isProfilesView() && drawerProgress > 0.5F) {
+        if (drawerModule != null && !isSettingsView() && !isStatsView() && !isProfilesView() && !isModsView() && drawerProgress > 0.5F) {
             int drawerX = startX + guiWidth - DRAWER_WIDTH;
             int drawerY = startY + HEADER_HEIGHT;
             int drawerH = guiHeight - HEADER_HEIGHT;
@@ -1918,6 +1977,13 @@ public class ClickGuiScreen extends Screen {
                 Minecraft.getInstance().gui.setScreen(new OnboardingWizardScreen(this));
                 return true;
             }
+            int themeW = GuiRenderUtils.textWidth(this.font, "🎨 Themes") + 14;
+            int themeX = wizX - themeW - 6;
+            if (isHovered(mouseX, mouseY, themeX, docY, themeW, 15)) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new ThemeStudioScreen(this));
+                return true;
+            }
         }
 
         // 7. Check Main Content Area clicks
@@ -1930,6 +1996,16 @@ public class ClickGuiScreen extends Screen {
                         StarClient.getInstance().getConfigManager().saveConfig();
                         return true;
                     }
+                }
+            } else if (isModsView()) {
+                if (this.modsViewRenderer.mouseClicked(this, () -> {
+                    activeSidebarSection = SidebarSection.CATEGORY;
+                    selectedCategory = Category.SETTINGS;
+                    this.modsViewRenderer.clearFocus();
+                    this.targetModuleScroll = 0;
+                    this.moduleScroll = 0;
+                }, this.font, contentLeft, contentWidth, panelTop, moduleScroll, mouseX, mouseY, button)) {
+                    return true;
                 }
             } else if (isProfilesView()) {
                 if (this.profilesViewRenderer.mouseClicked(this.font, contentLeft, contentWidth, panelTop, moduleScroll, mouseX, mouseY, button)) {
@@ -2411,7 +2487,7 @@ public class ClickGuiScreen extends Screen {
         int startY = (this.height - guiHeight) / 2;
 
         // Check if scrolling inside the Settings Drawer
-        if (drawerModule != null && !isSettingsView() && !isStatsView() && drawerProgress > 0.5F) {
+        if (drawerModule != null && !isSettingsView() && !isStatsView() && !isModsView() && drawerProgress > 0.5F) {
             int drawerX = startX + guiWidth - DRAWER_WIDTH;
             int drawerY = startY + HEADER_HEIGHT;
             int drawerH = guiHeight - HEADER_HEIGHT;
@@ -2470,6 +2546,12 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
+        if (isModsView() && this.modsViewRenderer.hasFocusedInput()) {
+            if (this.modsViewRenderer.keyPressed(event)) {
+                return true;
+            }
+        }
+
         if (isProfilesView() && this.profilesViewRenderer.hasFocusedInput()) {
             if (this.profilesViewRenderer.keyPressed(event)) {
                 return true;
@@ -2522,6 +2604,9 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean charTyped(@NonNull CharacterEvent event) {
+        if (isModsView() && this.modsViewRenderer.hasFocusedInput()) {
+            return this.modsViewRenderer.charTyped(event);
+        }
         if (isProfilesView() && this.profilesViewRenderer.hasFocusedInput()) {
             return this.profilesViewRenderer.charTyped(event);
         }
@@ -2557,6 +2642,12 @@ public class ClickGuiScreen extends Screen {
         return !isSearching()
                 && activeSidebarSection == SidebarSection.CATEGORY
                 && selectedCategory == Category.SETTINGS;
+    }
+
+    private boolean isModsView() {
+        return !isSearching()
+                && activeSidebarSection == SidebarSection.CATEGORY
+                && selectedCategory == Category.MODS;
     }
 
     private boolean isProfilesView() {

@@ -57,10 +57,17 @@ public abstract class AvatarRendererMixin {
         }
         StarClient mod = StarClient.getInstance();
         if (mod == null) return;
-        if (entity != Minecraft.getInstance().player) return;
-
         CosmeticManager cosmetics = mod.getCosmeticManager();
-        CapeCosmetic cape = cosmetics == null ? null : cosmetics.getEquippedCapeCosmetic();
+        if (cosmetics == null) return;
+
+        boolean isLocal = (entity == Minecraft.getInstance().player);
+        CapeCosmetic cape;
+        if (isLocal) {
+            cape = cosmetics.getEquippedCapeCosmetic();
+        } else {
+            CosmeticManager.RemoteLoadout remote = cosmetics.getRemoteLoadout(entity.getUUID(), entity.getName().getString());
+            cape = remote != null ? cosmetics.buildCapeCosmetic(remote.capeId()) : null;
+        }
         if (cape != null) {
             PlayerSkin skin = state.skin;
             ClientAsset.ResourceTexture capeAsset = new ClientAsset.ResourceTexture(cape.assetId(), cape.textureId());
@@ -71,13 +78,11 @@ public abstract class AvatarRendererMixin {
                     skin.model(),
                     skin.secure()
             );
-            // Hide vanilla rigid cape so StarCosmeticLayer renders the custom/wavey cape;
-            // WingsLayer reads skin.elytra() above so the cape turns into a matching Elytra when worn.
             state.showCape = false;
         }
 
-        // Apply Cape Wave Physics (Restricted strictly to Rank.PREMIUM or higher)
-        if (cosmetics != null && cape != null && cosmetics.hasWavePhysicsPermission()) {
+        // Apply Cape Wave Physics (Restricted strictly to local Rank.PREMIUM or higher)
+        if (isLocal && cape != null && cosmetics.hasWavePhysicsPermission()) {
             float speed = cosmetics.getCapeWaveSpeed();
             float amp = cosmetics.getCapeWaveAmplitude();
             state.capeFlap *= amp;

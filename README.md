@@ -3,11 +3,11 @@
 ![Minecraft 26.2-26.4](https://img.shields.io/badge/Minecraft-26.2%20--%2026.4-34D399?style=for-the-badge&logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Mod%20Loader-Fabric%200.19.5%2B-38BDF8?style=for-the-badge)
 ![Java 25](https://img.shields.io/badge/Java-25-F59E0B?style=for-the-badge&logo=openjdk&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v0.23-A78BFA?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.25-A78BFA?style=for-the-badge)
 ![Editions](https://img.shields.io/badge/Editions-Full%20%7C%20Lite%20Fair--Play-10B981?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)
 
-**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2, 26.3, and 26.4 (Java 25)** via **Stonecutter** by **TrixCraft Development**. It ships as both **Star Client Full** and a compile-time-stripped **Star Client Lite (Fair-Play)** build with **0 cheat classes or mixins**, alongside a **Monthly Seasonal Star Pass (50 Tiers + live stat Quests)**, **Name & TAB Badges**, an **In-Game & Launcher Crash Doctor**, the **Star Client Desktop Launcher** with multi-instance profile support, **131 customizable modules**, **33 draggable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)**, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, a **Star Coins (`🪙`)** economy synced across Launcher, Game & Website, an **In-Game Screenshot Gallery**, and **Saved Loadout Profiles** — while remaining compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
+**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2, 26.3, and 26.4 (Java 25)** via **Stonecutter** by **TrixCraft Development**. It ships as both **Star Client Full** and a compile-time-stripped **Star Client Lite (Fair-Play)** build with **0 cheat classes or mixins**, alongside a **Unified In-Game Mod Config Hub (`Mods` Tab)**, a **Theme Engine & Custom Font Studio (`STAR-THEME:` Share Codes)**, a **Live Multiplayer Social Hub** (remote cosmetics, **3D Emote Wheel**, cross-server DMs, shared pings & **1-click Singleplayer World Hosting**), a **Monthly Seasonal Star Pass (50 Tiers + live stat Quests)**, **Name & TAB Badges**, an **In-Game & Launcher Crash Doctor**, the **Star Client Desktop Launcher** with multi-instance profile support, **131 customizable modules**, **33 draggable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)**, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, a **Star Coins (`🪙`)** economy synced across Launcher, Game & Website, an **In-Game Screenshot Gallery**, and **Saved Loadout Profiles** — while remaining compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
 
 ---
 
@@ -23,6 +23,9 @@
    - [Monthly Seasonal Star Pass & Quests](#6-monthly-seasonal-star-pass-50-tiers--quests)
    - [In-Game & Launcher Crash Doctor](#7-in-game--launcher-crash-doctor)
    - [Star Client Full vs. Lite & Desktop Launcher](#8-star-client-full-vs-lite--desktop-launcher)
+   - [Unified In-Game Mod Config Hub (`Mods` Tab)](#9-unified-in-game-mod-config-hub-mods-tab)
+   - [Theme Engine, Custom Fonts & `STAR-THEME:` Share Codes](#10-theme-engine-custom-fonts--star-theme-share-codes)
+   - [Live Multiplayer Social Hub, 3D Emotes & 1-Click World Hosting](#11-live-multiplayer-social-hub-3d-emotes--1-click-world-hosting)
 3. [General Client Settings (`Settings` Tab)](#-general-client-settings-settings-tab)
 4. [Complete Modules & Settings Reference (131 Modules)](#-complete-modules--settings-reference-131-modules)
    - [🗡 Combat (7 Modules)](#-combat-7-modules)
@@ -42,6 +45,8 @@
 ## ✨ Key Highlights
 
 - **Multi-Version & Dual Edition Builds (`Full` + `Lite`)**: Stonecutter compiles both **Star Client Full** (`starclient`) and **Star Client Lite** (`starclient_lite` — Fair-Play edition with 23 cheat/automation modules and cheat mixins stripped at compile time) for **MC 26.2, 26.3, and 26.4**.
+- **Unified Mod Config Hub & Theme/Font Studio**: OneConfig-style **`Mods`** tab with reflective third-party config screen launching (no ModMenu required) and built-in `.json`/`.toml`/`.properties`/`.cfg` editor with auto-backups, plus **5 UI/HUD presets**, **bundled & drop-in TTF/OTF fonts**, per-widget overrides, and `STAR-THEME:` share codes.
+- **Live Multiplayer Social & 1-Click World Hosting**: Self-hosted WebSocket Social Hub (`/ws/social`) providing real-time remote cosmetics & badges, an 8-slice **3D Emote Wheel (`B`)**, live Friend Presence, cross-server DMs, shared Tactical Pings (`Z`) & Waypoints, and invite-code Singleplayer World Hosting with zero port forwarding.
 - **Monthly Seasonal Star Pass (50 Tiers + Quests)**: Calendar-month seasons (`01.MM.YYYY – DD.MM.YYYY`) with 12 cycling themes (*Frostfall*, *Astral Dawn*, *Solstice Blaze*, etc.), 50 Free & Premium tiers (`1,000 🪙` or auto-free for `>= Premium`), Mythic animated Tier 50 capes, month-end auto-grant rollover, and Daily/Weekly/Monthly quests hooked directly into `stats.json` (including `criticalHits`).
 - **Name & TAB Badges + 120+ Cosmetics**: Equip **16 crisp pixel-art bitmap Badges** rendered behind your name in TAB & Nametags (preserving your rank-colored `⭐` in front), alongside **82+ official capes**, 4 seasonal Mythic capes, 3D wings, headwear, particle trails, Daily Login Streaks, and Star Coins bundle purchases in both Game & Launcher.
 - **In-Game & Launcher Crash Doctor**: Rule-based crash, log, and Mixin conflict analyzer explaining crashes in plain English with one-click **`Disable <Module/Mod>`**, **`Increase RAM`**, and **`Open latest.log`** recovery actions.
@@ -101,7 +106,7 @@ Accessible from the **`Stats`** category:
 - **In-Game Screenshot Gallery (`📷 Gallery`)**: Accessible from the **Main Menu**, **Pause Menu (`ESC`)**, and **ClickGUI** sidebar. Browse captured screenshots in a responsive thumbnail grid with resolution badges (`720p`, `1080p`, `1440p`, `4K`, `8K`), live filename search, and a fullscreen lightbox viewer with one-click **Copy Image to Clipboard**, **Open File/Folder**, **Rename**, and **Delete**.
 - **Custom Multiplayer Browser (`StarMultiplayerScreen`)**: Glassmorphic server browser syncing natively with `servers.dat` (`ServerList`), featuring collapsible **Folders**, **★ Pins**, custom **Notes**, mini ping sparklines, **Last Played Quick-Rejoin**, **Online Friend Badges (`♥`)**, drag-and-drop server/folder organization, parallel async server pinging (ViaFabricPlus compatible), and a 1-click **`Vanilla View` / `✦ Star View`** toggle.
 - **Custom Singleplayer Overhaul (`StarSingleplayerScreen`, `StarCreateWorldScreen`, `StarEditWorldScreen`)**: Glassmorphic world browser with collapsible **Folders**, **★ Pins**, **Notes**, search/filters/sorting (`Last Played`, `Name A–Z`, `Disk Size`), **Last Played Quick-Continue**, **`⚡ Quick Test`** Creative Superflat launcher, async **Disk Size & Seed** inspection, 1-click Seed Copy / `.zip` Backup / World Duplication / Info Export, Quick-Start creation templates, **Saved Seed Bookmarks**, and 1-click **`Vanilla View` / `✦ Star View`** switching.
-- **Quick Server Switcher (`🌐 Switch Server`)**: Accessible from the **Pause Menu (`ESC`)** and **ClickGUI** sidebar. Pings all saved multiplayer servers live (icons, MOTD, color-coded latency, online players), supports search + direct IP join, and switches servers with **1 click** without returning to the Main Menu.
+- **Quick Server Switcher (`🌐 Switch Server`)**: Accessible from the **Pause Menu (`ESC`)** and **ClickGUI** sidebar. Opens instantaneously from cached `servers.dat` snapshots (30s TTL) with off-thread file loading, 6-thread parallel DNS/SRV pinging (10s timeout guard), a persistent 48-icon LRU texture cache with async PNG decoding, search + direct IP join, and **1-click** server switching without returning to the Main Menu.
 - **Fabric Mod Manager**: Automatically detects and lists all loaded Fabric mods alongside Star Client.
 
 ### 6. Monthly Seasonal Star Pass (50 Tiers + Quests)
@@ -119,6 +124,26 @@ Accessible from the **Main Menu (`★ Pass`)**, **ClickGUI → Settings (`★ St
 - **Dual Build Editions (`Full` vs. `Lite`)**: Competitive servers ban clients that bundle cheat classes even when modules are disabled. **Star Client Lite** (`StarClient-Lite-*.jar`, mod ID `starclient_lite`) excludes all `23` cheat/automation modules and their mixins at compile time and displays a **🛡 Lite** fair-play badge.
 - **Star Client Desktop Launcher (`launcher/`)**: Built with Tauri v2, Rust & React, featuring **Multi-Instance Profile Support** (launch primary profile + isolated secondary sandboxes), **Full / Lite Edition Switcher**, **World Editor & Region Map**, **Skin & Cosmetic Studio**, **Star Pass**, **Hub & Gallery**, **Accounts** (with colored rank star/badges), live **Console & Crash Doctor modal**, and automatic dev-JAR syncing.
 
+### 9. Unified In-Game Mod Config Hub (`Mods` Tab)
+Accessible from the **`Mods`** category in ClickGUI:
+- **Rich Mod Browser (`ModsViewRenderer`, `FabricModManager`)**: Displays installed Fabric mods with icons, authors, version pills, descriptions, homepage links, live search, **`★ Pinned`** favorites (`pinned_mods.json`), **`⚙ Config`** filter, and a **`Libs`** toggle (hiding Fabric API sub-modules by default).
+- **Zero-Dependency Reflective ModMenu Bridge (`ModConfigBridge`)**: Discovers `modmenu` entrypoints via `FabricLoader` reflection to launch third-party config screens (Sodium, Iris, YACL, Cloth Config, Distant Horizons, etc.) even when ModMenu itself is not installed.
+- **Built-In Glassmorphic Config File Editor (`ModConfigEditorScreen`)**: In-place editor for `.json`, `.json5`, `.toml`, `.properties`, and `.cfg` files in `.minecraft/config/` with toggles, numeric steppers, inline text fields, search filtering, comment preservation, and automatic `.bak` backup & restore (`config/starclient/mod_config_backups/`).
+
+### 10. Theme Engine, Custom Fonts & `STAR-THEME:` Share Codes
+Accessible via **`🎨 Themes`** in ClickGUI Settings or **`🎨 Theme`** in the HUD Editor:
+- **5 Built-In Style Presets (`ThemePreset`, `ThemeStudioScreen`)**: *Glassmorphic*, *Minimalist*, *OLED Black*, *Vanilla+*, and *Cyber*, alongside granular **Corner Radius (`0–12px`)**, **HUD Background & Border Opacity (`0–100%`)**, **HUD Drop Shadow**, and **Chroma Accent & Speed** controls.
+- **Per-Widget HUD Style Overrides**: Right-click any widget in the HUD Editor to override corner radius (`Global / 0 / 4 / 8px`), chroma borders, and drop shadows independently.
+- **Custom Fonts (`CustomFontManager`)**: Bundles open-source **Roboto** (Apache 2.0) and **Bai Jamjuree** / **Bai Jamjuree Bold** (SIL OFL 1.1) and auto-loads user drop-in `.ttf` / `.otf` files from `config/starclient/fonts/`, falling back seamlessly to Minecraft's vanilla glyphs for icons and Name Badges.
+- **Clipboard Share Codes (`STAR-THEME:...`)**: Export and import your theme palette, font settings, and optional full HUD layout + per-widget overrides in one click.
+
+### 11. Live Multiplayer Social Hub, 3D Emotes & 1-Click World Hosting
+Accessible via **`👥 Social`** / **`🌍 Host / Social`** in the Pause Menu (`ESC`), the ClickGUI bottom toolbar, and **`B`** for the Emote Wheel:
+- **WebSocket Social Hub & Built-In World Relay (`website/server/socialHub.js`)**: Zero-dependency RFC 6455 WebSocket server mounted at `/ws/social` on the existing Star Client Node.js backend (`GET /api/social/status`).
+- **Real-Time Remote Cosmetics & Badges Sync**: Equipped Capes, 3D Wings, Headwear, Pets, Auras, and Name/TAB Badges automatically sync live so nearby Star Client players see each other's loadouts.
+- **8-Slice 3D Emote Wheel (`B`)**: Play animated 3D poses (*Wave*, *Salute*, *GG Cheer*, *Sit Down*, *Dab*, *Royal Bow*, *Star Dance*, *Victory Spin*) synced live to nearby Star Client users, with Star Coins unlocks.
+- **Friends, DMs, Shared Pings & World Hosting (`SocialHubScreen`)**: Live **Friends & Presence** with 1-click Join Friend, **Cross-Server Direct Messages**, **Shared Tactical Pings (`Z`) & Waypoints**, and **1-Click Singleplayer World Hosting** (`STAR-XXXX` invite codes & Friends-Only mode via the built-in TCP relay).
+
 ---
 
 ## ⚙ General Client Settings (`Settings` Tab)
@@ -127,8 +152,16 @@ Global settings that control Star Client's theme, menus, and safeguards:
 
 | Setting | Type | Options / Details | Default | Description |
 | :--- | :--- | :--- | :---: | :--- |
+| **UI Theme Preset** | Mode | `Glassmorphic`, `Minimalist`, `OLED Black`, `Vanilla+`, `Cyber`, `Custom` | `Glassmorphic` | Global UI and HUD visual preset (managed via **`🎨 Themes`**). |
 | **Client Menu Color** | Color | `Sky Blue`, `Blue`, `Cyan`, `Green`, `Lime`, `Yellow`, `Orange`, `Red`, `Pink`, `Purple` | `Sky Blue` | Primary accent color across all Star Client menus, sliders, and themed HUD elements. |
-| **Client Menu Background** | Color | `Slate`, `Midnight`, `Near Black`, `Charcoal`, `Deep Navy`, `Deep Purple`, `Dark Forest`, `Maroon`, `Lead`, `Slate Light` | `Slate` | Surface and panel background palette for client menus. |
+| **Client Menu Background** | Color | `Slate`, `OLED Black`, `Midnight`, `Near Black`, `Charcoal`, `Deep Navy`, `Deep Purple`, `Dark Forest`, `Maroon`, `Lead`, `Slate Light` | `Slate` | Surface and panel background palette for client menus. |
+| **UI Corner Radius** | Number | `0` – `12px` | `6` | Global corner roundness across panels, cards, and HUD widgets (`0` = sharp corners). |
+| **HUD Background Opacity** | Number | `0` – `100%` | `80%` | Background fill opacity applied across Star Client HUD cards. |
+| **HUD Border Opacity** | Number | `0` – `100%` | `50%` | Outline border opacity applied across Star Client HUD cards. |
+| **HUD Drop Shadow** | Boolean | `true` / `false` | `true` | Draws soft drop shadows beneath Star Client panels and HUD cards. |
+| **Chroma Accent & Borders** | Boolean | `true` / `false` | `false` | Smoothly animates menu accents and HUD borders through a rainbow spectrum. |
+| **Chroma Speed** | Number | `0.5` – `5.0x` | `1.5x` | Speed multiplier for chroma accent and border animation. |
+| **Client Font / Font Size** | Font | `vanilla`, `roboto`, `bai_jamjuree`, `bai_jamjuree_semibold`, or drop-in `.ttf`/`.otf` (`8.0` – `14.0px`) | `vanilla` (`10.0`) | Custom font used across Star Client UI & HUDs with automatic vanilla fallback for icons/badges. |
 | **Main Menu Background** | Mode | `Modern Dark`, `Custom Wallpaper`, `Vanilla Panorama` | `Modern Dark` | Background style rendered on the main title screen. |
 | **Modern Buttons** | Boolean | `true` / `false` | `true` | Applies Star Client's rounded glassmorphic styling to standard Minecraft UI buttons. |
 | **Custom Server Browser** | Boolean | `true` / `false` | `true` | Uses Star Client's glassmorphic Multiplayer browser (`StarMultiplayerScreen`) with folders, pins, notes, and friend badges (can be bypassed anytime with `Vanilla View`). |
@@ -1341,7 +1374,7 @@ All module keybinds can be customized or cleared directly inside the **ClickGUI*
 | `O` | **Crafting Calculator** | Action |
 | `Z` | **Tactical Ping** (`Sneak + Z` to Clear) | Action |
 | `V` | **Toggle Sprint** | Toggle |
-| `B` | **Fullbright** | Toggle |
+| `B` | **3D Emote Wheel** *(opens radial emote menu in-game)* | Action |
 | `T` | **Time Changer** | Toggle |
 | `F` | **Fly** | Toggle |
 | `Y` | **Entity ESP** | Toggle |
@@ -1393,9 +1426,13 @@ All client data is stored cleanly inside `.minecraft/config/starclient/`:
 - `world_meta.json` — Singleplayer browser folders, pins, notes, and Saved Seed Bookmarks.
 - `stats.json` — Lifetime Singleplayer & Multiplayer client statistics (including `criticalHits`) and login streaks used by Stats, Rewind & Star Pass Quests.
 - `death_history.json` / `storage_finder.json` / `sign_templates.json` / `banner_presets.json` / `worldmap/` — Persistent death timelines, container item indexes, sign & banner presets, and explored World Map chunk tiles.
+- `pinned_mods.json` / `mod_config_backups/` — Pinned mods list for the **`Mods`** tab and automatic `.bak` backups created by the built-in Config File Editor.
+- `fonts/` — Optional user drop-in `.ttf` / `.otf` custom font files loaded by `CustomFontManager` (never redistributed by Star Client).
 
 ---
 
 ## 📄 License
 
-Licensed under the **MIT License** — Developed by **TrixCraft Development**.
+Star Client's source code is licensed under the **MIT License** (see [LICENSE](LICENSE)) — Developed by **TrixCraft Development**.
+
+Bundled third-party fonts (*Roboto* under Apache License 2.0, *Bai Jamjuree* under SIL Open Font License 1.1) retain their respective upstream licenses — see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 //?}
 import net.minecraft.resources.Identifier;
 import net.starclient.StarClient;
+import net.starclient.theme.CustomFontManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,7 +59,8 @@ public final class GuiRenderUtils {
         if (text == null || text.isEmpty()) {
             return 0;
         }
-        return font.width(text);
+        Font active = CustomFontManager.resolveFont(font);
+        return active.width(text);
     }
 
     public static void drawText(GuiGraphicsExtractor extractor, Font font, String text, int x, int y, int color) {
@@ -69,7 +71,8 @@ public final class GuiRenderUtils {
         if (text == null || text.isEmpty()) {
             return;
         }
-        extractor.text(font, text, x, y, color, shadow);
+        Font active = CustomFontManager.resolveFont(font);
+        extractor.text(active, text, x, y, color, shadow);
     }
 
     public static void drawCenteredText(GuiGraphicsExtractor extractor, Font font, String text, int centerX, int y, int color) {
@@ -80,16 +83,18 @@ public final class GuiRenderUtils {
         if (text == null || text.isEmpty()) {
             return;
         }
-        int width = font.width(text);
-        extractor.text(font, text, centerX - width / 2, y, color, shadow);
+        Font active = CustomFontManager.resolveFont(font);
+        int width = active.width(text);
+        extractor.text(active, text, centerX - width / 2, y, color, shadow);
     }
 
     public static String truncate(Font font, String text, int maxWidth) {
         if (text == null || text.isEmpty() || maxWidth <= 0) {
             return "";
         }
-        if (font != lastCachedFont) {
-            lastCachedFont = font;
+        Font active = CustomFontManager.resolveFont(font);
+        if (active != lastCachedFont) {
+            lastCachedFont = active;
             TRUNCATE_CACHE.clear();
             WRAP_CACHE.clear();
         }
@@ -100,16 +105,16 @@ public final class GuiRenderUtils {
         }
 
         String result;
-        if (textWidth(font, text) <= maxWidth) {
+        if (active.width(text) <= maxWidth) {
             result = text;
         } else {
             String ellipsis = "...";
-            int ellipsisW = textWidth(font, ellipsis);
+            int ellipsisW = active.width(ellipsis);
             if (ellipsisW >= maxWidth) {
                 result = "";
             } else {
                 StringBuilder sb = new StringBuilder(text);
-                while (sb.length() > 1 && textWidth(font, sb.toString()) + ellipsisW > maxWidth) {
+                while (sb.length() > 1 && active.width(sb.toString()) + ellipsisW > maxWidth) {
                     sb.setLength(sb.length() - 1);
                 }
                 result = sb.append(ellipsis).toString();
@@ -131,8 +136,9 @@ public final class GuiRenderUtils {
         if (text == null || text.isEmpty()) {
             return List.of();
         }
-        if (font != lastCachedFont) {
-            lastCachedFont = font;
+        Font active = CustomFontManager.resolveFont(font);
+        if (active != lastCachedFont) {
+            lastCachedFont = active;
             TRUNCATE_CACHE.clear();
             WRAP_CACHE.clear();
         }
@@ -150,7 +156,7 @@ public final class GuiRenderUtils {
                 current.append(word);
             } else {
                 String candidate = current + " " + word;
-                if (textWidth(font, candidate) <= maxWidth) {
+                if (active.width(candidate) <= maxWidth) {
                     current.append(" ").append(word);
                 } else {
                     lines.add(current.toString());

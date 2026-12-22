@@ -56,6 +56,7 @@ export function SettingsView({
   const [applyingModUpdate, setApplyingModUpdate] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [updateStatusMsg, setUpdateStatusMsg] = useState<string>('');
+  const [showCfKey, setShowCfKey] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -159,8 +160,8 @@ export function SettingsView({
 
         <div className="space-y-1.5">
           <label className="text-xs font-semibold text-slate-300">Default GC Preset</label>
-          <div className="flex gap-2">
-            {(['zgc', 'g1gc', 'custom'] as GcPreset[]).map((gc) => (
+          <div className="flex flex-wrap gap-2">
+            {(['auto', 'zgc', 'g1gc', 'custom'] as GcPreset[]).map((gc) => (
               <button
                 key={gc}
                 onClick={() => setDraft({ ...draft, defaultGcPreset: gc })}
@@ -170,9 +171,48 @@ export function SettingsView({
                     : 'surface-subtle text-slate-300'
                 }`}
               >
-                {gc.toUpperCase()}
+                {gc === 'auto' ? 'AUTO (Hardware-Tuned)' : gc.toUpperCase()}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* CurseForge Integration */}
+        <div className="pt-3 border-t border-slate-800/70 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-white">CurseForge Integration</div>
+              <div className="text-[11px] text-slate-400">
+                Optional Eternal API key override (or set <span className="font-mono">STARCLIENT_CURSEFORGE_API_KEY</span> env var).
+              </div>
+            </div>
+            <button
+              onClick={() => launcherApi.openExternalUrl('https://console.curseforge.com/')}
+              className="px-2.5 py-1 rounded-lg surface-subtle text-[11px] text-sky-300 hover:border-sky-400/40 flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Get API Key
+            </button>
+          </div>
+          <div className="flex gap-2">
+            <input
+              type={showCfKey ? 'text' : 'password'}
+              value={draft.curseforgeApiKey ?? ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  curseforgeApiKey: e.target.value.trim() ? e.target.value : null,
+                })
+              }
+              placeholder="Paste CurseForge Eternal API key ($2a$10$...)"
+              className="flex-1 px-3 py-2 rounded-xl surface-subtle text-xs font-mono text-white"
+            />
+            <button
+              onClick={() => setShowCfKey((s) => !s)}
+              className="px-3 py-2 rounded-xl surface-subtle text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+            >
+              {showCfKey ? 'Hide' : 'Show'}
+            </button>
           </div>
         </div>
 

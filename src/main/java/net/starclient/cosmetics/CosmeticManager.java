@@ -58,6 +58,17 @@ public class CosmeticManager {
     private volatile String previewAura;
     private volatile String previewBadge;
     private final Map<String, String> remoteEquippedBadges = new ConcurrentHashMap<>();
+    private final Map<String, RemoteLoadout> remoteLoadouts = new ConcurrentHashMap<>();
+
+    public record RemoteLoadout(
+            String capeId,
+            String wingsId,
+            String headwearId,
+            String petId,
+            String auraId,
+            String badgeId,
+            String rank
+    ) {}
 
     public static class AccountCosmetics {
         public String equippedCape;
@@ -597,7 +608,7 @@ public class CosmeticManager {
         return this.previewBadge != null ? this.previewBadge : getEquippedBadge();
     }
 
-    private CapeCosmetic buildCapeCosmetic(String capeId) {
+    public CapeCosmetic buildCapeCosmetic(String capeId) {
         if (capeId == null || capeId.isEmpty() || "none".equals(capeId)) return null;
         CosmeticItem preset = getCosmeticById(capeId);
         if (preset != null && preset.type() == CosmeticType.CAPE) {
@@ -656,11 +667,13 @@ public class CosmeticManager {
     public synchronized void setEquippedCape(String capeId) {
         if (capeId == null || capeId.isEmpty() || "none".equals(capeId)) {
             getActiveCosmetics().equippedCape = null;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
             return;
         }
         CosmeticItem item = getCosmeticById(capeId);
         if (item != null && item.type() == CosmeticType.CAPE && canEquip(item)) {
             getActiveCosmetics().equippedCape = capeId;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
         }
     }
 
@@ -674,11 +687,13 @@ public class CosmeticManager {
     public synchronized void setEquippedWings(String wingsId) {
         if (wingsId == null || wingsId.isEmpty() || "none".equals(wingsId)) {
             getActiveCosmetics().equippedWings = null;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
             return;
         }
         CosmeticItem item = getCosmeticById(wingsId);
         if (item != null && item.type() == CosmeticType.WINGS && canEquip(item)) {
             getActiveCosmetics().equippedWings = wingsId;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
         }
     }
 
@@ -692,11 +707,13 @@ public class CosmeticManager {
     public synchronized void setEquippedHeadwear(String headwearId) {
         if (headwearId == null || headwearId.isEmpty() || "none".equals(headwearId)) {
             getActiveCosmetics().equippedHeadwear = null;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
             return;
         }
         CosmeticItem item = getCosmeticById(headwearId);
         if (item != null && item.type() == CosmeticType.HEADWEAR && canEquip(item)) {
             getActiveCosmetics().equippedHeadwear = headwearId;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
         }
     }
 
@@ -710,11 +727,13 @@ public class CosmeticManager {
     public synchronized void setEquippedPet(String petId) {
         if (petId == null || petId.isEmpty() || "none".equals(petId)) {
             getActiveCosmetics().equippedPet = null;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
             return;
         }
         CosmeticItem item = getCosmeticById(petId);
         if (item != null && item.type() == CosmeticType.PET && canEquip(item)) {
             getActiveCosmetics().equippedPet = petId;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
         }
     }
 
@@ -744,11 +763,13 @@ public class CosmeticManager {
     public synchronized void setEquippedAura(String auraId) {
         if (auraId == null || auraId.isEmpty() || "none".equals(auraId)) {
             getActiveCosmetics().equippedAura = null;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
             return;
         }
         CosmeticItem item = getCosmeticById(auraId);
         if (item != null && item.type() == CosmeticType.AURA && canEquip(item)) {
             getActiveCosmetics().equippedAura = auraId;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
         }
     }
 
@@ -762,12 +783,62 @@ public class CosmeticManager {
     public synchronized void setEquippedBadge(String badgeId) {
         if (badgeId == null || badgeId.isEmpty() || "none".equals(badgeId)) {
             getActiveCosmetics().equippedBadge = null;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
             return;
         }
         CosmeticItem item = getCosmeticById(badgeId);
         if (item != null && item.type() == CosmeticType.BADGE && canEquip(item)) {
             getActiveCosmetics().equippedBadge = badgeId;
+            net.starclient.social.StarSocialClient.getInstance().broadcastCosmetics();
         }
+    }
+
+    public void updateRemoteLoadout(String uuid, String username, RemoteLoadout loadout) {
+        if (loadout == null) return;
+        if (uuid != null && !uuid.isBlank()) {
+            String raw = uuid.trim().toLowerCase(Locale.ROOT);
+            remoteLoadouts.put(raw, loadout);
+            remoteLoadouts.put(raw.replace("-", ""), loadout);
+            if (loadout.badgeId() != null && BadgeRegistry.get(loadout.badgeId()) != null) {
+                remoteEquippedBadges.put(raw, loadout.badgeId());
+                remoteEquippedBadges.put(raw.replace("-", ""), loadout.badgeId());
+            }
+        }
+        if (username != null && !username.isBlank()) {
+            String lower = username.trim().toLowerCase(Locale.ROOT);
+            remoteLoadouts.put(lower, loadout);
+            if (loadout.badgeId() != null && BadgeRegistry.get(loadout.badgeId()) != null) {
+                remoteEquippedBadges.put(lower, loadout.badgeId());
+            }
+        }
+    }
+
+    public void removeRemoteLoadout(String uuid, String username) {
+        if (uuid != null && !uuid.isBlank()) {
+            String raw = uuid.trim().toLowerCase(Locale.ROOT);
+            remoteLoadouts.remove(raw);
+            remoteLoadouts.remove(raw.replace("-", ""));
+        }
+        if (username != null && !username.isBlank()) {
+            remoteLoadouts.remove(username.trim().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    public void clearRemoteLoadouts() {
+        remoteLoadouts.clear();
+    }
+
+    public RemoteLoadout getRemoteLoadout(UUID uuid, String username) {
+        if (uuid != null) {
+            RemoteLoadout byRaw = remoteLoadouts.get(uuid.toString().toLowerCase(Locale.ROOT));
+            if (byRaw != null) return byRaw;
+            RemoteLoadout byCompact = remoteLoadouts.get(uuid.toString().replace("-", "").toLowerCase(Locale.ROOT));
+            if (byCompact != null) return byCompact;
+        }
+        if (username != null && !username.isBlank()) {
+            return remoteLoadouts.get(username.trim().toLowerCase(Locale.ROOT));
+        }
+        return null;
     }
 
     public void mergeRemoteBadges(JsonObject map) {

@@ -12,8 +12,10 @@ import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class HudLayout {
     public static final String FPS = "fps";
@@ -54,12 +56,52 @@ public class HudLayout {
     public static final float MIN_SCALE = 0.50f;
     public static final float MAX_SCALE = 2.00f;
 
+    public enum Anchor {
+        TOP_LEFT, TOP_CENTER, TOP_RIGHT,
+        MID_LEFT, CENTER, MID_RIGHT,
+        BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT
+    }
+
+    public static final String VANILLA_ACTION_BAR = "vanilla_action_bar";
+    public static final String VANILLA_TITLE = "vanilla_title";
+    public static final String VANILLA_HELD_ITEM = "vanilla_held_item";
+    public static final String VANILLA_EFFECTS = "vanilla_effects";
+    public static final String VANILLA_HOTBAR_CLUSTER = "vanilla_hotbar_cluster";
+    public static final String VANILLA_HOTBAR = "vanilla_hotbar";
+    public static final String VANILLA_HEALTH_BAR = "vanilla_health_bar";
+    public static final String VANILLA_FOOD_BAR = "vanilla_food_bar";
+    public static final String VANILLA_XP_BAR = "vanilla_xp_bar";
+    public static final String VANILLA_CHAT = "vanilla_chat";
+
+    public static final int VANILLA_ACTION_BAR_W = 180;
+    public static final int VANILLA_ACTION_BAR_H = 14;
+    public static final int VANILLA_TITLE_W = 220;
+    public static final int VANILLA_TITLE_H = 36;
+    public static final int VANILLA_HELD_ITEM_W = 140;
+    public static final int VANILLA_HELD_ITEM_H = 14;
+    public static final int VANILLA_EFFECTS_W = 78;
+    public static final int VANILLA_EFFECTS_H = 26;
+    public static final int VANILLA_HOTBAR_CLUSTER_W = 182;
+    public static final int VANILLA_HOTBAR_CLUSTER_H = 52;
+    public static final int VANILLA_HOTBAR_W = 182;
+    public static final int VANILLA_HOTBAR_H = 22;
+    public static final int VANILLA_HEALTH_BAR_W = 81;
+    public static final int VANILLA_HEALTH_BAR_H = 20;
+    public static final int VANILLA_FOOD_BAR_W = 81;
+    public static final int VANILLA_FOOD_BAR_H = 20;
+    public static final int VANILLA_XP_BAR_W = 182;
+    public static final int VANILLA_XP_BAR_H = 12;
+    public static final int VANILLA_CHAT_W = 240;
+    public static final int VANILLA_CHAT_H = 100;
+
     private static final String[] ALL_IDS = {
             FPS, PING, COORDINATES, ARRAYLIST, KEYSTROKES, ARMOR,
             CPS, REACH, SPEED, COMBO, CLOCK, COMPASS, SERVER_INFO,
             MEMORY, POTIONS, TARGET_HUD, SCOREBOARD, BOSS_BAR, INVENTORY,
             MINIMAP, WORLD_INFO, ITEM_COUNTER, BLOCK_INFO, PINNED_NOTES, STOPWATCH,
-            SOUND_RADAR, DEATH_RECAP, TEAM_HEALTH, BEDWARS_TIMERS, BEDWARS_UPGRADES, LOOT_FEED, MEDIA_HUD, BOTTLENECK_HUD
+            SOUND_RADAR, DEATH_RECAP, TEAM_HEALTH, BEDWARS_TIMERS, BEDWARS_UPGRADES, LOOT_FEED, MEDIA_HUD, BOTTLENECK_HUD,
+            VANILLA_ACTION_BAR, VANILLA_TITLE, VANILLA_HELD_ITEM, VANILLA_EFFECTS,
+            VANILLA_HOTBAR_CLUSTER, VANILLA_HOTBAR, VANILLA_HEALTH_BAR, VANILLA_FOOD_BAR, VANILLA_XP_BAR, VANILLA_CHAT
     };
 
     public static final int FPS_WIDTH = 130;
@@ -85,8 +127,45 @@ public class HudLayout {
     public static final int BASE_BOSS_BAR_WIDTH = 162;
     public static final int BASE_BOSS_BAR_HEIGHT = 20;
 
+    public static final class WidgetStyleOverride {
+        public Integer cornerRadius;
+        public Integer bgOpacity;
+        public Integer borderOpacity;
+        public Boolean dropShadow;
+        public Boolean chromaBorder;
+
+        public boolean isEmpty() {
+            return cornerRadius == null && bgOpacity == null && borderOpacity == null
+                    && dropShadow == null && chromaBorder == null;
+        }
+
+        public JsonObject toJson() {
+            JsonObject o = new JsonObject();
+            if (cornerRadius != null) o.addProperty("cornerRadius", cornerRadius);
+            if (bgOpacity != null) o.addProperty("bgOpacity", bgOpacity);
+            if (borderOpacity != null) o.addProperty("borderOpacity", borderOpacity);
+            if (dropShadow != null) o.addProperty("dropShadow", dropShadow);
+            if (chromaBorder != null) o.addProperty("chromaBorder", chromaBorder);
+            return o;
+        }
+
+        public static WidgetStyleOverride fromJson(JsonObject o) {
+            WidgetStyleOverride ov = new WidgetStyleOverride();
+            if (o.has("cornerRadius")) ov.cornerRadius = Math.clamp(o.get("cornerRadius").getAsInt(), 0, 12);
+            if (o.has("bgOpacity")) ov.bgOpacity = Math.clamp(o.get("bgOpacity").getAsInt(), 0, 100);
+            if (o.has("borderOpacity")) ov.borderOpacity = Math.clamp(o.get("borderOpacity").getAsInt(), 0, 100);
+            if (o.has("dropShadow")) ov.dropShadow = o.get("dropShadow").getAsBoolean();
+            if (o.has("chromaBorder")) ov.chromaBorder = o.get("chromaBorder").getAsBoolean();
+            return ov;
+        }
+    }
+
     private final Map<String, int[]> positions = new HashMap<>();
     private final Map<String, Float> scales = new HashMap<>();
+    private final Map<String, Anchor> anchors = new HashMap<>();
+    private final Map<String, int[]> anchorOffsets = new HashMap<>();
+    private final Set<String> lockedIds = new HashSet<>();
+    private final Map<String, WidgetStyleOverride> styleOverrides = new HashMap<>();
     private boolean snapGuides = true;
 
     private int scoreboardWidth = 140;
@@ -101,6 +180,10 @@ public class HudLayout {
     public void reset() {
         positions.clear();
         scales.clear();
+        anchors.clear();
+        anchorOffsets.clear();
+        lockedIds.clear();
+        styleOverrides.clear();
         for (String id : ALL_IDS) {
             positions.put(id, new int[]{AUTO, AUTO});
             scales.put(id, 1.0f);
@@ -110,6 +193,100 @@ public class HudLayout {
     public void resetElement(String id) {
         positions.put(id, new int[]{AUTO, AUTO});
         scales.put(id, 1.0f);
+        anchors.remove(id);
+        anchorOffsets.remove(id);
+        lockedIds.remove(id);
+        styleOverrides.remove(id);
+    }
+
+    public WidgetStyleOverride getStyleOverride(String id) {
+        return id == null ? null : styleOverrides.get(id);
+    }
+
+    public WidgetStyleOverride getOrCreateStyleOverride(String id) {
+        return styleOverrides.computeIfAbsent(id, k -> new WidgetStyleOverride());
+    }
+
+    public void clearStyleOverride(String id) {
+        if (id != null) {
+            styleOverrides.remove(id);
+        }
+    }
+
+    public boolean isLocked(String id) {
+        return lockedIds.contains(id);
+    }
+
+    public void setLocked(String id, boolean locked) {
+        if (locked) {
+            lockedIds.add(id);
+        } else {
+            lockedIds.remove(id);
+        }
+    }
+
+    public boolean toggleLocked(String id) {
+        if (lockedIds.contains(id)) {
+            lockedIds.remove(id);
+            return false;
+        }
+        lockedIds.add(id);
+        return true;
+    }
+
+    public JsonObject captureSnapshot() {
+        return toJson();
+    }
+
+    public void restoreSnapshot(JsonObject snapshot) {
+        fromJson(snapshot);
+    }
+
+    public void setAnchoredPosition(String id, int x, int y, int elemW, int elemH, int screenW, int screenH) {
+        setPosition(id, x, y);
+        if (screenW <= 0 || screenH <= 0) {
+            return;
+        }
+        int cx = x + elemW / 2;
+        int cy = y + elemH / 2;
+
+        int hThird = cx < screenW / 3 ? 0 : (cx > (screenW * 2) / 3 ? 2 : 1);
+        int vThird = cy < screenH / 3 ? 0 : (cy > (screenH * 2) / 3 ? 2 : 1);
+        Anchor anchor = switch (vThird * 3 + hThird) {
+            case 0 -> Anchor.TOP_LEFT;
+            case 1 -> Anchor.TOP_CENTER;
+            case 2 -> Anchor.TOP_RIGHT;
+            case 3 -> Anchor.MID_LEFT;
+            case 4 -> Anchor.CENTER;
+            case 5 -> Anchor.MID_RIGHT;
+            case 6 -> Anchor.BOTTOM_LEFT;
+            case 7 -> Anchor.BOTTOM_CENTER;
+            default -> Anchor.BOTTOM_RIGHT;
+        };
+        int refX = anchorRefX(anchor, screenW);
+        int refY = anchorRefY(anchor, screenH);
+        anchors.put(id, anchor);
+        anchorOffsets.put(id, new int[]{x - refX, y - refY});
+    }
+
+    private static int anchorRefX(Anchor anchor, int screenW) {
+        return switch (anchor) {
+            case TOP_LEFT, MID_LEFT, BOTTOM_LEFT -> 0;
+            case TOP_CENTER, CENTER, BOTTOM_CENTER -> screenW / 2;
+            case TOP_RIGHT, MID_RIGHT, BOTTOM_RIGHT -> screenW;
+        };
+    }
+
+    private static int anchorRefY(Anchor anchor, int screenH) {
+        return switch (anchor) {
+            case TOP_LEFT, TOP_CENTER, TOP_RIGHT -> 0;
+            case MID_LEFT, CENTER, MID_RIGHT -> screenH / 2;
+            case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> screenH;
+        };
+    }
+
+    public static boolean isVanillaHudId(String id) {
+        return id != null && id.startsWith("vanilla_");
     }
 
     public float getScale(String id) {
@@ -199,7 +376,25 @@ public class HudLayout {
     }
 
     public int effectiveX(String id, int screenWidth, int maxModWidth) {
+        if (!isAuto(id) && !BOSS_BAR.equals(id)) {
+            Anchor anchor = anchors.get(id);
+            int[] offset = anchorOffsets.get(id);
+            if (anchor != null && offset != null) {
+                int resolved = anchorRefX(anchor, screenWidth) + offset[0];
+                return Math.clamp(resolved, 0, Math.max(0, screenWidth - 16));
+            }
+        }
         return switch (id) {
+            case VANILLA_ACTION_BAR -> isAuto(id) ? (screenWidth - VANILLA_ACTION_BAR_W) / 2 : getX(id);
+            case VANILLA_TITLE -> isAuto(id) ? (screenWidth - VANILLA_TITLE_W) / 2 : getX(id);
+            case VANILLA_HELD_ITEM -> isAuto(id) ? (screenWidth - VANILLA_HELD_ITEM_W) / 2 : getX(id);
+            case VANILLA_EFFECTS -> isAuto(id) ? Math.max(0, screenWidth - VANILLA_EFFECTS_W - 2) : getX(id);
+            case VANILLA_HOTBAR_CLUSTER -> isAuto(id) ? (screenWidth - VANILLA_HOTBAR_CLUSTER_W) / 2 : getX(id);
+            case VANILLA_HOTBAR -> isAuto(id) ? (screenWidth - VANILLA_HOTBAR_W) / 2 : getX(id);
+            case VANILLA_HEALTH_BAR -> isAuto(id) ? screenWidth / 2 - 91 : getX(id);
+            case VANILLA_FOOD_BAR -> isAuto(id) ? screenWidth / 2 + 10 : getX(id);
+            case VANILLA_XP_BAR -> isAuto(id) ? (screenWidth - VANILLA_XP_BAR_W) / 2 : getX(id);
+            case VANILLA_CHAT -> isAuto(id) ? 2 : getX(id);
             case FPS, PING, COORDINATES, CPS, REACH, SPEED, COMBO, CLOCK, SERVER_INFO, MEMORY, POTIONS, MINIMAP, WORLD_INFO, PINNED_NOTES, STOPWATCH, SOUND_RADAR ->
                     isAuto(id) ? 8 : getX(id);
             case ITEM_COUNTER -> {
@@ -251,7 +446,25 @@ public class HudLayout {
     }
 
     public int effectiveY(String id, int screenHeight) {
+        if (!isAuto(id)) {
+            Anchor anchor = anchors.get(id);
+            int[] offset = anchorOffsets.get(id);
+            if (anchor != null && offset != null) {
+                int resolved = anchorRefY(anchor, screenHeight) + offset[1];
+                return Math.clamp(resolved, 0, Math.max(0, screenHeight - 12));
+            }
+        }
         return switch (id) {
+            case VANILLA_ACTION_BAR -> isAuto(id) ? Math.max(0, screenHeight - 72) : getY(id);
+            case VANILLA_TITLE -> isAuto(id) ? Math.max(0, screenHeight / 2 - 22) : getY(id);
+            case VANILLA_HELD_ITEM -> isAuto(id) ? Math.max(0, screenHeight - 59) : getY(id);
+            case VANILLA_EFFECTS -> isAuto(id) ? 4 : getY(id);
+            case VANILLA_HOTBAR_CLUSTER -> isAuto(id) ? Math.max(0, screenHeight - VANILLA_HOTBAR_CLUSTER_H) : getY(id);
+            case VANILLA_HOTBAR -> isAuto(id) ? Math.max(0, screenHeight - VANILLA_HOTBAR_H) : getY(id);
+            case VANILLA_HEALTH_BAR -> isAuto(id) ? Math.max(0, screenHeight - 49) : getY(id);
+            case VANILLA_FOOD_BAR -> isAuto(id) ? Math.max(0, screenHeight - 49) : getY(id);
+            case VANILLA_XP_BAR -> isAuto(id) ? Math.max(0, screenHeight - 32) : getY(id);
+            case VANILLA_CHAT -> isAuto(id) ? Math.max(0, screenHeight - 140) : getY(id);
             case FPS -> isAuto(id) ? screenHeight - 26 : getY(id);
             case PING -> isAuto(id) ? screenHeight - 50 : getY(id);
             case COORDINATES -> isAuto(id) ? screenHeight - 74 : getY(id);
@@ -418,17 +631,39 @@ public class HudLayout {
             float scale = getScale(id);
             boolean hasPos = pos != null && pos[0] != AUTO;
             boolean hasScale = Math.abs(scale - 1.0f) >= 0.001f;
-            if (!hasPos && !hasScale) continue;
+            boolean locked = lockedIds.contains(id);
+            Anchor anchor = anchors.get(id);
+            int[] offset = anchorOffsets.get(id);
+            if (!hasPos && !hasScale && !locked) continue;
 
             JsonObject o = new JsonObject();
             if (hasPos) {
                 o.addProperty("x", pos[0]);
                 o.addProperty("y", pos[1]);
             }
+            if (anchor != null && offset != null) {
+                o.addProperty("anchor", anchor.name());
+                o.addProperty("ox", offset[0]);
+                o.addProperty("oy", offset[1]);
+            }
             if (hasScale) {
                 o.addProperty("scale", scale);
             }
+            if (locked) {
+                o.addProperty("locked", true);
+            }
             obj.add(id, o);
+        }
+        if (!styleOverrides.isEmpty()) {
+            JsonObject ovRoot = new JsonObject();
+            for (Map.Entry<String, WidgetStyleOverride> entry : styleOverrides.entrySet()) {
+                if (entry.getValue() != null && !entry.getValue().isEmpty()) {
+                    ovRoot.add(entry.getKey(), entry.getValue().toJson());
+                }
+            }
+            if (!ovRoot.isEmpty()) {
+                obj.add("_styleOverrides", ovRoot);
+            }
         }
         return obj;
     }
@@ -448,8 +683,30 @@ public class HudLayout {
                 if (o.has("x") && o.has("y")) {
                     setPosition(id, o.get("x").getAsInt(), o.get("y").getAsInt());
                 }
+                if (o.has("anchor") && o.has("ox") && o.has("oy")) {
+                    try {
+                        Anchor a = Anchor.valueOf(o.get("anchor").getAsString());
+                        anchors.put(id, a);
+                        anchorOffsets.put(id, new int[]{o.get("ox").getAsInt(), o.get("oy").getAsInt()});
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
                 if (o.has("scale")) {
                     setScale(id, o.get("scale").getAsFloat());
+                }
+                if (o.has("locked") && o.get("locked").getAsBoolean()) {
+                    lockedIds.add(id);
+                }
+            }
+        }
+        if (obj.has("_styleOverrides") && obj.get("_styleOverrides").isJsonObject()) {
+            JsonObject ovRoot = obj.getAsJsonObject("_styleOverrides");
+            for (String id : ovRoot.keySet()) {
+                if (ovRoot.get(id).isJsonObject()) {
+                    WidgetStyleOverride ov = WidgetStyleOverride.fromJson(ovRoot.getAsJsonObject(id));
+                    if (!ov.isEmpty()) {
+                        styleOverrides.put(id, ov);
+                    }
                 }
             }
         }
@@ -675,6 +932,59 @@ public class HudLayout {
         int invX = layout.effectiveX(INVENTORY, screenWidth, invWidth);
         int invY = layout.effectiveY(INVENTORY, screenHeight);
         rects.add(makeScaledRect(layout, INVENTORY, invX, invY, invWidth, invHeight));
+
+        if (net.starclient.module.VanillaHudState.isEnabled()) {
+            rects.add(makeScaledRect(layout, VANILLA_ACTION_BAR,
+                    layout.effectiveX(VANILLA_ACTION_BAR, screenWidth, VANILLA_ACTION_BAR_W),
+                    layout.effectiveY(VANILLA_ACTION_BAR, screenHeight),
+                    VANILLA_ACTION_BAR_W, VANILLA_ACTION_BAR_H));
+            rects.add(makeScaledRect(layout, VANILLA_TITLE,
+                    layout.effectiveX(VANILLA_TITLE, screenWidth, VANILLA_TITLE_W),
+                    layout.effectiveY(VANILLA_TITLE, screenHeight),
+                    VANILLA_TITLE_W, VANILLA_TITLE_H));
+            if (!net.starclient.module.VanillaHudState.isHideHeldItemName()) {
+                rects.add(makeScaledRect(layout, VANILLA_HELD_ITEM,
+                        layout.effectiveX(VANILLA_HELD_ITEM, screenWidth, VANILLA_HELD_ITEM_W),
+                        layout.effectiveY(VANILLA_HELD_ITEM, screenHeight),
+                        VANILLA_HELD_ITEM_W, VANILLA_HELD_ITEM_H));
+            }
+            if (!net.starclient.module.VanillaHudState.isHideVanillaEffects()) {
+                rects.add(makeScaledRect(layout, VANILLA_EFFECTS,
+                        layout.effectiveX(VANILLA_EFFECTS, screenWidth, VANILLA_EFFECTS_W),
+                        layout.effectiveY(VANILLA_EFFECTS, screenHeight),
+                        VANILLA_EFFECTS_W, VANILLA_EFFECTS_H));
+            }
+            if (!net.starclient.module.VanillaHudState.isDetachHotbarBars()) {
+                rects.add(makeScaledRect(layout, VANILLA_HOTBAR_CLUSTER,
+                        layout.effectiveX(VANILLA_HOTBAR_CLUSTER, screenWidth, VANILLA_HOTBAR_CLUSTER_W),
+                        layout.effectiveY(VANILLA_HOTBAR_CLUSTER, screenHeight),
+                        VANILLA_HOTBAR_CLUSTER_W, VANILLA_HOTBAR_CLUSTER_H));
+            } else {
+                rects.add(makeScaledRect(layout, VANILLA_HOTBAR,
+                        layout.effectiveX(VANILLA_HOTBAR, screenWidth, VANILLA_HOTBAR_W),
+                        layout.effectiveY(VANILLA_HOTBAR, screenHeight),
+                        VANILLA_HOTBAR_W, VANILLA_HOTBAR_H));
+                rects.add(makeScaledRect(layout, VANILLA_HEALTH_BAR,
+                        layout.effectiveX(VANILLA_HEALTH_BAR, screenWidth, VANILLA_HEALTH_BAR_W),
+                        layout.effectiveY(VANILLA_HEALTH_BAR, screenHeight),
+                        VANILLA_HEALTH_BAR_W, VANILLA_HEALTH_BAR_H));
+                rects.add(makeScaledRect(layout, VANILLA_FOOD_BAR,
+                        layout.effectiveX(VANILLA_FOOD_BAR, screenWidth, VANILLA_FOOD_BAR_W),
+                        layout.effectiveY(VANILLA_FOOD_BAR, screenHeight),
+                        VANILLA_FOOD_BAR_W, VANILLA_FOOD_BAR_H));
+                rects.add(makeScaledRect(layout, VANILLA_XP_BAR,
+                        layout.effectiveX(VANILLA_XP_BAR, screenWidth, VANILLA_XP_BAR_W),
+                        layout.effectiveY(VANILLA_XP_BAR, screenHeight),
+                        VANILLA_XP_BAR_W, VANILLA_XP_BAR_H));
+            }
+            int chatW = net.starclient.module.VanillaHudState.getCustomChatWidth();
+            int chatH = net.starclient.module.VanillaHudState.getCustomChatHeight();
+            rects.add(makeScaledRect(layout, VANILLA_CHAT,
+                    layout.effectiveX(VANILLA_CHAT, screenWidth, chatW > 0 ? chatW : VANILLA_CHAT_W),
+                    layout.effectiveY(VANILLA_CHAT, screenHeight),
+                    chatW > 0 ? chatW : VANILLA_CHAT_W,
+                    chatH > 0 ? chatH : VANILLA_CHAT_H));
+        }
 
         return rects;
     }

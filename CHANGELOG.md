@@ -1,44 +1,46 @@
-# Star Client v0.23
+# Star Client v0.25
 
-> Welcome to Star Client **v0.23**! Featuring **Multi-Version support (Minecraft 26.2, 26.3 & 26.4)**, **Dual Full & Lite (Fair-Play) Build Editions**, the **Monthly Seasonal Star Pass (50 Tiers + live stat Quests)**, **Name & TAB Badges**, the **In-Game & Launcher Crash Doctor**, and major **Star Client Desktop Launcher** upgrades.
+> Welcome to Star Client **v0.25**! Featuring the **Unified In-Game Mod Config Hub (`Mods` Tab)**, the **Theme Engine & Custom Font Studio (`STAR-THEME:` Share Codes)**, **Live Multiplayer Social, Remote Cosmetics, 3D Emotes (`B`) & 1-Click Singleplayer World Hosting**, and a major **Quick Server Switcher Performance Overhaul** — across **Minecraft 26.2, 26.3 & 26.4** (`Full` + `Lite`).
 
 ---
 
 ## What's New
 
-### Dual Build Editions: Star Client Full & Star Client Lite (Fair-Play)
-- [NEW] **Compile-Time Split Builds (`StarClient-Full` & `StarClient-Lite`)**: Every build (`chiseledBuild` / `build`) now compiles both **Star Client Full** (`starclient`) and **Star Client Lite** (`starclient_lite` — Fair-Play edition with all `23` cheat/automation modules and their mixins completely stripped at compile time for competitive servers).
-- [NEW] **Lite Fair-Play Identity & Launcher Toggle**: Lite builds display a **🛡 Lite** pill on the Title Screen & ClickGUI, hide the `Cheats` category cleanly, resolve the real Fabric mod version (`0.23+mc26.x`), and can be toggled per profile directly in the Desktop Launcher (`Home` & `Profiles`).
+### Unified In-Game Mod Config Hub (OneConfig-Style)
+- [NEW] **ClickGUI `Mods` Tab (`ModsViewRenderer`, upgraded `FabricModManager`)**: Browse all installed Fabric mods with icons, authors, version pills, descriptions, homepage links, live search, **`★ Pinned`** favorites, **`⚙ Config`** filter, and a **`Libs`** toggle (hiding Fabric API sub-modules by default).
+- [NEW] **Zero-Dependency Reflective ModMenu Bridge (`ModConfigBridge`)**: Discovers `modmenu` entrypoints via reflection so you can open third-party mod config screens (Sodium, Iris, YACL, Cloth Config, Distant Horizons, etc.) even without ModMenu installed.
+- [NEW] **Built-In Glassmorphic Config File Editor (`ModConfigEditorScreen`)**: Edit `.json`, `.json5`, `.toml`, `.properties`, and `.cfg` files under `.minecraft/config/` directly in-game with typed toggles, numeric steppers, inline text fields, search filtering, comment preservation, and automatic `.bak` backup & restore.
 
-### Monthly Seasonal Star Pass (50 Tiers + Quests)
-- [NEW] **Calendar-Month Seasons & 12 Themes**: Seasons run strictly from the **1st through the last day of every month** (e.g. `01.12.2026 - 31.12.2026`), automatically rotating across **12 seasonal themes** (*Astral Dawn*, *Frostfall*, *Solstice Blaze*, etc.) with live countdown timers and month-end auto-grant rollover for earned unclaimed rewards.
-- [NEW] **50-Tier Free & Premium Track**: Earn `500 XP` per tier, unlock Premium for **`1,000 Star Coins/month`** (automatically unlocked for `>= Premium` ranks), claim retroactively or use `Claim All` / `+1 Tier Skip (150 🪙)`, and earn **4 new seasonal Mythic animated capes** (*Frostfall Aurora*, *Astral Nova*, *Solstice Flare*, *Phantom Eclipse*).
-- [NEW] **Live `stats.json` Quests (`StarPassScreen` & Launcher `Star Pass` Tab)**: **Daily** (midnight reset), **Weekly** (Monday reset), and **Monthly** quests track live `stats.json` deltas (`blocksMined`, `blocksPlaced`, `itemsCrafted`, `mobKills`, `blocksTraveled`, `multiplayerTimeSec`) plus newly tracked **`criticalHits`** (`CombatStatsTracker`) across any Singleplayer world or Multiplayer server.
+### Theme Engine, Custom Fonts & Shareable Style/HUD Packs
+- [NEW] **Theme & Font Studio (`ThemeStudioScreen`)**: Open via **`🎨 Themes`** in ClickGUI Settings or **`🎨 Theme`** in the HUD Editor. Includes 5 built-in presets (*Glassmorphic*, *Minimalist*, *OLED Black*, *Vanilla+*, *Cyber*), `OLED Black` surface option, granular **Corner Radius**, **HUD Background & Border Opacity**, **HUD Drop Shadow**, and **Chroma Accent & Speed** controls.
+- [NEW] **Per-Widget HUD Style Overrides**: Right-click any widget in the HUD Editor to override corner radius (`Global / 0 / 4 / 8px`), chroma borders, and drop shadows individually.
+- [NEW] **Custom TTF/OTF Font Engine (`CustomFontManager`)**: Ships open-source bundled fonts (*Roboto* under Apache 2.0, *Bai Jamjuree* & *Bai Jamjuree Bold* under SIL OFL 1.1) plus automatic loading of user drop-in `.ttf` / `.otf` files from `config/starclient/fonts/`, with seamless vanilla fallback for icons and Name Badges.
+- [NEW] **Shareable `STAR-THEME:` Codes**: Export and import your theme palette, font selection, and optional full HUD layout + per-widget overrides via clipboard share codes.
 
-### New Cosmetic Type: Name & TAB Badges
-- [NEW] **16 Pixel-Art Name & TAB Badges (`BadgeRegistry`, `badges.png`)**: Unlock and equip 16 custom bitmap icons (*Star Signet*, *Royal Crown*, *Storm Bolt*, *Blaze Ember*, *Prism Diamond*, *Frostfall Crystal*, *Verified Seal*, *Founders OG*, *Astral Nova*, *Staff Crest*, etc.) displayed **behind** your player name in TAB and Nametags while keeping your colored rank `⭐` in front.
-- [NEW] **In-Game & Launcher Sync**: Added the **`🏅 Badges`** category + live `"⭐ <Name> <Badge>"` 3D preview to `CosmeticsScreen`, `StarBackendClient` backend sync, and the Desktop Launcher Locker/Shop.
+### Live Multiplayer Social, Remote Cosmetics, 3D Emotes & 1-Click World Hosting
+- [NEW] **WebSocket Social Hub & Built-In World Relay (`website/server/socialHub.js`)**: Zero-dependency RFC 6455 WebSocket server mounted at `/ws/social` on the existing Star Client Node.js backend, powering live social sync and relay tunnels with `GET /api/social/status`.
+- [NEW] **Real-Time Remote Cosmetics & Badges Sync**: Other Star Client players automatically see your equipped Capes, 3D Wings, Headwear, Pets, Auras, and Name/TAB Badges in multiplayer.
+- [NEW] **8-Slice 3D Emote Wheel (`B`)**: Trigger animated 3D player poses (*Wave*, *Salute*, *GG Cheer*, *Sit Down*, *Dab*, *Royal Bow*, *Star Dance*, *Victory Spin*) synced live to nearby Star Client users, with Star Coins unlocks.
+- [NEW] **Social & Co-op Hub (`SocialHubScreen`)**: Accessible from the Pause Menu (**`👥 Social`** / **`🌍 Host / Social`**) and ClickGUI bottom bar — features live **Friends & Presence** (with 1-click Join Friend), **Cross-Server Direct Messages**, **Shared Tactical Pings (`Z`) & Waypoints**, and **1-Click Singleplayer World Hosting** (`STAR-XXXX` invite codes & Friends-Only mode, zero port forwarding).
 
-### In-Game & Launcher Crash Doctor
-- [NEW] **Plain-English Crash & Mixin Analyzer (`CrashDoctor`, `CrashDoctorScreen`)**: Diagnoses intercepted game crashes, `latest.log`, and `crash-reports/*.txt` (Out-of-Memory RAM issues, Mixin conflicts, DLSS DLL mismatches, Shader/OpenGL errors, missing mods) with one-click **`Disable <Module>`** recovery in-game and **`🩺 Crash Doctor`** in `Settings`.
-- [NEW] **Launcher Crash Doctor Modal (`CrashDoctorModal`)**: Automatically flags crashes on exit or in Console logs with instant **`Disable <Mod>.jar`**, **`Increase RAM`**, and **`Open Log File`** fixes.
-
-### Multi-Version Support (MC 26.2, 26.3 & 26.4) & Launcher Upgrades
-- [NEW] **Stonecutter Multi-Version Support (`26.2`, `26.3`, `26.4`)**: Full compatibility across MC `26.2`, `26.3` (SDL3 input / `OptionsScreen`), and `26.4` (`GuiGraphicsExtractor.extractRenderState` & `screentriangle` post-effect shaders), plus Desktop Launcher **Multi-Instance Support**, **Star Coins Bundles**, **Cosmetic Locker & Shop**, **UI Fullscreen Scaling**, and **Account Rank Badges**.
-- [FIX] Resolved `26.3`/`26.4` `OverlayTexture` crash (`Destination texture is closed`), `LevelLoadingScreen` `IndexOutOfBoundsException`, `EquipmentLayerRendererMixin` injection descriptor, and Lite `vStable` version string fallback.
+### Quick Server Switcher Performance & Licensing Fixes
+- [PERF] **Instant Quick Server Switcher (`ServerSwitcherScreen`)**: Now opens immediately from a static snapshot cache (30s TTL) with off-thread `servers.dat` loading, 6-thread parallel DNS/SRV pinging with a 10s timeout guard, and a persistent 48-icon LRU texture cache with background PNG decoding and throttled GPU uploads.
+- [FIX] **Bundled Font License Compliance**: Removed the Windows-supplied `cascadia_mono.ttf` copy and added `OFL-1.1.txt`, `APACHE-2.0.txt`, `NOTICE.txt`, and `THIRD_PARTY_LICENSES.md` for full upstream compliance.
+- [FIX] **Multi-Version & Helper Fixes**: Added MC `26.4` `extractRenderState` guards across all new screens and fixed cross-version `event.key()`, `RankManager.getSelfRank()`, and `CosmeticManager.getActiveAccountKey()` calls.
 
 ---
 
-### Previous Highlights (v0.21 & v0.18)
-- **v0.21 — Singleplayer & Multiplayer Overhauls & Performance Engine 4.0 / 4.5**: Custom Glassmorphic Singleplayer & Multiplayer Browsers with folders, pins & notes, **Connection Health & Server-Freeze Guard**, Smart `Auto Reconnect` & `Tab`, **Seamless Render Distance**, **Frame-Time Governor**, **Micro-Stutter Shield**, **Smart World Engine**, and **Startup Optimizer**.
-- **v0.18 — Performance Engine 3.0, Star Coins & Survival Tools**: **FSR 1.0 / CAS Sharp / Vulkan DLSS**, **Star Coins (`🪙`)** wallet & **Website Sync**, 82+ official capes, **Client Profiler**, **Mob Cap & Spheres (`'`)**, **Death History (`]`)**, and **Loom Designer**.
+### Previous Highlights (v0.23 & v0.21)
+- **v0.23 — Dual Full/Lite Editions, Monthly Star Pass, Badges & Crash Doctor**: Compile-time stripped **Star Client Lite (Fair-Play)** builds, 50-tier monthly **Star Pass** with live `stats.json` Quests, **16 pixel-art Name & TAB Badges**, in-game & launcher **Crash Doctor**, and MC `26.2–26.4` Stonecutter support.
+- **v0.21 — Singleplayer & Multiplayer Overhauls & Performance Engine 4.0 / 4.5**: Glassmorphic world & server browsers with folders/pins/notes, **Connection Health & Server-Freeze Guard**, **Seamless Render Distance**, **Frame-Time Governor**, **Micro-Stutter Shield**, **Smart World Engine**, and **Startup Optimizer**.
 
 ---
 
 ## Shortcuts & Controls
-- Press `Right Shift` to open the **ClickGUI** menu.
+- Press `Right Shift` to open the **ClickGUI** menu (includes **`🧩 Mods`**, **`🎨 Themes`**, and **`👥 Social`**).
+- Press `B` in-game to open the **3D Emote Wheel**.
 - Click **`★ Pass`** on the Main Menu, Cosmetics Studio, or Settings to open the **Star Pass**.
-- Use the **HUD Editor** button to drag, snap, and scroll-scale your **33** HUD widgets on screen.
+- Use the **HUD Editor** button to drag, snap, scroll-scale, and per-widget style your **33** HUD widgets on screen.
 - Press `;` to open **Lag Inspector & Client Profiler**, `'` to pin **Mob Cap & Spheres**, `M` for **World Map**, `X` for **Storage Finder**, `]` for **Death History**, and `[` for **Sign Templates**.
 - Press `ESC` or click the close button to exit this changelog.
 

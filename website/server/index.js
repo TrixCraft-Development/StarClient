@@ -1,8 +1,10 @@
 import express from 'express';
+import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachSocialHub } from './socialHub.js';
 import {
   db,
   initDatabase,
@@ -898,6 +900,13 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`⭐ Star Client Website & Sync Server running on http://localhost:${PORT}`);
+const server = http.createServer(app);
+const socialHub = attachSocialHub(server);
+
+app.get('/api/social/status', (_req, res) => {
+  res.json({ ok: true, ...socialHub.getStats() });
+});
+
+server.listen(PORT, () => {
+  console.log(`⭐ Star Client Website, Sync API & Live Social Hub running on http://localhost:${PORT} (ws://localhost:${PORT}/ws/social)`);
 });

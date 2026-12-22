@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum GcPreset {
     Zgc,
     G1gc,
+    Auto,
     Custom,
 }
 
@@ -249,6 +250,8 @@ pub struct LauncherSettings {
     pub update_manifest_url: Option<String>,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
+    #[serde(default)]
+    pub curseforge_api_key: Option<String>,
 }
 
 impl Default for LauncherSettings {
@@ -261,6 +264,7 @@ impl Default for LauncherSettings {
             auto_sync_dev_starclient: true,
             update_manifest_url: None,
             auto_check_updates: true,
+            curseforge_api_key: None,
         }
     }
 }
@@ -273,6 +277,8 @@ pub struct LauncherData {
     pub active_profile_id: Option<String>,
     pub active_account_uuid: Option<String>,
     pub settings: LauncherSettings,
+    #[serde(default)]
+    pub custom_bundles: Vec<ModBundleDefinition>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -280,6 +286,8 @@ pub struct LauncherData {
 pub struct SystemInfo {
     pub total_ram_mb: u32,
     pub recommended_max_ram_mb: u32,
+    #[serde(default)]
+    pub cpu_cores: usize,
     pub data_dir: String,
     pub dev_jar_path: Option<String>,
 }
@@ -668,5 +676,127 @@ pub struct UpdateCheckResult {
     pub latest_mod_source: Option<String>,
     pub checked_remote: bool,
     pub note: String,
+}
+
+// --- OneClient Milestones 1 & 2: Bundles, Upgrade Wizard, CurseForge, JVM Auto-Tuner ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModBundleItem {
+    #[serde(default)]
+    pub modrinth_project_id: Option<String>,
+    #[serde(default)]
+    pub curseforge_project_id: Option<u64>,
+    pub mod_id: String,
+    pub label: String,
+    #[serde(default)]
+    pub file_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModBundleDefinition {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub icon: String,
+    #[serde(default)]
+    pub builtin: bool,
+    pub items: Vec<ModBundleItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileBundleState {
+    #[serde(default)]
+    pub enabled_bundle_ids: Vec<String>,
+    #[serde(default)]
+    pub bundle_owned_files: std::collections::HashMap<String, Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModBundleStatus {
+    pub bundle: ModBundleDefinition,
+    pub enabled: bool,
+    pub installed_count: usize,
+    pub total_count: usize,
+    pub owned_files: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BundleToggleResult {
+    pub bundle_id: String,
+    pub enabled: bool,
+    pub installed: Vec<String>,
+    pub reenabled: Vec<String>,
+    pub disabled: Vec<String>,
+    pub unavailable: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileUpgradeResult {
+    pub new_profile: Profile,
+    pub kept_compatible: Vec<String>,
+    pub updated_mods: Vec<String>,
+    pub disabled_incompatible: Vec<String>,
+    pub failed_updates: Vec<String>,
+    pub report: ModCompatibilityReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeSearchHit {
+    pub project_id: u64,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub author: String,
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+    pub website_url: String,
+    pub categories: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestrictedModInfo {
+    pub name: String,
+    pub file_name: String,
+    pub website_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeInstallResult {
+    pub primary_file: Option<String>,
+    pub installed_dependencies: Vec<String>,
+    pub restricted_items: Vec<RestrictedModInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeModpackImportResult {
+    pub profile: Profile,
+    pub installed_count: usize,
+    pub restricted_items: Vec<RestrictedModInfo>,
+    pub failed: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JvmAutoTuneRecommendation {
+    pub recommended_ram_mb: u32,
+    pub recommended_gc: GcPreset,
+    pub effective_gc_label: String,
+    pub recommended_flags: Vec<String>,
+    pub mod_count: usize,
+    pub total_system_ram_mb: u32,
+    pub cpu_cores: usize,
+    pub reasons: Vec<String>,
 }
 

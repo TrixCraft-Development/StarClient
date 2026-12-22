@@ -13,6 +13,7 @@ import net.starclient.StarClient;
 import net.starclient.gui.GuiRenderUtils;
 import net.starclient.gui.ScreenshotGalleryScreen;
 import net.starclient.gui.ServerSwitcherScreen;
+import net.starclient.gui.SocialHubScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -55,6 +56,14 @@ public abstract class PauseScreenMixin extends Screen {
 
         this.addRenderableWidget(starclient$createGlassPill(galleryX, y, galleryW, btnH, galleryLabel,
                 () -> client.gui.setScreen(new ScreenshotGalleryScreen(this))));
+
+        boolean sp = client.getSingleplayerServer() != null;
+        String socialLabel = sp ? "🌍 Host / Social" : "👥 Social";
+        int socialW = client.font.width(socialLabel) + 18;
+        int socialX = galleryX - socialW - 6;
+
+        this.addRenderableWidget(starclient$createGlassPill(socialX, y, socialW, btnH, socialLabel,
+                () -> client.gui.setScreen(new SocialHubScreen(this))));
     }
 
     @Unique

@@ -49,6 +49,7 @@ public class StarClient implements ClientModInitializer {
     private ClientSettings clientSettings;
     private KeyMapping clickGuiKeyBind;
     private KeyMapping stutterShieldKeyBind;
+    private KeyMapping emoteWheelKeyBind;
     private volatile boolean configLoaded;
     private boolean clickGuiKeyHeld;
 
@@ -123,6 +124,12 @@ public class StarClient implements ClientModInitializer {
                 InputConstants.UNKNOWN.getValue(),
                 generalCategory
         ));
+        this.emoteWheelKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.starclient.emote_wheel",
+                InputCompat.keyboardType(),
+                InputConstants.KEY_B,
+                generalCategory
+        ));
 
         // Save configuration on game shutdown
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -160,6 +167,12 @@ public class StarClient implements ClientModInitializer {
             net.starclient.module.ScannerBudget.beginTick();
             DiscordRpcManager.onClientTick(client);
             ClientStatsManager.getInstance().onTick(client);
+            net.starclient.social.StarSocialClient.getInstance().tick(client);
+            while (this.emoteWheelKeyBind != null && this.emoteWheelKeyBind.consumeClick()) {
+                if (client.player != null && client.gui.screen() == null) {
+                    client.gui.setScreen(new net.starclient.gui.EmoteWheelScreen(null));
+                }
+            }
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
             net.starclient.pass.StarPassManager.getInstance().onClientTick();
             net.starclient.network.StarBackendClient.onClientTick(client);

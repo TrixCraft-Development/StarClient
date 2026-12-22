@@ -4,7 +4,11 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AccountPublic,
   AotCacheStatus,
+  BundleToggleResult,
   CrashDiagnosis,
+  CurseForgeInstallResult,
+  CurseForgeModpackImportResult,
+  CurseForgeSearchHit,
   DailyClaimResponse,
   DeviceCodeSession,
   DevJarInfo,
@@ -15,10 +19,13 @@ import type {
   GameLogEvent,
   InstalledContentItem,
   JavaRuntime,
+  JvmAutoTuneRecommendation,
   LauncherSettings,
   LaunchProgressEvent,
   McVersionInfo,
   ModBatchUpdateResult,
+  ModBundleDefinition,
+  ModBundleStatus,
   ModCompatibilityReport,
   ModInstallResult,
   ModrinthCandidate,
@@ -27,6 +34,7 @@ import type {
   MojangCape,
   PerformancePackResult,
   Profile,
+  ProfileUpgradeResult,
   RegionFileInfo,
   RegionMapData,
   RunningInstanceState,
@@ -174,6 +182,70 @@ export const launcherApi = {
     invoke<UpdateCheckResult>('cmd_check_for_updates', { profileId: profileId ?? null }),
   applyStarclientModUpdate: (profileId: string, source: string) =>
     invoke<string>('cmd_apply_starclient_mod_update', { profileId, source }),
+
+  // OneClient Milestones 1 & 2
+  listModBundles: (profileId: string) =>
+    invoke<ModBundleStatus[]>('cmd_list_mod_bundles', { profileId }),
+  toggleModBundle: (profileId: string, bundleId: string, enable: boolean) =>
+    invoke<BundleToggleResult>('cmd_toggle_mod_bundle', { profileId, bundleId, enable }),
+  saveCustomBundle: (
+    profileId: string,
+    name: string,
+    description: string,
+    category: string,
+    fileNames: string[],
+  ) =>
+    invoke<ModBundleDefinition>('cmd_save_custom_bundle', {
+      profileId,
+      name,
+      description,
+      category,
+      fileNames,
+    }),
+  deleteCustomBundle: (bundleId: string) =>
+    invoke<void>('cmd_delete_custom_bundle', { bundleId }),
+  exportBundleJson: (bundleId: string) =>
+    invoke<string>('cmd_export_bundle_json', { bundleId }),
+  importBundleJson: (rawJson: string) =>
+    invoke<ModBundleDefinition>('cmd_import_bundle_json', { rawJson }),
+  upgradeProfileMcVersion: (
+    profileId: string,
+    targetMcVersion: string,
+    targetFabricVersion: string,
+    newName: string,
+  ) =>
+    invoke<ProfileUpgradeResult>('cmd_upgrade_profile_mc_version', {
+      profileId,
+      targetMcVersion,
+      targetFabricVersion,
+      newName,
+    }),
+  searchCurseForge: (
+    query: string,
+    kind: 'mods' | 'resourcepacks' | 'shaderpacks',
+    mcVersion: string,
+  ) => invoke<CurseForgeSearchHit[]>('cmd_search_curseforge', { query, kind, mcVersion }),
+  installCurseForgeProject: (
+    profileId: string,
+    projectId: number,
+    kind: 'mods' | 'resourcepacks' | 'shaderpacks',
+    mcVersion: string,
+  ) =>
+    invoke<CurseForgeInstallResult>('cmd_install_curseforge_project', {
+      profileId,
+      projectId,
+      kind,
+      mcVersion,
+    }),
+  importCurseForgeZipProfile: (zipPath: string, name?: string | null) =>
+    invoke<CurseForgeModpackImportResult>('cmd_import_curseforge_zip_profile', {
+      zipPath,
+      name: name ?? null,
+    }),
+  getJvmAutoTune: (profileId: string) =>
+    invoke<JvmAutoTuneRecommendation>('cmd_get_jvm_auto_tune', { profileId }),
+  applyJvmAutoTune: (profileId: string) =>
+    invoke<Profile>('cmd_apply_jvm_auto_tune', { profileId }),
 
   listStarclientBackups: (profileId: string) =>
     invoke<StarClientBackupEntry[]>('cmd_list_starclient_backups', { profileId }),

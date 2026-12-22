@@ -5,6 +5,7 @@ import net.starclient.util.DynamicTextureCompat;
 import net.starclient.util.SoundCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -18,38 +19,119 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import net.minecraft.sounds.SoundEvents;
 import net.starclient.ClientSettings;
 import net.starclient.StarClient;
+import net.starclient.module.ServerMetadataManager;
 import org.jspecify.annotations.NonNull;
 
 import java.net.UnknownHostException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Glassmorphic Quick Server Switcher accessible from the Pause Menu (ESC) and ClickGUI.
- * Lists saved servers with live pings, player counts, icons, MOTD previews,
- * search / direct-connect input, and instant 1-click server switching.
+ * <p>
+ * Opens instantaneously using cached {@code servers.dat} snapshots, cached LRU icon textures,
+ * asynchronous {@code servers.dat} reload, background PNG decoding (throttled GPU uploads),
+ * and parallel off-thread DNS/SRV server pinging.
  */
 public class ServerSwitcherScreen extends Screen {
     private static final int HEADER_H = 42;
     private static final int CARD_H = 48;
     private static final int CARD_GAP = 6;
+    private static final long CACHE_TTL_MS = 30_000L;
+    private static final long PING_TIMEOUT_MS = 10_000L;
+    private static final int MAX_ICON_CACHE = 48;
+    private static final int MAX_ICON_UPLOADS_PER_FRAME = 3;
+
     private static final AtomicInteger ICON_SEQ = new AtomicInteger(1);
+    private static final AtomicInteger THREAD_SEQ = new AtomicInteger(1);
+    private static final ExecutorService PING_POOL = Executors.newFixedThreadPool(6, r -> {
+        Thread t = new Thread(r, "Star-QuickSwitchPinger-" + THREAD_SEQ.getAndIncrement());
+        t.setDaemon(true);
+        return t;
+    });
+
+    // Static snapshot cache for instant opens
+    private static final Object CACHE_LOCK = new Object();
+    private static long cachedServersDatMtime = Long.MIN_VALUE;
+    private static long lastRefreshEpochMs = 0L;
+    private static List<CachedServerSnapshot> cachedEntries = List.of();
+
+    // Static LRU icon texture cache (kept alive across screen opens)
+    private static final Map<Long, CachedIconTex> ICON_CACHE = new LinkedHashMap<>(32, 0.75F, true);
+    private static final Set<Long> DECODING_ICONS = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentLinkedQueue<PendingIconUpload> PENDING_ICON_UPLOADS = new ConcurrentLinkedQueue<>();
+
+    private record CachedServerSnapshot(
+            String name,
+            String ip,
+            byte[] iconBytes,
+            Component motd,
+            Component status,
+            net.minecraft.network.protocol.status.ServerStatus.Players players,
+            long ping,
+            ServerData.State state,
+            int protocol
+    ) {
+        ServerData toServerData() {
+            ServerData data = new ServerData(
+                    name != null && !name.isBlank() ? name : ip,
+                    ip,
+                    ServerData.Type.OTHER
+            );
+            if (iconBytes != null && iconBytes.length > 0) {
+                data.setIconBytes(Arrays.copyOf(iconBytes, iconBytes.length));
+            }
+            if (motd != null) data.motd = motd;
+            if (status != null) data.status = status;
+            data.players = players;
+            data.ping = ping;
+            data.protocol = protocol;
+            data.setState(state != null ? state : ServerData.State.INITIAL);
+            return data;
+        }
+
+        static CachedServerSnapshot fromServerData(ServerData data) {
+            byte[] icon = data.getIconBytes();
+            return new CachedServerSnapshot(
+                    data.name,
+                    data.ip,
+                    icon != null && icon.length > 0 ? Arrays.copyOf(icon, icon.length) : null,
+                    data.motd,
+                    data.status,
+                    data.players,
+                    data.ping,
+                    data.state(),
+                    data.protocol
+            );
+        }
+    }
+
+    private record CachedIconTex(Identifier id, DynamicTextureCompat texture) {}
+    private record PendingIconUpload(long key, NativeImage image) {}
 
     private static final class ServerEntry {
         final ServerData data;
-        byte[] lastIconBytes;
+        long lastIconKey;
         Identifier iconTexId;
-        DynamicTextureCompat iconTex;
 
         ServerEntry(ServerData data) {
             this.data = data;
@@ -58,6 +140,7 @@ public class ServerSwitcherScreen extends Screen {
 
     private final Screen parent;
     private final ServerStatusPinger pinger = new ServerStatusPinger();
+    private final AtomicInteger pingGeneration = new AtomicInteger(0);
     private final List<ServerEntry> allEntries = new ArrayList<>();
     private final List<ServerEntry> filteredEntries = new ArrayList<>();
 
@@ -66,6 +149,8 @@ public class ServerSwitcherScreen extends Screen {
     private double scroll = 0.0;
     private double targetScroll = 0.0;
     private long lastFrameNanos = System.nanoTime();
+    private long lastPingStartMs = 0L;
+    private volatile boolean loadingServers = false;
     private String statusMessage = "";
     private int statusColor = 0xFF94A3B8;
 
@@ -95,47 +180,211 @@ public class ServerSwitcherScreen extends Screen {
         this.setFocused(this.searchOrIpBox);
 
         if (this.allEntries.isEmpty()) {
-            reloadAndPingServers();
+            // Instant-open from cached snapshot if available (zero disk I/O, zero DNS on main thread)
+            List<CachedServerSnapshot> snapshot;
+            long lastRef;
+            synchronized (CACHE_LOCK) {
+                snapshot = cachedEntries;
+                lastRef = lastRefreshEpochMs;
+            }
+            if (!snapshot.isEmpty()) {
+                for (CachedServerSnapshot item : snapshot) {
+                    ServerEntry entry = new ServerEntry(item.toServerData());
+                    bindCachedIconIfReady(entry);
+                    this.allEntries.add(entry);
+                }
+                applyFilter();
+                boolean stale = (System.currentTimeMillis() - lastRef) >= CACHE_TTL_MS;
+                reloadAndPingServers(stale, false);
+            } else {
+                this.loadingServers = true;
+                reloadAndPingServers(true, true);
+            }
         } else {
             applyFilter();
         }
     }
 
-    private void reloadAndPingServers() {
+    private void reloadAndPingServers(boolean forceRefresh, boolean showLoadingState) {
+        int gen = this.pingGeneration.incrementAndGet();
         this.pinger.removeAll();
-        releaseIcons();
-        this.allEntries.clear();
-        this.filteredEntries.clear();
-        this.scroll = 0.0;
-        this.targetScroll = 0.0;
+        if (showLoadingState) {
+            this.loadingServers = true;
+        }
 
         Minecraft client = Minecraft.getInstance();
-        ServerList serverList = new ServerList(client);
-        serverList.load();
+        boolean nativeTransport = client.options.useNativeTransport();
+        Path serversDatPath = client.gameDirectory.toPath().resolve("servers.dat");
 
-        EventLoopGroupHolder eventLoop = EventLoopGroupHolder.remote(client.options.useNativeTransport());
-        for (int i = 0; i < serverList.size(); i++) {
-            ServerData data = serverList.get(i);
-            data.setState(ServerData.State.PINGING);
-            data.ping = -1L;
-            ServerEntry entry = new ServerEntry(data);
-            this.allEntries.add(entry);
+        PING_POOL.execute(() -> {
+            if (gen != this.pingGeneration.get()) return;
 
-            try {
-                this.pinger.pingServer(
-                        data,
-                        () -> {},
-                        () -> {},
-                        eventLoop
-                );
-            } catch (UnknownHostException e) {
-                data.setState(ServerData.State.UNREACHABLE);
-                data.motd = Component.literal("Can't resolve hostname");
-            } catch (Throwable t) {
-                data.setState(ServerData.State.UNREACHABLE);
+            long diskMtime = readFileMtime(serversDatPath);
+            boolean needDiskReload;
+            synchronized (CACHE_LOCK) {
+                needDiskReload = cachedEntries.isEmpty() || diskMtime != cachedServersDatMtime;
             }
+
+            if (needDiskReload) {
+                List<ServerData> loadedList = new ArrayList<>();
+                try {
+                    ServerList serverList = new ServerList(client);
+                    serverList.load();
+                    for (int i = 0; i < serverList.size(); i++) {
+                        loadedList.add(serverList.get(i));
+                    }
+                } catch (Throwable t) {
+                    StarClient.LOGGER.warn("Failed reading servers.dat asynchronously: {}", t.toString());
+                }
+
+                // Build snapshot preserving previous cached ping/icon for unchanged IPs
+                Map<String, CachedServerSnapshot> prevByIp = new HashMap<>();
+                synchronized (CACHE_LOCK) {
+                    for (CachedServerSnapshot old : cachedEntries) {
+                        if (old.ip != null) {
+                            prevByIp.put(old.ip.toLowerCase(Locale.ROOT), old);
+                        }
+                    }
+                    List<CachedServerSnapshot> nextCache = new ArrayList<>(loadedList.size());
+                    for (ServerData sd : loadedList) {
+                        CachedServerSnapshot prev = sd.ip != null ? prevByIp.get(sd.ip.toLowerCase(Locale.ROOT)) : null;
+                        if (prev != null && !forceRefresh) {
+                            nextCache.add(new CachedServerSnapshot(
+                                    sd.name, sd.ip,
+                                    sd.getIconBytes() != null ? sd.getIconBytes() : prev.iconBytes,
+                                    prev.motd, prev.status, prev.players, prev.ping, prev.state, prev.protocol
+                            ));
+                        } else {
+                            if (prev != null && sd.getIconBytes() == null && prev.iconBytes != null) {
+                                sd.setIconBytes(Arrays.copyOf(prev.iconBytes, prev.iconBytes.length));
+                            }
+                            nextCache.add(CachedServerSnapshot.fromServerData(sd));
+                        }
+                    }
+                    cachedEntries = List.copyOf(nextCache);
+                    cachedServersDatMtime = diskMtime;
+                }
+
+                if (gen != this.pingGeneration.get()) return;
+                client.execute(() -> {
+                    if (gen != this.pingGeneration.get()) return;
+                    this.loadingServers = false;
+                    applyEntriesFromCache(forceRefresh || prevByIp.isEmpty(), nativeTransport, gen);
+                });
+            } else if (forceRefresh) {
+                client.execute(() -> {
+                    if (gen != this.pingGeneration.get()) return;
+                    this.loadingServers = false;
+                    startParallelPings(nativeTransport, gen);
+                });
+            } else {
+                this.loadingServers = false;
+            }
+        });
+    }
+
+    private void applyEntriesFromCache(boolean shouldPing, boolean nativeTransport, int gen) {
+        this.allEntries.clear();
+        List<CachedServerSnapshot> snapshot;
+        synchronized (CACHE_LOCK) {
+            snapshot = cachedEntries;
+        }
+        for (CachedServerSnapshot item : snapshot) {
+            ServerEntry entry = new ServerEntry(item.toServerData());
+            bindCachedIconIfReady(entry);
+            this.allEntries.add(entry);
         }
         applyFilter();
+        if (shouldPing) {
+            startParallelPings(nativeTransport, gen);
+        }
+    }
+
+    private void startParallelPings(boolean nativeTransport, int gen) {
+        this.pinger.removeAll();
+        this.lastPingStartMs = System.currentTimeMillis();
+        synchronized (CACHE_LOCK) {
+            lastRefreshEpochMs = this.lastPingStartMs;
+        }
+        Minecraft client = Minecraft.getInstance();
+        EventLoopGroupHolder eventLoop = EventLoopGroupHolder.remote(nativeTransport);
+        List<ServerEntry> targets = new ArrayList<>(this.allEntries);
+
+        for (ServerEntry entry : targets) {
+            ServerData data = entry.data;
+            data.setState(ServerData.State.PINGING);
+            data.ping = -1L;
+            PING_POOL.execute(() -> {
+                if (gen != this.pingGeneration.get()) return;
+                try {
+                    this.pinger.pingServer(
+                            data,
+                            () -> client.execute(() -> {
+                                if (gen != this.pingGeneration.get()) return;
+                                updateCachedSnapshot(data);
+                            }),
+                            () -> client.execute(() -> {
+                                if (gen != this.pingGeneration.get()) return;
+                                promotePingSuccessState(data);
+                                updateCachedSnapshot(data);
+                            }),
+                            eventLoop
+                    );
+                } catch (UnknownHostException e) {
+                    client.execute(() -> {
+                        if (gen != this.pingGeneration.get()) return;
+                        data.setState(ServerData.State.UNREACHABLE);
+                        data.motd = Component.literal("Can't resolve hostname");
+                        updateCachedSnapshot(data);
+                    });
+                } catch (Throwable t) {
+                    client.execute(() -> {
+                        if (gen != this.pingGeneration.get()) return;
+                        data.setState(ServerData.State.UNREACHABLE);
+                        updateCachedSnapshot(data);
+                    });
+                }
+            });
+        }
+    }
+
+    private static void promotePingSuccessState(ServerData data) {
+        int currentProtocol = SharedConstants.getCurrentVersion().protocolVersion();
+        data.setState(data.protocol == currentProtocol
+                ? ServerData.State.SUCCESSFUL
+                : ServerData.State.INCOMPATIBLE);
+        if (data.ping > 0L) {
+            ServerMetadataManager.recordPingSample(data.ip, (int) data.ping);
+        }
+    }
+
+    private static void updateCachedSnapshot(ServerData data) {
+        if (data == null || data.ip == null) return;
+        String ipKey = data.ip.toLowerCase(Locale.ROOT);
+        synchronized (CACHE_LOCK) {
+            if (cachedEntries.isEmpty()) return;
+            List<CachedServerSnapshot> next = new ArrayList<>(cachedEntries.size());
+            boolean replaced = false;
+            for (CachedServerSnapshot item : cachedEntries) {
+                if (!replaced && item.ip != null && item.ip.toLowerCase(Locale.ROOT).equals(ipKey)) {
+                    next.add(CachedServerSnapshot.fromServerData(data));
+                    replaced = true;
+                } else {
+                    next.add(item);
+                }
+            }
+            if (replaced) {
+                cachedEntries = List.copyOf(next);
+            }
+        }
+    }
+
+    private static long readFileMtime(Path file) {
+        try {
+            return Files.isRegularFile(file) ? Files.getLastModifiedTime(file).toMillis() : -1L;
+        } catch (Exception e) {
+            return -1L;
+        }
     }
 
     private void applyFilter() {
@@ -152,42 +401,93 @@ public class ServerSwitcherScreen extends Screen {
         this.scroll = 0.0;
     }
 
+    private static long iconFingerprint(byte[] bytes) {
+        long h = 0xcbf29ce484222325L;
+        for (byte b : bytes) {
+            h ^= (b & 0xFFL);
+            h *= 0x100000001b3L;
+        }
+        return h ^ ((long) bytes.length << 32);
+    }
+
+    private void bindCachedIconIfReady(ServerEntry entry) {
+        byte[] bytes = entry.data.getIconBytes();
+        if (bytes == null || bytes.length == 0) return;
+        long key = iconFingerprint(bytes);
+        entry.lastIconKey = key;
+        CachedIconTex cached = ICON_CACHE.get(key);
+        if (cached != null) {
+            entry.iconTexId = cached.id();
+        }
+    }
+
     private void syncServerIcons() {
         Minecraft client = Minecraft.getInstance();
-        for (ServerEntry entry : this.allEntries) {
-            byte[] bytes = entry.data.getIconBytes();
-            if (bytes != null && bytes.length > 0 && !Arrays.equals(bytes, entry.lastIconBytes)) {
-                entry.lastIconBytes = Arrays.copyOf(bytes, bytes.length);
-                releaseEntryIcon(entry, client);
+
+        // 1. Drain up to MAX_ICON_UPLOADS_PER_FRAME decoded icons onto GPU
+        int uploaded = 0;
+        PendingIconUpload pending;
+        while (uploaded < MAX_ICON_UPLOADS_PER_FRAME && (pending = PENDING_ICON_UPLOADS.poll()) != null) {
+            if (ICON_CACHE.containsKey(pending.key())) {
+                pending.image().close();
+                continue;
+            }
+            try {
+                Identifier id = Identifier.fromNamespaceAndPath(StarClient.MOD_ID,
+                        "server_icon_" + ICON_SEQ.getAndIncrement());
+                DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_srv_icon", pending.image());
+                tex.register(client.getTextureManager(), id);
+                ICON_CACHE.put(pending.key(), new CachedIconTex(id, tex));
+                evictOldIcons(client);
+                uploaded++;
+            } catch (Throwable t) {
                 try {
-                    NativeImage img = NativeImage.read(bytes);
-                    Identifier id = Identifier.fromNamespaceAndPath(StarClient.MOD_ID,
-                            "server_icon_" + ICON_SEQ.getAndIncrement());
-                    DynamicTextureCompat tex = new DynamicTextureCompat(() -> "starclient_srv_icon", img);
-                    tex.register(client.getTextureManager(), id);
-                    entry.iconTexId = id;
-                    entry.iconTex = tex;
+                    pending.image().close();
                 } catch (Throwable ignored) {
                 }
             }
         }
-    }
 
-    private void releaseEntryIcon(ServerEntry entry, Minecraft client) {
-        if (entry.iconTexId != null) {
-            client.getTextureManager().release(entry.iconTexId);
-            entry.iconTexId = null;
-        }
-        if (entry.iconTex != null) {
-            entry.iconTex.close();
-            entry.iconTex = null;
-        }
-    }
-
-    private void releaseIcons() {
-        Minecraft client = Minecraft.getInstance();
+        // 2. Bind cached textures or queue off-thread PNG decode
         for (ServerEntry entry : this.allEntries) {
-            releaseEntryIcon(entry, client);
+            byte[] bytes = entry.data.getIconBytes();
+            if (bytes == null || bytes.length == 0) continue;
+            long key = iconFingerprint(bytes);
+            if (entry.lastIconKey == key && entry.iconTexId != null) {
+                continue;
+            }
+            entry.lastIconKey = key;
+            CachedIconTex cached = ICON_CACHE.get(key);
+            if (cached != null) {
+                entry.iconTexId = cached.id();
+                continue;
+            }
+            if (DECODING_ICONS.add(key)) {
+                byte[] copy = Arrays.copyOf(bytes, bytes.length);
+                PING_POOL.execute(() -> {
+                    try {
+                        NativeImage img = NativeImage.read(copy);
+                        PENDING_ICON_UPLOADS.add(new PendingIconUpload(key, img));
+                    } catch (Throwable ignored) {
+                    } finally {
+                        DECODING_ICONS.remove(key);
+                    }
+                });
+            }
+        }
+    }
+
+    private static void evictOldIcons(Minecraft client) {
+        if (ICON_CACHE.size() <= MAX_ICON_CACHE) return;
+        var it = ICON_CACHE.entrySet().iterator();
+        while (ICON_CACHE.size() > MAX_ICON_CACHE && it.hasNext()) {
+            CachedIconTex old = it.next().getValue();
+            it.remove();
+            try {
+                client.getTextureManager().release(old.id());
+                old.texture().close();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -195,6 +495,23 @@ public class ServerSwitcherScreen extends Screen {
     public void tick() {
         super.tick();
         this.pinger.tick();
+        long now = System.currentTimeMillis();
+        for (ServerEntry entry : this.allEntries) {
+            ServerData data = entry.data;
+            if (data.state() == ServerData.State.PINGING) {
+                if (data.ping >= 0L) {
+                    promotePingSuccessState(data);
+                    updateCachedSnapshot(data);
+                } else {
+                    String motdStr = data.motd != null ? data.motd.getString() : "";
+                    if (motdStr.startsWith("Can't ")
+                            || (this.lastPingStartMs > 0L && now - this.lastPingStartMs > PING_TIMEOUT_MS)) {
+                        data.setState(ServerData.State.UNREACHABLE);
+                        updateCachedSnapshot(data);
+                    }
+                }
+            }
+        }
     }
 
     private int panelW() {
@@ -345,9 +662,11 @@ public class ServerSwitcherScreen extends Screen {
 
         extractor.enableScissor(listLeft - 2, listTop, listRight + 2, listBottom);
         if (this.filteredEntries.isEmpty()) {
-            String emptyMsg = this.allEntries.isEmpty()
+            String emptyMsg = this.loadingServers
+                    ? "Loading saved servers..."
+                    : (this.allEntries.isEmpty()
                     ? "No saved servers yet — enter an IP above and click 'Direct Join'!"
-                    : "No saved servers match \"" + trimmedQuery + "\" — press Enter to Direct Join!";
+                    : "No saved servers match \"" + trimmedQuery + "\" — press Enter to Direct Join!");
             GuiRenderUtils.drawCenteredText(extractor, this.font, emptyMsg,
                     px + pw / 2, listTop + listH / 2 - 4, 0xFF64748B);
         } else {
@@ -487,7 +806,7 @@ public class ServerSwitcherScreen extends Screen {
         int refX = closeX - refW - 6;
         if (isHovered(mx, my, refX, btnY, refW, 20)) {
             playClick();
-            reloadAndPingServers();
+            reloadAndPingServers(true, false);
             this.statusMessage = "Refreshing pings...";
             this.statusColor = 0xFF94A3B8;
             return true;
@@ -520,23 +839,8 @@ public class ServerSwitcherScreen extends Screen {
 
         if (mx >= listLeft && mx <= listRight && my >= listTop && my <= listBottom) {
             int cy = (int) Math.round(listTop - this.scroll);
-            ServerData currentSrv = Minecraft.getInstance().getCurrentServer();
-            String currentIp = currentSrv != null && currentSrv.ip != null ? currentSrv.ip.toLowerCase(Locale.ROOT) : null;
-
             for (ServerEntry entry : this.filteredEntries) {
                 if (isHovered(mx, my, listLeft, cy, listW, CARD_H)) {
-                    boolean isCurrent = currentIp != null && entry.data.ip != null
-                            && entry.data.ip.toLowerCase(Locale.ROOT).equals(currentIp);
-                    int joinW = isCurrent ? 74 : 56;
-                    int joinH = 22;
-                    int joinX = listLeft + listW - joinW - 8;
-                    int joinY = cy + (CARD_H - joinH) / 2;
-                    if (doubleClick || isHovered(mx, my, joinX, joinY, joinW, joinH)) {
-                        playClick();
-                        switchToServer(entry.data);
-                        return true;
-                    }
-                    // Single click on card also connects smoothly!
                     playClick();
                     switchToServer(entry.data);
                     return true;
@@ -621,8 +925,8 @@ public class ServerSwitcherScreen extends Screen {
 
     @Override
     public void removed() {
+        this.pingGeneration.incrementAndGet();
         this.pinger.removeAll();
-        releaseIcons();
         super.removed();
     }
 

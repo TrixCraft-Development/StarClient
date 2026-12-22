@@ -239,8 +239,8 @@ public class HudOverlay {
             int fY = layout.effectiveY(HudLayout.FPS, screenHeight);
             boolean sc = layout.beginScale(extractor, fX, fY, HudLayout.FPS);
             if (!fpsMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, fX, fY, HudLayout.FPS_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(fpsMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, fX, fY, HudLayout.FPS_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, fX, fY, HudLayout.FPS_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(fpsMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, fX + 6, fY + 5, fpsMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -275,8 +275,8 @@ public class HudOverlay {
             int pY = layout.effectiveY(HudLayout.PING, screenHeight);
             boolean sc = layout.beginScale(extractor, pX, pY, HudLayout.PING);
             if (!pingMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, pX, pY, boxW, boxH, 4, translucentBoxColor(pingMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, pX, pY, boxW, boxH, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, pX, pY, boxW, boxH,
+                        translucentBoxColor(pingMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, pX + 6, pY + 5, pingMod.getTextColor());
             if (showSpark) {
@@ -331,8 +331,8 @@ public class HudOverlay {
             int cY = layout.effectiveY(HudLayout.COORDINATES, screenHeight);
             boolean sc = layout.beginScale(extractor, cX, cY, HudLayout.COORDINATES);
             if (!coordsMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, cX, cY, HudLayout.COORDS_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(coordsMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, cX, cY, HudLayout.COORDS_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, cX, cY, HudLayout.COORDS_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(coordsMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, cX + 6, cY + 5, coordsMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -358,8 +358,8 @@ public class HudOverlay {
             int cpsY = layout.effectiveY(HudLayout.CPS, screenHeight);
             boolean sc = layout.beginScale(extractor, cpsX, cpsY, HudLayout.CPS);
             if (!cpsMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, cpsX, cpsY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(cpsMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, cpsX, cpsY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, cpsX, cpsY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(cpsMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, cpsX + 6, cpsY + 5, cpsMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -381,8 +381,8 @@ public class HudOverlay {
             int rY = layout.effectiveY(HudLayout.REACH, screenHeight);
             boolean sc = layout.beginScale(extractor, rX, rY, HudLayout.REACH);
             if (!reachMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, rX, rY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(reachMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, rX, rY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, rX, rY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(reachMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, rX + 6, rY + 5, reachMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -410,8 +410,8 @@ public class HudOverlay {
             int sY = layout.effectiveY(HudLayout.SPEED, screenHeight);
             boolean sc = layout.beginScale(extractor, sX, sY, HudLayout.SPEED);
             if (!speedMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, sX, sY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(speedMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, sX, sY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, sX, sY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(speedMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, sX + 6, sY + 5, speedMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -432,8 +432,8 @@ public class HudOverlay {
             int cbY = layout.effectiveY(HudLayout.COMBO, screenHeight);
             boolean sc = layout.beginScale(extractor, cbX, cbY, HudLayout.COMBO);
             if (!comboMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, cbX, cbY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(comboMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, cbX, cbY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, cbX, cbY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(comboMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, cbX + 6, cbY + 5, comboMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -475,8 +475,8 @@ public class HudOverlay {
             int clY = layout.effectiveY(HudLayout.CLOCK, screenHeight);
             boolean sc = layout.beginScale(extractor, clX, clY, HudLayout.CLOCK);
             if (!clockMod.isTransparentBackground()) {
-                GuiRenderUtils.fillRoundedRect(extractor, clX, clY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, translucentBoxColor(clockMod));
-                GuiRenderUtils.drawRoundedOutline(extractor, clX, clY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, clX, clY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                        translucentBoxColor(clockMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, clX + 6, clY + 5, clockMod.getTextColor());
             layout.endScale(extractor, sc);
@@ -737,8 +737,8 @@ public class HudOverlay {
                 int modX = arrayAuto ? screenWidth - modWidth - 8 : arrayLeft;
 
                 if (!transparentList) {
-                    GuiRenderUtils.fillRoundedRect(extractor, modX, arrayY, modWidth, 14, 3, listBgColor);
-                    GuiRenderUtils.drawRoundedOutline(extractor, modX, arrayY, modWidth, 14, 3, 0x22FFFFFF);
+                    HudCardStyle.drawCard(extractor, modX, arrayY, modWidth, 14,
+                            listBgColor, StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
                 }
                 hudText(extractor, client, name, modX + 6, arrayY + 3, listTextColor);
 
@@ -1162,9 +1162,8 @@ public class HudOverlay {
 
         int accent = StarClient.getInstance().getClientSettings().getMenuAccentColor();
         if (!module.isTransparentBackground()) {
-            GuiRenderUtils.drawDropShadow(extractor, tX, tY, w, h, 6, 3, 90);
-            GuiRenderUtils.fillRoundedRect(extractor, tX, tY, w, h, 6, translucentBoxColor(module));
-            GuiRenderUtils.drawRoundedOutline(extractor, tX, tY, w, h, 6, 0x30FFFFFF);
+            HudCardStyle.drawCard(extractor, tX, tY, w, h,
+                    translucentBoxColor(module), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
         }
 
         // Render face / icon
@@ -1277,8 +1276,8 @@ public class HudOverlay {
         if (active.isEmpty()) {
             if (client.gui.screen() instanceof ClickGuiScreen || client.gui.screen() instanceof HudEditorScreen) {
                 if (!transparent) {
-                    GuiRenderUtils.fillRoundedRect(extractor, pX, pY, HudLayout.POTIONS_WIDTH, 22, 4, bgColor);
-                    GuiRenderUtils.drawRoundedOutline(extractor, pX, pY, HudLayout.POTIONS_WIDTH, 22, 4, boxBorderColor());
+                    HudCardStyle.drawCard(extractor, pX, pY, HudLayout.POTIONS_WIDTH, 22,
+                            bgColor, StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
                 }
                 hudText(extractor, client, "Speed II", pX + 6, pY + 3, textColor);
                 hudText(extractor, client, "01:30 (Preview)", pX + 6, pY + 12, textColor);
@@ -1289,8 +1288,8 @@ public class HudOverlay {
         int rowY = pY;
         for (MobEffectInstance effect : active) {
             if (!transparent) {
-                GuiRenderUtils.fillRoundedRect(extractor, pX, rowY, HudLayout.POTIONS_WIDTH, 22, 4, bgColor);
-                GuiRenderUtils.drawRoundedOutline(extractor, pX, rowY, HudLayout.POTIONS_WIDTH, 22, 4, boxBorderColor());
+                HudCardStyle.drawCard(extractor, pX, rowY, HudLayout.POTIONS_WIDTH, 22,
+                        bgColor, StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             Identifier sprite = Hud.getMobEffectSprite(effect.getEffect());
             //? if >=26.4 {
@@ -1339,8 +1338,7 @@ public class HudOverlay {
 
         if (!transparent) {
             int bg = pressed ? accent : bgColor;
-            GuiRenderUtils.fillRoundedRect(extractor, x, y, 31, 22, 4, bg);
-            GuiRenderUtils.drawRoundedOutline(extractor, x, y, 31, 22, 4, pressed ? 0x88FFFFFF : 0x28FFFFFF);
+            HudCardStyle.drawCard(extractor, x, y, 31, 22, bg, pressed ? 0xFFFFFFFF : accent, false);
         }
         hudText(extractor, client, label, x + (31 - client.font.width(label)) / 2, y + 3, labelCol);
         String cpsText = cps + " CPS";
@@ -1353,8 +1351,7 @@ public class HudOverlay {
 
         if (!transparent) {
             int bg = pressed ? accent : bgColor;
-            GuiRenderUtils.fillRoundedRect(extractor, x, y, 20, 20, 4, bg);
-            GuiRenderUtils.drawRoundedOutline(extractor, x, y, 20, 20, 4, pressed ? 0x88FFFFFF : 0x28FFFFFF);
+            HudCardStyle.drawCard(extractor, x, y, 20, 20, bg, pressed ? 0xFFFFFFFF : accent, false);
         }
         hudText(extractor, client, label, x + (20 - client.font.width(label)) / 2, y + (20 - 8) / 2, textCol);
     }

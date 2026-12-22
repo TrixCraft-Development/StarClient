@@ -2571,6 +2571,34 @@ public class ModuleManager {
             }
         });
 
+        register(new Module("Vanilla HUD",
+                "Customize, reposition, scale, and detach vanilla HUD elements (Action Bar, Title, Held Item, Status Icons, Hotbar & Status Bars, Chat) in the HUD Editor.",
+                Category.UI) {
+            {
+                VanillaHudState.setModule(this);
+                addSetting(new BooleanSetting("Detach Individual Bars",
+                        "Split Hotbar, Health/Armor, Hunger/Air, and XP bar into independently draggable widgets", false));
+                addSetting(new BooleanSetting("Action Bar Backdrop",
+                        "Draw a subtle rounded card behind the Action Bar message", false));
+                addSetting(new NumberSetting("Action Bar Opacity",
+                        "Opacity percentage for the Action Bar backdrop", 70, 20, 100, 5));
+                addSetting(new NumberSetting("Title Scale Multiplier",
+                        "Additional scale multiplier for Title and Subtitle text", 1.0, 0.5, 2.0, 0.05));
+                addSetting(new BooleanSetting("Title Backdrop",
+                        "Draw a subtle rounded card behind active Titles", false));
+                addSetting(new BooleanSetting("Hide Held Item Name",
+                        "Hide the vanilla held item name popup above the hotbar", false));
+                addSetting(new BooleanSetting("Hide Vanilla Status Icons",
+                        "Hide the vanilla top-right status effect icon row", false));
+                addSetting(new NumberSetting("Custom Chat Width",
+                        "Override chat width in pixels (0 = vanilla setting)", 0, 0, 420, 10));
+                addSetting(new NumberSetting("Custom Chat Height",
+                        "Override chat height in pixels (0 = vanilla setting)", 0, 0, 240, 10));
+                VanillaHudState.bindSettings();
+                setEnabled(true);
+            }
+        });
+
         BuildEdition.registerExtraModules(this);
     }
 

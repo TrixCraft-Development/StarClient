@@ -53,25 +53,30 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         if (state.isInvisible || PerformanceState.shouldApplyPlayerCosmeticLod(state)) return;
 
         Minecraft client = Minecraft.getInstance();
-
-        // Render on local player or in GUI preview
-        if (client.player != null && state.id != client.player.getId() && state.id != 0) {
-            return;
-        }
-
         CosmeticManager cosmetics = CosmeticManager.getInstance();
         if (cosmetics == null) return;
 
         boolean isGuiPreview = (state.id == 0);
+        boolean isLocal = (client.player != null && state.id == client.player.getId());
+        CosmeticManager.RemoteLoadout remoteLoadout = null;
+        if (!isGuiPreview && !isLocal) {
+            if (client.level != null) {
+                net.minecraft.world.entity.Entity e = client.level.getEntity(state.id);
+                if (e instanceof net.minecraft.client.player.AbstractClientPlayer remotePlayer) {
+                    remoteLoadout = cosmetics.getRemoteLoadout(remotePlayer.getUUID(), remotePlayer.getName().getString());
+                }
+            }
+            if (remoteLoadout == null) {
+                return;
+            }
+        }
 
         // 1. Render Cape: Hidden when wearing an Elytra (matching vanilla Minecraft where the cape turns into the Elytra).
-        // Wavey Cape Physics is active ONLY for Premium supporters when "Atmospheric Wind Sway" is ON.
-        // For User rank OR when Wind Sway is toggled OFF, it behaves 100% identical to vanilla Minecraft.
         CapeCosmetic cape = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedCapeCosmetic()
-                : cosmetics.getEquippedCapeCosmetic();
+                : (remoteLoadout != null ? cosmetics.buildCapeCosmetic(remoteLoadout.capeId()) : cosmetics.getEquippedCapeCosmetic());
         if (cape != null && !isWearingElytra(state.chestEquipment)) {
-            boolean useWavey = cosmetics.hasWavePhysicsPermission() && cosmetics.isCapeWindSway();
+            boolean useWavey = remoteLoadout == null && cosmetics.hasWavePhysicsPermission() && cosmetics.isCapeWindSway();
             if (useWavey) {
                 renderWaveyCape(poseStack, submitNodeCollector, packedLight, state, cosmetics, cape);
             } else {
@@ -82,7 +87,7 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // 2. Render 3D Wings (with Smart Elytra Auto-Hide when wearing Elytra in world)
         String wingsId = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedWings()
-                : cosmetics.getEquippedWings();
+                : (remoteLoadout != null ? remoteLoadout.wingsId() : cosmetics.getEquippedWings());
         if (wingsId != null && !wingsId.isEmpty() && !"none".equals(wingsId)
                 && (isGuiPreview || !(cosmetics.isAutoHideElytraWings() && isWearingElytra(state.chestEquipment)))) {
             poseStack.pushPose();
@@ -94,7 +99,7 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // 3. Render 3D Headwear (with Smart Helmet Auto-Hide when wearing a helmet in world)
         String headwearId = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedHeadwear()
-                : cosmetics.getEquippedHeadwear();
+                : (remoteLoadout != null ? remoteLoadout.headwearId() : cosmetics.getEquippedHeadwear());
         if (headwearId != null && !headwearId.isEmpty() && !"none".equals(headwearId)
                 && (isGuiPreview || !(cosmetics.isAutoHideHelmetHeadwear() && !state.headEquipment.isEmpty()))) {
             poseStack.pushPose();
@@ -106,7 +111,7 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // 4. Render 3D Companion Pet (hidden in 1st-person; studio preview sits beside player)
         String petId = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedPet()
-                : cosmetics.getEquippedPet();
+                : (remoteLoadout != null ? remoteLoadout.petId() : cosmetics.getEquippedPet());
         if (petId != null && !petId.isEmpty() && !"none".equals(petId)) {
             renderCompanionPet(poseStack, submitNodeCollector, packedLight, state, client, petId, isGuiPreview);
         }
@@ -114,7 +119,7 @@ public class StarCosmeticLayer extends RenderLayer<AvatarRenderState, PlayerMode
         // 5. Render 3D Hybrid Aura around player (Studio preview & 3rd-person world; 1st-person handled via ground-ring particles)
         String auraId = isGuiPreview
                 ? cosmetics.getPreviewOrEquippedAura()
-                : cosmetics.getEquippedAura();
+                : (remoteLoadout != null ? remoteLoadout.auraId() : cosmetics.getEquippedAura());
         if (auraId != null && !auraId.isEmpty() && !"none".equals(auraId)) {
             renderAura(poseStack, submitNodeCollector, packedLight, state, client, cosmetics, auraId, isGuiPreview);
         }

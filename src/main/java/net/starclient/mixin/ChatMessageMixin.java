@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -187,6 +188,22 @@ public abstract class ChatMessageMixin {
             return 0.0f;
         }
         return originalOpacity;
+    }
+
+    @Inject(method = "getWidth()I", at = @At("RETURN"), cancellable = true)
+    private void starclient$overrideChatWidth(CallbackInfoReturnable<Integer> cir) {
+        int custom = net.starclient.module.VanillaHudState.getCustomChatWidth();
+        if (custom > 0) {
+            cir.setReturnValue(custom);
+        }
+    }
+
+    @Inject(method = "getHeight()I", at = @At("RETURN"), cancellable = true)
+    private void starclient$overrideChatHeight(CallbackInfoReturnable<Integer> cir) {
+        int custom = net.starclient.module.VanillaHudState.getCustomChatHeight();
+        if (custom > 0) {
+            cir.setReturnValue(custom);
+        }
     }
 
     @Unique
