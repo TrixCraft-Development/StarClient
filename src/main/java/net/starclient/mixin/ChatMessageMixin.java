@@ -161,13 +161,39 @@ public abstract class ChatMessageMixin {
         int ticks = this.minecraft.gui.hud.getGuiTicks();
         GuiMessage guiMessage = new GuiMessage(ticks, decorated, signature, source, tag);
         ChatPlusState.recordCompactTrack(guiMessage, rawPlain, repeatCount);
+        net.starclient.module.ChatTabManager.onIncomingMessage(guiMessage);
+        if (ChatPlusState.isChatTabsEnabled()) {
+            this.visibleMessageFilter = net.starclient.module.ChatTabManager.getActiveFilter();
+        } else {
+            this.visibleMessageFilter = msg -> true;
+        }
 
+        // Always store every incoming message in allMessages & chat log so switching tabs never loses history
+        this.logChatMessage(guiMessage);
+        this.addMessageToQueue(guiMessage);
         if (this.visibleMessageFilter == null || this.visibleMessageFilter.test(guiMessage)) {
-            this.logChatMessage(guiMessage);
             this.addMessageToDisplayQueue(guiMessage);
-            this.addMessageToQueue(guiMessage);
         }
         ci.cancel();
+    }
+
+    @Inject(method = "isChatFocused()Z", at = @At("HEAD"), cancellable = true)
+    private void starclient$chatPeekFocused(CallbackInfoReturnable<Boolean> cir) {
+        if (ChatPlusState.isChatPeekActive()) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    @ModifyVariable(
+            method = "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V",
+            at = @At("HEAD"),
+            argsOnly = true
+    )
+    private ChatComponent.DisplayMode starclient$chatPeekDisplayMode(ChatComponent.DisplayMode mode) {
+        if (ChatPlusState.isChatPeekActive() && mode == ChatComponent.DisplayMode.BACKGROUND) {
+            return ChatComponent.DisplayMode.FOREGROUND;
+        }
+        return mode;
     }
 
     @ModifyConstant(

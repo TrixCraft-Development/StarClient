@@ -124,6 +124,74 @@ public final class ChatPlusState {
         return isEnabled() && getBool("Chat Search (Ctrl+F)", true);
     }
 
+    public static boolean isChatTabsEnabled() {
+        return isEnabled() && getBool("Chat Tabs", true);
+    }
+
+    public static boolean isChatTabAutoPrefixEnabled() {
+        return isEnabled() && getBool("Chat Tab Auto-Prefix", true);
+    }
+
+    public static boolean isChatPeekEnabled() {
+        return isEnabled() && getBool("Chat Peek", true);
+    }
+
+    public static boolean isChatPeekActive() {
+        if (!isChatPeekEnabled()) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.gui == null || mc.gui.screen() != null) return false;
+        net.starclient.StarClient sc = net.starclient.StarClient.getInstance();
+        return sc != null && sc.isChatPeekKeyHeld();
+    }
+
+    public static boolean isChatHeadsEnabled() {
+        return isEnabled() && getBool("Chat Heads", true);
+    }
+
+    public static boolean isChatHead3dHat() {
+        return getBool("Chat Head 3D Hat", true);
+    }
+
+    public static boolean isChatHeadBeforeTimestamp() {
+        if (module != null && module.getSetting("Chat Head Position") instanceof net.starclient.setting.ModeSetting ms) {
+            return "Before Message".equals(ms.getValue());
+        }
+        return false;
+    }
+
+    public static boolean isScreenshotHoverPreviewEnabled() {
+        return isEnabled() && getBool("Screenshot Hover Preview", true);
+    }
+
+    private static final Pattern SENDER_ANGLE_PATTERN = Pattern.compile("^<([A-Za-z0-9_]{2,16})>");
+    private static final Pattern SENDER_PREFIX_PATTERN = Pattern.compile("(?:^|[>\\]]\\s*)([A-Za-z0-9_]{2,16})\\s*:");
+
+    private static Component tryBuildChatHead(Minecraft mc, String rawPlain) {
+        if (!isChatHeadsEnabled() || mc == null || mc.getConnection() == null || rawPlain == null || rawPlain.isBlank()) {
+            return null;
+        }
+        String candidate = null;
+        Matcher m1 = SENDER_ANGLE_PATTERN.matcher(rawPlain.trim());
+        if (m1.find()) {
+            candidate = m1.group(1);
+        } else {
+            Matcher m2 = SENDER_PREFIX_PATTERN.matcher(rawPlain);
+            if (m2.find()) {
+                candidate = m2.group(1);
+            }
+        }
+        if (candidate == null || candidate.isEmpty()) return null;
+        for (net.minecraft.client.multiplayer.PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+            if (info.getProfile() != null && candidate.equalsIgnoreCase(info.getProfile().name())) {
+                net.minecraft.world.item.component.ResolvableProfile profile =
+                        net.minecraft.world.item.component.ResolvableProfile.createResolved(info.getProfile());
+                return Component.object(new net.minecraft.network.chat.contents.objects.PlayerSprite(profile, isChatHead3dHat()))
+                        .withStyle(Style.EMPTY.withColor(0xFFFFFF));
+            }
+        }
+        return null;
+    }
+
     public static int getMentionColor() {
         if (module != null && module.getSetting("Mention Color") instanceof ColorModeSetting cms) {
             return cms.getColor() & 0x00FFFFFF;
@@ -330,7 +398,16 @@ public final class ChatPlusState {
             }
         }
 
-        // 2. Timestamp Prefix
+        // 2. Timestamp Prefix + optional inline 8x8 Chat Head
+        Component chatHead = (!isClientSystem && (isPlayerSource || looksLikePlayerChat(effectivePlain)))
+                ? tryBuildChatHead(mc, effectivePlain)
+                : null;
+        boolean headBeforeTs = isChatHeadBeforeTimestamp();
+
+        if (chatHead != null && !headBeforeTs) {
+            working = Component.empty().append(chatHead).append(Component.literal(" ")).append(working);
+        }
+
         if (isTimestamps() && !effectivePlain.isBlank()) {
             String fmtMode = getMode();
             DateTimeFormatter dtf = switch (fmtMode) {
@@ -342,6 +419,10 @@ public final class ChatPlusState {
             MutableComponent ts = Component.literal(timeText)
                     .withStyle(Style.EMPTY.withColor(0x94A3B8));
             working = Component.empty().append(ts).append(working);
+        }
+
+        if (chatHead != null && headBeforeTs) {
+            working = Component.empty().append(chatHead).append(Component.literal(" ")).append(working);
         }
 
         // 3. Compact Chat Repeat Counter [x2], [x3], ...

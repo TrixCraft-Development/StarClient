@@ -11,4 +11,10 @@ import java.util.List;
 public interface ChatComponentAccessor {
     @Accessor("allMessages")
     List<GuiMessage> starclient$getAllMessages();
+
+    @Accessor("trimmedMessages")
+    List<GuiMessage.Line> starclient$getTrimmedMessages();
+
+    @Accessor("chatScrollbarPos")
+    int starclient$getChatScrollbarPos();
 }

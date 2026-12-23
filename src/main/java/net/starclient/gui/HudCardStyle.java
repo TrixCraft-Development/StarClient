@@ -38,6 +38,10 @@ public final class HudCardStyle {
         }
 
         StarClient sc = StarClient.getInstance();
+        if (sc != null && sc.getHudLayout() != null && hudId != null
+                && sc.getHudLayout().isBackgroundMergedByGroup(hudId)) {
+            return;
+        }
         ClientSettings cs = sc != null ? sc.getClientSettings() : null;
         HudLayout.WidgetStyleOverride ov = (sc != null && sc.getHudLayout() != null && hudId != null)
                 ? sc.getHudLayout().getStyleOverride(hudId)

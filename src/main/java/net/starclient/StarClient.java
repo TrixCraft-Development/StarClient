@@ -50,6 +50,8 @@ public class StarClient implements ClientModInitializer {
     private KeyMapping clickGuiKeyBind;
     private KeyMapping stutterShieldKeyBind;
     private KeyMapping emoteWheelKeyBind;
+    private KeyMapping hideAllHudsKeyBind;
+    private KeyMapping chatPeekKeyBind;
     private volatile boolean configLoaded;
     private boolean clickGuiKeyHeld;
 
@@ -130,6 +132,18 @@ public class StarClient implements ClientModInitializer {
                 InputConstants.KEY_B,
                 generalCategory
         ));
+        this.hideAllHudsKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.starclient.hide_all_huds",
+                InputCompat.keyboardType(),
+                InputConstants.UNKNOWN.getValue(),
+                generalCategory
+        ));
+        this.chatPeekKeyBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.starclient.chat_peek",
+                InputCompat.keyboardType(),
+                InputConstants.UNKNOWN.getValue(),
+                generalCategory
+        ));
 
         // Save configuration on game shutdown
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -172,6 +186,13 @@ public class StarClient implements ClientModInitializer {
                 if (client.player != null && client.gui.screen() == null) {
                     client.gui.setScreen(new net.starclient.gui.EmoteWheelScreen(null));
                 }
+            }
+            while (this.hideAllHudsKeyBind != null && this.hideAllHudsKeyBind.consumeClick()) {
+                boolean hidden = HudLayout.toggleAllHudsHidden();
+                net.starclient.gui.ToastNotificationManager.pushToast("hud_vis",
+                        hidden ? "HUDs Hidden" : "HUDs Visible",
+                        "Press Hide All HUDs keybind to toggle", "HUD",
+                        hidden ? 0xFFF59E0B : 0xFF34D399);
             }
             net.starclient.cosmetics.CosmeticEconomyManager.getInstance().onClientTick(client);
             net.starclient.pass.StarPassManager.getInstance().onClientTick();
@@ -288,6 +309,10 @@ public class StarClient implements ClientModInitializer {
 
     public FabricModManager getModManager() {
         return modManager;
+    }
+
+    public boolean isChatPeekKeyHeld() {
+        return this.chatPeekKeyBind != null && this.chatPeekKeyBind.isDown();
     }
 
     public HudLayout getHudLayout() {

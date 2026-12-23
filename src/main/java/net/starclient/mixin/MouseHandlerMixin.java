@@ -36,6 +36,14 @@ public abstract class MouseHandlerMixin {
 
     @Inject(method = "onScroll(JDD)V", at = @At("HEAD"), cancellable = true)
     private void zoomScroll(long handle, double xoffset, double yoffset, CallbackInfo ci) {
+        if (net.starclient.module.ChatPlusState.isChatPeekActive()) {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc != null && mc.gui != null && mc.gui.hud != null && mc.gui.hud.getChat() != null) {
+                mc.gui.hud.getChat().scrollChat((int) Math.signum(yoffset) * 3);
+                ci.cancel();
+                return;
+            }
+        }
         if (!ZoomState.isZoomHeldNow()) return;
         ZoomState.onScroll(yoffset);
         ci.cancel();

@@ -13,6 +13,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class CombatStatsTracker {
     private static LivingEntity lastTarget;
     private static long lastAttackTime;
+    private static long lastCombatEventMs;
     private static double lastReachDistance;
     private static int comboCount;
     private static int lastRecordedPlayerHurtTime;
@@ -42,6 +43,7 @@ public final class CombatStatsTracker {
             lastTarget = living;
         }
         lastAttackTime = now;
+        lastCombatEventMs = now;
 
         net.starclient.gui.DamageIndicatorManager.getInstance().recordPlayerAttack(attacker, target);
         Minecraft mc = Minecraft.getInstance();
@@ -49,6 +51,7 @@ public final class CombatStatsTracker {
             boolean isCrit = attacker.fallDistance > 0.0f && !attacker.onGround()
                     && !attacker.isInWater() && !attacker.isPassenger()
                     && attacker.getAttackStrengthScale(0.5f) > 0.9f;
+            CustomCrosshairState.onPlayerHit(isCrit);
             if (isCrit) {
                 net.starclient.stats.ClientStatsManager.getInstance().onCriticalHit();
             }
@@ -119,9 +122,14 @@ public final class CombatStatsTracker {
         int hurtTime = localPlayer.hurtTime;
         if (hurtTime > lastRecordedPlayerHurtTime && hurtTime >= 8) {
             comboCount = 0;
+            lastCombatEventMs = System.currentTimeMillis();
             MicroStutterShield.onPlayerDamaged(localPlayer);
         }
         lastRecordedPlayerHurtTime = hurtTime;
+    }
+
+    public static boolean isInCombat(long windowMs) {
+        return lastCombatEventMs > 0L && (System.currentTimeMillis() - lastCombatEventMs) <= windowMs;
     }
 
     public static LivingEntity getLastTarget() {

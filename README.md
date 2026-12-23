@@ -3,11 +3,11 @@
 ![Minecraft 26.2-26.4](https://img.shields.io/badge/Minecraft-26.2%20--%2026.4-34D399?style=for-the-badge&logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Mod%20Loader-Fabric%200.19.5%2B-38BDF8?style=for-the-badge)
 ![Java 25](https://img.shields.io/badge/Java-25-F59E0B?style=for-the-badge&logo=openjdk&logoColor=white)
-![Version](https://img.shields.io/badge/Version-v0.25-A78BFA?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v0.26-A78BFA?style=for-the-badge)
 ![Editions](https://img.shields.io/badge/Editions-Full%20%7C%20Lite%20Fair--Play-10B981?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-64748B?style=for-the-badge)
 
-**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2, 26.3, and 26.4 (Java 25)** via **Stonecutter** by **TrixCraft Development**. It ships as both **Star Client Full** and a compile-time-stripped **Star Client Lite (Fair-Play)** build with **0 cheat classes or mixins**, alongside a **Unified In-Game Mod Config Hub (`Mods` Tab)**, a **Theme Engine & Custom Font Studio (`STAR-THEME:` Share Codes)**, a **Live Multiplayer Social Hub** (remote cosmetics, **3D Emote Wheel**, cross-server DMs, shared pings & **1-click Singleplayer World Hosting**), a **Monthly Seasonal Star Pass (50 Tiers + live stat Quests)**, **Name & TAB Badges**, an **In-Game & Launcher Crash Doctor**, the **Star Client Desktop Launcher** with multi-instance profile support, **131 customizable modules**, **33 draggable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)**, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, a **Star Coins (`🪙`)** economy synced across Launcher, Game & Website, an **In-Game Screenshot Gallery**, and **Saved Loadout Profiles** — while remaining compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
+**Star Client** is a modern, high-performance modular Minecraft client built on **Fabric** for **Minecraft 26.2, 26.3, and 26.4 (Java 25)** via **Stonecutter** by **TrixCraft Development**. It ships as both **Star Client Full** and a compile-time-stripped **Star Client Lite (Fair-Play)** build with **0 cheat classes or mixins**, alongside a **Next-Gen HUD Editor & Custom Variable Text HUD**, an **Upgraded Chat Suite** (dynamic **Chat Tabs**, **Chat Heads**, **Chat Peek**, **Screenshot Hover Previews**), a **15×15 Crosshair Painter with Weapon Auto-Switch & Melee/Ranged Hitmarkers**, a **Unified In-Game Mod Config Hub (`Mods` Tab)**, a **Theme Engine & Custom Font Studio (`STAR-THEME:` Share Codes)**, a **Live Multiplayer Social Hub** (remote cosmetics, **3D Emote Wheel**, cross-server DMs, shared pings & **1-click Singleplayer World Hosting**), a **Monthly Seasonal Star Pass (50 Tiers + live stat Quests)**, **Name & TAB Badges**, an **In-Game & Launcher Crash Doctor**, the **Star Client Desktop Launcher** with multi-instance profile support, **132 customizable modules**, **39 draggable HUD widgets**, **Performance Engine 4.0 & Smart World Engine (4.5)**, custom **Singleplayer & Multiplayer Glassmorphic Browsers**, a **Star Coins (`🪙`)** economy synced across Launcher, Game & Website, an **In-Game Screenshot Gallery**, and **Saved Loadout Profiles** — while remaining compatible with Sodium, Distant Horizons, Iris, ViaFabricPlus, and standard Fabric mods.
 
 ---
 
@@ -27,9 +27,9 @@
    - [Theme Engine, Custom Fonts & `STAR-THEME:` Share Codes](#10-theme-engine-custom-fonts--star-theme-share-codes)
    - [Live Multiplayer Social Hub, 3D Emotes & 1-Click World Hosting](#11-live-multiplayer-social-hub-3d-emotes--1-click-world-hosting)
 3. [General Client Settings (`Settings` Tab)](#-general-client-settings-settings-tab)
-4. [Complete Modules & Settings Reference (131 Modules)](#-complete-modules--settings-reference-131-modules)
+4. [Complete Modules & Settings Reference (132 Modules)](#-complete-modules--settings-reference-132-modules)
    - [🗡 Combat (7 Modules)](#-combat-7-modules)
-   - [🎨 UI & Visuals (36 Modules)](#-ui--visuals-36-modules)
+   - [🎨 UI & Visuals (37 Modules)](#-ui--visuals-37-modules)
    - [👁 Render (15 Modules)](#-render-15-modules)
    - [🛡 Player (22 Modules)](#-player-22-modules)
    - [🚀 Movement (3 Modules)](#-movement-3-modules)
@@ -45,6 +45,7 @@
 ## ✨ Key Highlights
 
 - **Multi-Version & Dual Edition Builds (`Full` + `Lite`)**: Stonecutter compiles both **Star Client Full** (`starclient`) and **Star Client Lite** (`starclient_lite` — Fair-Play edition with 23 cheat/automation modules and cheat mixins stripped at compile time) for **MC 26.2, 26.3, and 26.4**.
+- **Next-Gen HUD Editor, Custom Text HUD, Chat Suite & Crosshair Studio**: 6 draggable variable-text HUD cards with direct **`Move Card`** mode, widget grouping with merged backgrounds, per-widget `F3`/`Tab`/`Chat`/`Combat Only` visibility rules, adaptive **Chat Tabs**, inline **Chat Heads**, **Chat Peek**, **Screenshot Hover Previews**, a `15×15` **Crosshair Painter** (`STAR-XHAIR:` codes), **Weapon Auto-Switch**, and **Melee & Ranged Hitmarkers**.
 - **Unified Mod Config Hub & Theme/Font Studio**: OneConfig-style **`Mods`** tab with reflective third-party config screen launching (no ModMenu required) and built-in `.json`/`.toml`/`.properties`/`.cfg` editor with auto-backups, plus **5 UI/HUD presets**, **bundled & drop-in TTF/OTF fonts**, per-widget overrides, and `STAR-THEME:` share codes.
 - **Live Multiplayer Social & 1-Click World Hosting**: Self-hosted WebSocket Social Hub (`/ws/social`) providing real-time remote cosmetics & badges, an 8-slice **3D Emote Wheel (`B`)**, live Friend Presence, cross-server DMs, shared Tactical Pings (`Z`) & Waypoints, and invite-code Singleplayer World Hosting with zero port forwarding.
 - **Monthly Seasonal Star Pass (50 Tiers + Quests)**: Calendar-month seasons (`01.MM.YYYY – DD.MM.YYYY`) with 12 cycling themes (*Frostfall*, *Astral Dawn*, *Solstice Blaze*, etc.), 50 Free & Premium tiers (`1,000 🪙` or auto-free for `>= Premium`), Mythic animated Tier 50 capes, month-end auto-grant rollover, and Daily/Weekly/Monthly quests hooked directly into `stats.json` (including `criticalHits`).
@@ -62,9 +63,10 @@
 - Open the **ClickGUI** anywhere (Main Menu or In-Game) by pressing **`Right Shift`** (configurable in Minecraft Controls).
 - **Search & Favorites**: Instantly filter modules by name or pin favorite modules (`★`) to the top.
 - **HUD Editor**:
-  - Drag and drop any of the **33 HUD widgets** anywhere on screen.
+  - Drag and drop any of the **39 HUD widgets** anywhere on screen (including **6 Custom Text HUD** cards).
   - **Scroll Wheel Scaling**: Hover any widget in the HUD Editor and scroll the mouse wheel to resize it individually (`0.50x` – `2.00x`).
   - **Magnetic Snap Guides**: Automatic horizontal, vertical, and screen-center alignment guides keep your HUD layout pixel-perfect.
+  - **Widget Grouping & Visibility Rules**: Multi-select widgets to **`Group Selected`**, toggle **`Merge Group BG`**, **`Ungroup`**, or **`Align Stack Vertical / Horizontal`**. Right-click any widget to configure **`F3 Hide`**, **`Tab Hide`**, **`Chat Hide`**, and **`Combat Only`**, or toggle everything with the optional **`Hide All HUDs`** keybind.
   - **Shared HUD Appearance Settings**: Every HUD widget automatically includes:
     - `Transparent Background` (`Boolean`, default `false`) — Render text/icons cleanly without a card backdrop (also supported on `Tab`, `Scoreboard`, `Boss Bar`, `Chat`, and `Nametags`).
     - `Background Color` (`ColorMode`, default `Dark Blue`) — `Dark Blue`, `Black`, `Charcoal`, `Red`, `Orange`, `Amber`, `Green`, `Teal`, `Blue`, `Indigo`, `Purple`, `Pink`.
@@ -200,7 +202,7 @@ Global settings that control Star Client's theme, menus, and safeguards:
 
 ---
 
-## 📦 Complete Modules & Settings Reference (131 Modules)
+## 📦 Complete Modules & Settings Reference (132 Modules)
 
 > **Note:** Every HUD widget module (`[HUD]`) also includes **Transparent Background**, **Background Color**, and **Text Color** appearance settings in addition to the module-specific settings listed below.
 
@@ -256,7 +258,7 @@ Authentic Minecraft 1.8.9 mechanics, block-hitting animations, instant swap, red
 
 ---
 
-### 🎨 UI & Visuals (30 Modules)
+### 🎨 UI & Visuals (37 Modules)
 
 #### 1. **Keystrokes** `[HUD]` *(Enabled by default)*
 Displays a modern real-time WASD, Jump, and Mouse button overlay.
@@ -306,16 +308,29 @@ Displays your live horizontal movement speed.
 - `Unit` (`Mode`: `m/s`, `km/h`, default `m/s`)
 
 #### 12. **Custom Crosshair**
-Replaces the vanilla crosshair with a customizable geometric reticle.
-- `Shape` (`Mode`: `Cross`, `Circle`, `Dot`, `Cross + Dot`, default `Cross`)
+Replaces the vanilla crosshair with a customizable reticle, `15×15` pixel painter, weapon auto-switch presets, hostile/friend tinting, and melee & ranged hitmarkers.
+- `Shape` (`Mode`: `Cross`, `Circle`, `Dot`, `Cross + Dot`, `Pixel Grid`, default `Cross`)
+- `Open Crosshair Painter` (`Boolean`, action) — Opens the interactive `15×15` **Crosshair Painter** with `None`/`X`/`Y`/`Quad` symmetry, 6 built-in presets (*Plus*, *Chevron*, *Brackets*, *T-Dot*, *Diamond*, *Sniper*), Clear/Invert, Dark/Light/Sky live previews, and `STAR-XHAIR:` clipboard share codes.
 - `Use Client Color` (`Boolean`, default `true`) — Sync crosshair color with `Client Menu Color`.
 - `Color` (`ColorMode`, default `Sky Blue`) — Custom color when `Use Client Color` is disabled.
 - `Center Dot` (`Boolean`, default `true`) — Draw a 1px/custom center dot.
 - `Outline` (`Boolean`, default `true`) — Draw a dark high-contrast outline around crosshair elements.
 - `Dynamic` (`Boolean`, default `true`) — Expand crosshair gap dynamically when moving or attacking.
+- `Hide in Third-Person (F5)` (`Boolean`, default `true`) — Hide the custom crosshair when in third-person perspective.
 - `Cooldown Indicator` (`Boolean`, default `true`) — Render 1.9+ weapon attack cooldown bar below the crosshair.
 - `Always Show Cooldown` (`Boolean`, default `false`) — Show cooldown bar regardless of vanilla attack indicator setting.
 - `Friend Tint` (`Boolean`, default `true`) — Tint crosshair emerald green when aiming at a friend so you immediately know not to attack.
+- `Hostile Tint` (`Boolean`, default `false`) — Tint crosshair when aiming at a hostile mob.
+- `Enemy Tint Color` (`ColorMode`, default `Crimson`) — Color applied when aiming at a hostile mob.
+- `Weapon Auto-Switch` (`Boolean`, default `false`) — Automatically switch crosshair preset based on held weapon/item.
+- `Melee Preset` (`Mode`: `Default`, `Plus`, `Chevron`, `Brackets`, `T-Dot`, `Diamond`, `Sniper`, `Pixel Grid`, default `Default`)
+- `Ranged Preset` (`Mode`: same options, default `Sniper`) — Active when holding a bow, crossbow, or trident.
+- `Throwable Preset` (`Mode`: same options, default `Brackets`) — Active when holding pearls, snowballs, eggs, potions, XP bottles, wind charges, or fishing rods.
+- `Hitmarker` (`Boolean`, default `true`) — Flash a fading diagonal `✕` hitmarker on melee hits **and** ranged hits (bows, crossbows, thrown tridents, snowballs, eggs, wind charges).
+- `Hitmarker Crit Highlight` (`Boolean`, default `true`) — Tint hitmarker gold on melee critical hits and critical arrows.
+- `Hitmarker Sound` (`Boolean`, default `false`) — Play a crisp tick sound on hit (deduplicated across damage/arrow packets).
+- `Hitmarker Size` (`Number`: `2` – `10px`, step `1`, default `5`) — Arm length of the hitmarker.
+- `Hitmarker Duration` (`Number`: `60` – `500ms`, step `20`, default `180`) — Fade duration of the hitmarker flash.
 - `Size` (`Number`: `1` – `12px`, step `1`, default `4`) — Arm length or circle radius.
 - `Gap` (`Number`: `0` – `10px`, step `1`, default `2`) — Inner gap from center.
 - `Thickness` (`Number`: `1` – `4px`, step `1`, default `1`) — Line thickness.
@@ -434,7 +449,7 @@ Displays live total counts of key PvP & survival items across your entire invent
 - `Building Blocks` (`Boolean`, default `false`)
 
 #### 24. **Chat**
-Comprehensive chat overhaul with timestamps, anti-spam stacking, click-to-copy, `Ctrl + F` chat history search, cross-server history, banned-word censoring, and mention highlights.
+Comprehensive chat overhaul with timestamps, anti-spam stacking, click-to-copy, `Ctrl + F` chat history search, cross-server history, banned-word censoring, mention highlights, dynamic chat tabs, inline chat heads, chat peek, and screenshot hover previews.
 - `Transparent Background` (`Boolean`, default `false`) — Hide the dark chat backdrop.
 - `Timestamps` (`Boolean`, default `true`) — Prepend local time to incoming chat messages.
 - `Time Format` (`Mode`: `24h (HH:mm)`, `24h (HH:mm:ss)`, `12h (hh:mm a)`, default `24h (HH:mm)`)
@@ -449,6 +464,13 @@ Comprehensive chat overhaul with timestamps, anti-spam stacking, click-to-copy, 
 - `Mention Highlight` (`Boolean`, default `true`) — Highlight your username inside chat message bodies when mentioned.
 - `Mention Color` (`ColorMode`, default `Yellow`) — `Yellow`, `Gold`, `Sky Blue`, `Cyan`, `Green`, `Lime`, `Orange`, `Red`, `Pink`, `Purple`, `White`.
 - `Mention Sound` (`Boolean`, default `true`) — Play a subtle ping sound when mentioned.
+- `Chat Tabs` (`Boolean`, default `true`) — Display adaptive channel pills (`All`, `Party`, `Guild`, `DMs`, `Alerts` + custom tabs in `chat_tabs.json`) right above visible chat lines, rising as chat fills up while preserving full message history across tabs.
+- `Chat Tab Auto-Prefix` (`Boolean`, default `true`) — Automatically prepend `/p ` or `/g ` when sending messages in Party or Guild tabs.
+- `Chat Peek` (`Boolean`, default `true`) — Hold the `Chat Peek` keybind to view and scroll chat history without opening the chat screen.
+- `Chat Heads` (`Boolean`, default `true`) — Render inline player skin heads next to incoming player chat messages.
+- `Chat Head 3D Hat` (`Boolean`, default `true`) — Include the player's outer 3D hat layer on inline chat heads.
+- `Chat Head Position` (`Mode`: `After Timestamp`, `Before Message`, default `After Timestamp`) — Choose where inline chat heads appear.
+- `Screenshot Hover Preview` (`Boolean`, default `true`) — Show a floating thumbnail preview card when hovering screenshot links in chat.
 
 #### 25. **Scrollable Tooltips**
 Scroll tall or wide item tooltips vertically and horizontally so overflowing lore never clips off-screen.
@@ -592,6 +614,10 @@ Draggable live CPU/GPU bottleneck badge displaying `1%` low FPS, active Frame-Ti
 - `Show Governor Action` (`Boolean`, default `true`) — Show which adaptive knob the Frame-Time Governor is actively tuning.
 - `Show CPU/GPU Split` (`Boolean`, default `true`) — Display CPU vs. GPU render milliseconds.
 - `Use Client Color` (`Boolean`, default `true`) — Match accent border to `Client Menu Color`.
+
+#### 39. **Custom Text HUD** `[HUD]`
+Up to **6 draggable variable-text HUD cards** (`custom_text_1`..`custom_text_6`) supporting multi-line templates, `&` color codes, **20 live tokens** (`{fps}`, `{ping}`, `{cps}`, `{lmb}`, `{rmb}`, `{x}`, `{y}`, `{z}`, `{coords}`, `{biome}`, `{direction}`, `{speed}`, `{tps}`, `{mem}`, `{day}`, `{time}`, `{server}`, `{combo}`, `{reach}`, `{players}`), and direct single-card positioning.
+- `Open Template Editor` (`Boolean`, action) — Opens the 6-card **Custom Text HUD Editor** (`CustomTextHudScreen`) with clickable token chips, per-card enable/transparent toggles, live preview, and the **`✥ Move Card`** direct drag/scale/nudge mode.
 
 ---
 
@@ -1383,6 +1409,8 @@ All module keybinds can be customized or cleared directly inside the **ClickGUI*
 | `N` | **Speed** | Toggle |
 | `U` | **Free Cam** | Toggle |
 | `H` | **Aimbot** | Toggle |
+| *Unbound* | **Hide All HUDs** *(configure in Controls)* | Toggle |
+| *Unbound* | **Chat Peek** *(view & scroll chat history)* | Hold |
 
 ---
 
@@ -1427,6 +1455,7 @@ All client data is stored cleanly inside `.minecraft/config/starclient/`:
 - `stats.json` — Lifetime Singleplayer & Multiplayer client statistics (including `criticalHits`) and login streaks used by Stats, Rewind & Star Pass Quests.
 - `death_history.json` / `storage_finder.json` / `sign_templates.json` / `banner_presets.json` / `worldmap/` — Persistent death timelines, container item indexes, sign & banner presets, and explored World Map chunk tiles.
 - `pinned_mods.json` / `mod_config_backups/` — Pinned mods list for the **`Mods`** tab and automatic `.bak` backups created by the built-in Config File Editor.
+- `custom_huds.json` / `chat_tabs.json` / `crosshair.json` — Saved **Custom Text HUD** card templates, custom **Chat Tabs**, and the `15×15` **Custom Crosshair** pixel grid.
 - `fonts/` — Optional user drop-in `.ttf` / `.otf` custom font files loaded by `CustomFontManager` (never redistributed by Star Client).
 
 ---

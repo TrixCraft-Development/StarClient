@@ -51,7 +51,24 @@ public class HudLayout {
     public static final String LOOT_FEED = "loot_feed";
     public static final String MEDIA_HUD = "media_hud";
     public static final String BOTTLENECK_HUD = "bottleneck_hud";
+    public static final String CUSTOM_TEXT_1 = "custom_text_1";
+    public static final String CUSTOM_TEXT_2 = "custom_text_2";
+    public static final String CUSTOM_TEXT_3 = "custom_text_3";
+    public static final String CUSTOM_TEXT_4 = "custom_text_4";
+    public static final String CUSTOM_TEXT_5 = "custom_text_5";
+    public static final String CUSTOM_TEXT_6 = "custom_text_6";
     public static final int AUTO = Integer.MIN_VALUE;
+
+    private static volatile boolean allHudsHidden = false;
+
+    public static boolean isAllHudsHidden() {
+        return allHudsHidden;
+    }
+
+    public static boolean toggleAllHudsHidden() {
+        allHudsHidden = !allHudsHidden;
+        return allHudsHidden;
+    }
 
     public static final float MIN_SCALE = 0.50f;
     public static final float MAX_SCALE = 2.00f;
@@ -100,6 +117,7 @@ public class HudLayout {
             MEMORY, POTIONS, TARGET_HUD, SCOREBOARD, BOSS_BAR, INVENTORY,
             MINIMAP, WORLD_INFO, ITEM_COUNTER, BLOCK_INFO, PINNED_NOTES, STOPWATCH,
             SOUND_RADAR, DEATH_RECAP, TEAM_HEALTH, BEDWARS_TIMERS, BEDWARS_UPGRADES, LOOT_FEED, MEDIA_HUD, BOTTLENECK_HUD,
+            CUSTOM_TEXT_1, CUSTOM_TEXT_2, CUSTOM_TEXT_3, CUSTOM_TEXT_4, CUSTOM_TEXT_5, CUSTOM_TEXT_6,
             VANILLA_ACTION_BAR, VANILLA_TITLE, VANILLA_HELD_ITEM, VANILLA_EFFECTS,
             VANILLA_HOTBAR_CLUSTER, VANILLA_HOTBAR, VANILLA_HEALTH_BAR, VANILLA_FOOD_BAR, VANILLA_XP_BAR, VANILLA_CHAT
     };
@@ -133,10 +151,15 @@ public class HudLayout {
         public Integer borderOpacity;
         public Boolean dropShadow;
         public Boolean chromaBorder;
+        public Boolean hideInF3;
+        public Boolean hideInTab;
+        public Boolean hideInChat;
+        public Boolean combatOnly;
 
         public boolean isEmpty() {
             return cornerRadius == null && bgOpacity == null && borderOpacity == null
-                    && dropShadow == null && chromaBorder == null;
+                    && dropShadow == null && chromaBorder == null
+                    && hideInF3 == null && hideInTab == null && hideInChat == null && combatOnly == null;
         }
 
         public JsonObject toJson() {
@@ -146,6 +169,10 @@ public class HudLayout {
             if (borderOpacity != null) o.addProperty("borderOpacity", borderOpacity);
             if (dropShadow != null) o.addProperty("dropShadow", dropShadow);
             if (chromaBorder != null) o.addProperty("chromaBorder", chromaBorder);
+            if (hideInF3 != null) o.addProperty("hideInF3", hideInF3);
+            if (hideInTab != null) o.addProperty("hideInTab", hideInTab);
+            if (hideInChat != null) o.addProperty("hideInChat", hideInChat);
+            if (combatOnly != null) o.addProperty("combatOnly", combatOnly);
             return o;
         }
 
@@ -156,9 +183,59 @@ public class HudLayout {
             if (o.has("borderOpacity")) ov.borderOpacity = Math.clamp(o.get("borderOpacity").getAsInt(), 0, 100);
             if (o.has("dropShadow")) ov.dropShadow = o.get("dropShadow").getAsBoolean();
             if (o.has("chromaBorder")) ov.chromaBorder = o.get("chromaBorder").getAsBoolean();
+            if (o.has("hideInF3")) ov.hideInF3 = o.get("hideInF3").getAsBoolean();
+            if (o.has("hideInTab")) ov.hideInTab = o.get("hideInTab").getAsBoolean();
+            if (o.has("hideInChat")) ov.hideInChat = o.get("hideInChat").getAsBoolean();
+            if (o.has("combatOnly")) ov.combatOnly = o.get("combatOnly").getAsBoolean();
             return ov;
         }
     }
+
+    public static final class HudGroup {
+        public final String id;
+        public final List<String> memberIds = new ArrayList<>();
+        public boolean mergeBackground;
+        public int padding = 4;
+
+        public HudGroup(String id, java.util.Collection<String> members, boolean mergeBackground, int padding) {
+            this.id = id;
+            if (members != null) {
+                for (String m : members) {
+                    if (m != null && !m.isBlank() && !this.memberIds.contains(m)) {
+                        this.memberIds.add(m);
+                    }
+                }
+            }
+            this.mergeBackground = mergeBackground;
+            this.padding = Math.clamp(padding, 0, 16);
+        }
+
+        public JsonObject toJson() {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", id);
+            o.addProperty("mergeBackground", mergeBackground);
+            o.addProperty("padding", padding);
+            com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+            for (String m : memberIds) arr.add(m);
+            o.add("members", arr);
+            return o;
+        }
+
+        public static HudGroup fromJson(JsonObject o) {
+            String id = o.has("id") ? o.get("id").getAsString() : ("grp_" + System.nanoTime());
+            boolean merge = o.has("mergeBackground") && o.get("mergeBackground").getAsBoolean();
+            int pad = o.has("padding") ? o.get("padding").getAsInt() : 4;
+            List<String> members = new ArrayList<>();
+            if (o.has("members") && o.get("members").isJsonArray()) {
+                for (JsonElement el : o.getAsJsonArray("members")) {
+                    if (el.isJsonPrimitive()) members.add(el.getAsString());
+                }
+            }
+            return new HudGroup(id, members, merge, pad);
+        }
+    }
+
+    private final List<HudGroup> groups = new ArrayList<>();
 
     private final Map<String, int[]> positions = new HashMap<>();
     private final Map<String, Float> scales = new HashMap<>();
@@ -184,6 +261,7 @@ public class HudLayout {
         anchorOffsets.clear();
         lockedIds.clear();
         styleOverrides.clear();
+        groups.clear();
         for (String id : ALL_IDS) {
             positions.put(id, new int[]{AUTO, AUTO});
             scales.put(id, 1.0f);
@@ -211,6 +289,85 @@ public class HudLayout {
         if (id != null) {
             styleOverrides.remove(id);
         }
+    }
+
+    public List<HudGroup> getGroups() {
+        return java.util.Collections.unmodifiableList(groups);
+    }
+
+    public HudGroup getGroupForWidget(String id) {
+        if (id == null) return null;
+        for (HudGroup g : groups) {
+            if (g.memberIds.contains(id)) return g;
+        }
+        return null;
+    }
+
+    public HudGroup createGroup(java.util.Collection<String> memberIds, boolean mergeBackground) {
+        if (memberIds == null || memberIds.size() < 2) return null;
+        for (String m : memberIds) {
+            ungroupWidget(m);
+        }
+        HudGroup group = new HudGroup("grp_" + (System.currentTimeMillis() % 1_000_000L), memberIds, mergeBackground, 4);
+        groups.add(group);
+        return group;
+    }
+
+    public void ungroupWidget(String id) {
+        if (id == null) return;
+        groups.removeIf(g -> {
+            g.memberIds.remove(id);
+            return g.memberIds.size() < 2;
+        });
+    }
+
+    public void dissolveGroup(String groupId) {
+        if (groupId == null) return;
+        groups.removeIf(g -> g.id.equals(groupId));
+    }
+
+    public void toggleGroupMergeBackground(String groupId) {
+        for (HudGroup g : groups) {
+            if (g.id.equals(groupId)) {
+                g.mergeBackground = !g.mergeBackground;
+                return;
+            }
+        }
+    }
+
+    public boolean isBackgroundMergedByGroup(String hudId) {
+        HudGroup g = getGroupForWidget(hudId);
+        return g != null && g.mergeBackground;
+    }
+
+    public boolean shouldShowWidget(String hudId, Minecraft client) {
+        if (client == null) return true;
+        if (client.gui != null && client.gui.screen() instanceof HudEditorScreen) {
+            return true;
+        }
+        if (allHudsHidden) {
+            return false;
+        }
+        StarClient sc = StarClient.getInstance();
+        net.starclient.ClientSettings cs = sc != null ? sc.getClientSettings() : null;
+        WidgetStyleOverride ov = getStyleOverride(hudId);
+
+        boolean f3Open = client.getDebugOverlay() != null && client.getDebugOverlay().showDebugScreen();
+        if (f3Open && ((ov != null && ov.hideInF3 != null) ? ov.hideInF3 : (cs != null && cs.isHideHudsInF3()))) {
+            return false;
+        }
+        boolean tabOpen = client.options != null && client.options.keyPlayerList.isDown();
+        if (tabOpen && ((ov != null && ov.hideInTab != null) ? ov.hideInTab : (cs != null && cs.isHideHudsInTab()))) {
+            return false;
+        }
+        boolean chatOpen = client.gui != null && client.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen;
+        if (chatOpen && ((ov != null && ov.hideInChat != null) ? ov.hideInChat : (cs != null && cs.isHideHudsInChat()))) {
+            return false;
+        }
+        if (ov != null && Boolean.TRUE.equals(ov.combatOnly) && !net.starclient.module.CombatStatsTracker.isInCombat(8000L)) {
+            return false;
+        }
+        return true;
     }
 
     public boolean isLocked(String id) {
@@ -395,6 +552,8 @@ public class HudLayout {
             case VANILLA_FOOD_BAR -> isAuto(id) ? screenWidth / 2 + 10 : getX(id);
             case VANILLA_XP_BAR -> isAuto(id) ? (screenWidth - VANILLA_XP_BAR_W) / 2 : getX(id);
             case VANILLA_CHAT -> isAuto(id) ? 2 : getX(id);
+            case CUSTOM_TEXT_1, CUSTOM_TEXT_2, CUSTOM_TEXT_3, CUSTOM_TEXT_4, CUSTOM_TEXT_5, CUSTOM_TEXT_6 ->
+                    isAuto(id) ? 12 : getX(id);
             case FPS, PING, COORDINATES, CPS, REACH, SPEED, COMBO, CLOCK, SERVER_INFO, MEMORY, POTIONS, MINIMAP, WORLD_INFO, PINNED_NOTES, STOPWATCH, SOUND_RADAR ->
                     isAuto(id) ? 8 : getX(id);
             case ITEM_COUNTER -> {
@@ -465,6 +624,12 @@ public class HudLayout {
             case VANILLA_FOOD_BAR -> isAuto(id) ? Math.max(0, screenHeight - 49) : getY(id);
             case VANILLA_XP_BAR -> isAuto(id) ? Math.max(0, screenHeight - 32) : getY(id);
             case VANILLA_CHAT -> isAuto(id) ? Math.max(0, screenHeight - 140) : getY(id);
+            case CUSTOM_TEXT_1 -> isAuto(id) ? 36 : getY(id);
+            case CUSTOM_TEXT_2 -> isAuto(id) ? 68 : getY(id);
+            case CUSTOM_TEXT_3 -> isAuto(id) ? 100 : getY(id);
+            case CUSTOM_TEXT_4 -> isAuto(id) ? 132 : getY(id);
+            case CUSTOM_TEXT_5 -> isAuto(id) ? 164 : getY(id);
+            case CUSTOM_TEXT_6 -> isAuto(id) ? 196 : getY(id);
             case FPS -> isAuto(id) ? screenHeight - 26 : getY(id);
             case PING -> isAuto(id) ? screenHeight - 50 : getY(id);
             case COORDINATES -> isAuto(id) ? screenHeight - 74 : getY(id);
@@ -665,6 +830,17 @@ public class HudLayout {
                 obj.add("_styleOverrides", ovRoot);
             }
         }
+        if (!groups.isEmpty()) {
+            com.google.gson.JsonArray grpArr = new com.google.gson.JsonArray();
+            for (HudGroup g : groups) {
+                if (g.memberIds.size() >= 2) {
+                    grpArr.add(g.toJson());
+                }
+            }
+            if (!grpArr.isEmpty()) {
+                obj.add("_groups", grpArr);
+            }
+        }
         return obj;
     }
 
@@ -706,6 +882,16 @@ public class HudLayout {
                     WidgetStyleOverride ov = WidgetStyleOverride.fromJson(ovRoot.getAsJsonObject(id));
                     if (!ov.isEmpty()) {
                         styleOverrides.put(id, ov);
+                    }
+                }
+            }
+        }
+        if (obj.has("_groups") && obj.get("_groups").isJsonArray()) {
+            for (JsonElement el : obj.getAsJsonArray("_groups")) {
+                if (el.isJsonObject()) {
+                    HudGroup g = HudGroup.fromJson(el.getAsJsonObject());
+                    if (g.memberIds.size() >= 2) {
+                        groups.add(g);
                     }
                 }
             }
@@ -984,6 +1170,20 @@ public class HudLayout {
                     layout.effectiveY(VANILLA_CHAT, screenHeight),
                     chatW > 0 ? chatW : VANILLA_CHAT_W,
                     chatH > 0 ? chatH : VANILLA_CHAT_H));
+        }
+
+        if (net.starclient.module.CustomTextHudManager.isModuleEnabled()) {
+            for (int i = 0; i < net.starclient.module.CustomTextHudManager.CARD_COUNT; i++) {
+                net.starclient.module.CustomTextHudManager.TextCard card = net.starclient.module.CustomTextHudManager.getCard(i);
+                if (card != null && card.enabled) {
+                    String cid = net.starclient.module.CustomTextHudManager.HUD_IDS[i];
+                    int[] sz = CustomTextHudRenderer.measureCard(font, i, mc);
+                    rects.add(makeScaledRect(layout, cid,
+                            layout.effectiveX(cid, screenWidth, sz[0]),
+                            layout.effectiveY(cid, screenHeight),
+                            sz[0], sz[1]));
+                }
+            }
         }
 
         return rects;

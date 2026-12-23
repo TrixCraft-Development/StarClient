@@ -781,18 +781,40 @@ public class ModuleManager {
         register(new Module("Custom Crosshair", "Replaces the vanilla crosshair with a customizable crosshair.", Category.UI) {
             {
                 CustomCrosshairState.setModule(this);
-                addSetting(new ModeSetting("Shape", "Crosshair style", "Cross", List.of("Cross", "Circle", "Dot", "Cross + Dot")));
+                List<String> presetOpts = List.of("Default", "Plus", "Chevron", "Brackets", "T-Dot", "Diamond", "Sniper", "Pixel Grid");
+                addSetting(new ModeSetting("Shape", "Crosshair style", "Cross",
+                        List.of("Cross", "Circle", "Dot", "Cross + Dot", "Pixel Grid")));
+                addSetting(new BooleanSetting("Open Crosshair Painter", "Open the 15x15 pixel-grid Crosshair Painter & Preset Studio", false));
                 addSetting(new BooleanSetting("Use Client Color", "Match crosshair color to Client Menu Color", true));
                 addSetting(new ColorModeSetting("Color", "Custom crosshair color when Use Client Color is off", "Sky Blue", BlockOutlineState.OUTLINE_COLORS));
                 addSetting(new BooleanSetting("Center Dot", "Draw a center dot", true));
                 addSetting(new BooleanSetting("Outline", "Draw a dark outline around the crosshair", true));
                 addSetting(new BooleanSetting("Dynamic", "Expand gap when moving or attacking", true));
+                addSetting(new BooleanSetting("Hide in Third-Person (F5)", "Hide the custom crosshair when in third-person perspective", true));
                 addSetting(new BooleanSetting("Cooldown Indicator", "Show 1.9+ PVP weapon cooldown attack indicator", true));
                 addSetting(new BooleanSetting("Always Show Cooldown", "Show cooldown bar even if Minecraft setting is not set to Crosshair", false));
                 addSetting(new BooleanSetting("Friend Tint", "Tint crosshair emerald green when aiming at a friend", true));
+                addSetting(new BooleanSetting("Hostile Tint", "Tint crosshair when aiming at a hostile mob", false));
+                addSetting(new ColorModeSetting("Enemy Tint Color", "Color applied when aiming at a hostile mob", "Crimson", BlockOutlineState.OUTLINE_COLORS));
+                addSetting(new BooleanSetting("Weapon Auto-Switch", "Automatically switch crosshair preset based on held weapon/item", false));
+                addSetting(new ModeSetting("Melee Preset", "Crosshair preset when holding a melee weapon or empty hand", "Default", presetOpts));
+                addSetting(new ModeSetting("Ranged Preset", "Crosshair preset when holding a bow, crossbow, or trident", "Sniper", presetOpts));
+                addSetting(new ModeSetting("Throwable Preset", "Crosshair preset when holding pearls, snowballs, potions, or rods", "Brackets", presetOpts));
+                addSetting(new BooleanSetting("Hitmarker", "Flash a diagonal X hitmarker when landing attacks", true));
+                addSetting(new BooleanSetting("Hitmarker Crit Highlight", "Tint hitmarker gold on critical hits", true));
+                addSetting(new BooleanSetting("Hitmarker Sound", "Play a crisp tick sound when landing a hit", false));
+                addSetting(new NumberSetting("Hitmarker Size", "Arm length of the hitmarker in pixels", 5.0, 2.0, 10.0, 1.0));
+                addSetting(new NumberSetting("Hitmarker Duration", "Duration of the hitmarker fade (ms)", 180.0, 60.0, 500.0, 20.0));
                 addSetting(new NumberSetting("Size", "Arm length or radius in pixels", 4.0, 1.0, 12.0, 1.0));
                 addSetting(new NumberSetting("Gap", "Distance from center in pixels", 2.0, 0.0, 10.0, 1.0));
                 addSetting(new NumberSetting("Thickness", "Line thickness in pixels", 1.0, 1.0, 4.0, 1.0));
+            }
+        });
+
+        register(new Module("Custom Text HUD", "Up to 6 draggable variable-text HUD cards with live tokens and & color codes.", Category.UI) {
+            {
+                CustomTextHudManager.setModule(this);
+                addSetting(new BooleanSetting("Open Template Editor", "Open the 6-card Custom Text HUD Template Editor", false));
             }
         });
 
@@ -1655,6 +1677,14 @@ public class ModuleManager {
                 addSetting(new BooleanSetting("Mention Highlight", "Color your username in chat when someone mentions you", true));
                 addSetting(new ColorModeSetting("Mention Color", "Color applied to your username when someone mentions you in chat", "Yellow", ChatPlusState.MENTION_COLORS));
                 addSetting(new BooleanSetting("Mention Sound", "Play a subtle ping sound when your username is mentioned", true));
+                addSetting(new BooleanSetting("Chat Tabs", "Show channel filter tabs (All, Party, Guild, DMs, Alerts) above the chat box", true));
+                addSetting(new BooleanSetting("Chat Tab Auto-Prefix", "Automatically prepend /p or /g when typing inside Party or Guild tabs", true));
+                addSetting(new BooleanSetting("Chat Peek", "Hold the Chat Peek keybind to view and scroll chat history without opening chat", true));
+                addSetting(new BooleanSetting("Chat Heads", "Render inline player skin heads next to incoming player chat messages", true));
+                addSetting(new BooleanSetting("Chat Head 3D Hat", "Include the player's outer 3D hat layer on inline chat heads", true));
+                addSetting(new ModeSetting("Chat Head Position", "Place chat heads after the timestamp or directly before the message", "After Timestamp",
+                        List.of("After Timestamp", "Before Message")));
+                addSetting(new BooleanSetting("Screenshot Hover Preview", "Show a floating thumbnail preview when hovering screenshot links in chat", true));
             }
         });
 

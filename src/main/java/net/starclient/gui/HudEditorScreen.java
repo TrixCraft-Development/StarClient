@@ -583,7 +583,98 @@ public class HudEditorScreen extends Screen {
                     StarClient.getInstance().getConfigManager().saveConfig();
                 }));
             }
+            boolean hF3 = curOv != null && Boolean.TRUE.equals(curOv.hideInF3);
+            actions.add(new ContextAction(hF3 ? "F3 Hide: ON" : "F3 Hide: Global", () -> {
+                pushUndo();
+                HudLayout.WidgetStyleOverride ov = layout.getOrCreateStyleOverride(hudId);
+                ov.hideInF3 = hF3 ? null : Boolean.TRUE;
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
+            boolean hTab = curOv != null && Boolean.TRUE.equals(curOv.hideInTab);
+            actions.add(new ContextAction(hTab ? "Tab Hide: ON" : "Tab Hide: Global", () -> {
+                pushUndo();
+                HudLayout.WidgetStyleOverride ov = layout.getOrCreateStyleOverride(hudId);
+                ov.hideInTab = hTab ? null : Boolean.TRUE;
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
+            boolean hChat = curOv != null && Boolean.TRUE.equals(curOv.hideInChat);
+            actions.add(new ContextAction(hChat ? "Chat Hide: ON" : "Chat Hide: Global", () -> {
+                pushUndo();
+                HudLayout.WidgetStyleOverride ov = layout.getOrCreateStyleOverride(hudId);
+                ov.hideInChat = hChat ? null : Boolean.TRUE;
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
+            boolean comb = curOv != null && Boolean.TRUE.equals(curOv.combatOnly);
+            actions.add(new ContextAction(comb ? "⚔ Combat Only: ON" : "⚔ Combat Only: OFF", () -> {
+                pushUndo();
+                HudLayout.WidgetStyleOverride ov = layout.getOrCreateStyleOverride(hudId);
+                ov.combatOnly = comb ? null : Boolean.TRUE;
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
         }
+        HudLayout.HudGroup existingGroup = layout.getGroupForWidget(hudId);
+        if (existingGroup != null) {
+            actions.add(new ContextAction(existingGroup.mergeBackground ? "◫ Merge Group BG: ON" : "◫ Merge Group BG: OFF", () -> {
+                pushUndo();
+                layout.toggleGroupMergeBackground(existingGroup.id);
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
+            actions.add(new ContextAction("⊟ Ungroup", () -> {
+                pushUndo();
+                layout.dissolveGroup(existingGroup.id);
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
+        }
+        int customTextIdx = net.starclient.module.CustomTextHudManager.indexForHudId(hudId);
+        if (customTextIdx >= 0) {
+            actions.add(0, new ContextAction("✎ Edit Card Template", () ->
+                    Minecraft.getInstance().gui.setScreen(new CustomTextHudScreen(this, customTextIdx))));
+        }
+        if (selectedIds.size() >= 2) {
+            actions.add(new ContextAction("⊞ Group Selected (" + selectedIds.size() + ")", () -> {
+                pushUndo();
+                layout.createGroup(new ArrayList<>(selectedIds), true);
+                StarClient.getInstance().getConfigManager().saveConfig();
+            }));
+            actions.add(new ContextAction("⫿ Align Stack Vertical", () -> {
+                pushUndo();
+                List<HudLayout.Rect> allRects = HudLayout.computeRects(this.font, getActiveModules(), this.width, this.height, layout);
+                List<HudLayout.Rect> sel = new ArrayList<>();
+                for (HudLayout.Rect rr : allRects) {
+                    if (selectedIds.contains(rr.id())) sel.add(rr);
+                }
+                sel.sort(java.util.Comparator.comparingInt(HudLayout.Rect::y1));
+                if (!sel.isEmpty()) {
+                    int baseX = sel.getFirst().x1();
+                    int curY = sel.getFirst().y1();
+                    for (HudLayout.Rect rr : sel) {
+                        layout.setPosition(rr.id(), baseX, curY);
+                        curY += (rr.y2() - rr.y1()) + 4;
+                    }
+                    StarClient.getInstance().getConfigManager().saveConfig();
+                }
+            }));
+            actions.add(new ContextAction("⫿ Align Stack Horizontal", () -> {
+                pushUndo();
+                List<HudLayout.Rect> allRects = HudLayout.computeRects(this.font, getActiveModules(), this.width, this.height, layout);
+                List<HudLayout.Rect> sel = new ArrayList<>();
+                for (HudLayout.Rect rr : allRects) {
+                    if (selectedIds.contains(rr.id())) sel.add(rr);
+                }
+                sel.sort(java.util.Comparator.comparingInt(HudLayout.Rect::x1));
+                if (!sel.isEmpty()) {
+                    int baseY = sel.getFirst().y1();
+                    int curX = sel.getFirst().x1();
+                    for (HudLayout.Rect rr : sel) {
+                        layout.setPosition(rr.id(), curX, baseY);
+                        curX += (rr.x2() - rr.x1()) + 4;
+                    }
+                    StarClient.getInstance().getConfigManager().saveConfig();
+                }
+            }));
+        }
+        actions.add(new ContextAction("✎ Custom Text HUDs", () ->
+                Minecraft.getInstance().gui.setScreen(new CustomTextHudScreen(this))));
         if (HudLayout.VANILLA_HOTBAR_CLUSTER.equals(hudId)
                 || HudLayout.VANILLA_HOTBAR.equals(hudId)
                 || HudLayout.VANILLA_HEALTH_BAR.equals(hudId)
@@ -710,6 +801,10 @@ public class HudEditorScreen extends Screen {
                     if (!selectedIds.contains(r.id())) {
                         selectedIds.clear();
                         selectedIds.add(r.id());
+                        HudLayout.HudGroup grp = layout.getGroupForWidget(r.id());
+                        if (grp != null) {
+                            selectedIds.addAll(grp.memberIds);
+                        }
                     }
                     openContextMenu(r.id(), (int) mouseX, (int) mouseY);
                     return true;
@@ -740,6 +835,10 @@ public class HudEditorScreen extends Screen {
                     if (!selectedIds.contains(r.id())) {
                         selectedIds.clear();
                         selectedIds.add(r.id());
+                        HudLayout.HudGroup grp = layout.getGroupForWidget(r.id());
+                        if (grp != null) {
+                            selectedIds.addAll(grp.memberIds);
+                        }
                     }
 
                     if (layout.isLocked(r.id())) {
@@ -1089,6 +1188,12 @@ public class HudEditorScreen extends Screen {
             return VanillaHudState.isEnabled();
         }
         ModuleManager moduleManager = StarClient.getInstance().getModuleManager();
+        int customIdx = net.starclient.module.CustomTextHudManager.indexForHudId(id);
+        if (customIdx >= 0) {
+            Module ctMod = moduleManager.getModuleByName("Custom Text HUD");
+            net.starclient.module.CustomTextHudManager.TextCard card = net.starclient.module.CustomTextHudManager.getCard(customIdx);
+            return ctMod != null && ctMod.isEnabled() && card != null && card.enabled;
+        }
         Module module = moduleManager.getModuleByName(moduleNameForHudElement(id));
         if (module == null || !module.isEnabled()) return false;
         if (id.equals(HudLayout.INVENTORY)) {
@@ -1136,6 +1241,8 @@ public class HudEditorScreen extends Screen {
             case HudLayout.LOOT_FEED -> "Loot Feed";
             case HudLayout.MEDIA_HUD -> "Now Playing";
             case HudLayout.BOTTLENECK_HUD -> "Bottleneck HUD";
+            case HudLayout.CUSTOM_TEXT_1, HudLayout.CUSTOM_TEXT_2, HudLayout.CUSTOM_TEXT_3,
+                 HudLayout.CUSTOM_TEXT_4, HudLayout.CUSTOM_TEXT_5, HudLayout.CUSTOM_TEXT_6 -> "Custom Text HUD";
             default -> "";
         };
     }
@@ -1152,6 +1259,12 @@ public class HudEditorScreen extends Screen {
             case HudLayout.VANILLA_FOOD_BAR -> "Food & Air";
             case HudLayout.VANILLA_XP_BAR -> "XP Bar";
             case HudLayout.VANILLA_CHAT -> "Chat Box";
+            case HudLayout.CUSTOM_TEXT_1 -> "Custom Text 1";
+            case HudLayout.CUSTOM_TEXT_2 -> "Custom Text 2";
+            case HudLayout.CUSTOM_TEXT_3 -> "Custom Text 3";
+            case HudLayout.CUSTOM_TEXT_4 -> "Custom Text 4";
+            case HudLayout.CUSTOM_TEXT_5 -> "Custom Text 5";
+            case HudLayout.CUSTOM_TEXT_6 -> "Custom Text 6";
             default -> {
                 String name = moduleNameForHudElement(id);
                 yield name.isEmpty() ? id : name;
@@ -1192,6 +1305,12 @@ public class HudEditorScreen extends Screen {
             case HudLayout.LOOT_FEED -> "🎒 Loot Feed";
             case HudLayout.MEDIA_HUD -> "♪ Now Playing";
             case HudLayout.BOTTLENECK_HUD -> "⚡ GPU · 1% 118 · 85% Res";
+            case HudLayout.CUSTOM_TEXT_1, HudLayout.CUSTOM_TEXT_2, HudLayout.CUSTOM_TEXT_3,
+                 HudLayout.CUSTOM_TEXT_4, HudLayout.CUSTOM_TEXT_5, HudLayout.CUSTOM_TEXT_6 -> {
+                int idx = net.starclient.module.CustomTextHudManager.indexForHudId(id);
+                String[] lines = net.starclient.module.CustomTextHudManager.getResolvedLines(idx, Minecraft.getInstance());
+                yield lines.length > 0 ? lines[0] : ("Custom Text " + (idx + 1));
+            }
             default -> id;
         };
     }

@@ -222,10 +222,43 @@ public class HudOverlay {
         HudLayout layout = StarClient.getInstance().getHudLayout();
         int screenWidth = extractor.guiWidth();
         int screenHeight = extractor.guiHeight();
+        boolean inEditor = client.gui.screen() instanceof HudEditorScreen;
+        if (!inEditor && HudLayout.isAllHudsHidden()) {
+            return;
+        }
+
+        // Draw merged group background cards before individual widgets
+        if (!layout.getGroups().isEmpty()) {
+            List<HudLayout.Rect> rects = HudLayout.computeRects(
+                    client.font, StarClient.getInstance().getModuleManager().getSortedActiveModules(), screenWidth, screenHeight, layout);
+            int accent = StarClient.getInstance().getClientSettings().getMenuAccentColor();
+            int baseBg = 0xCC000000 | (StarClient.getInstance().getClientSettings().getMenuBackgroundColor() & 0x00FFFFFF);
+            for (HudLayout.HudGroup grp : layout.getGroups()) {
+                if (!grp.mergeBackground) continue;
+                int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE;
+                int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;
+                for (HudLayout.Rect r : rects) {
+                    if (grp.memberIds.contains(r.id()) && layout.shouldShowWidget(r.id(), client)) {
+                        minX = Math.min(minX, r.x1());
+                        minY = Math.min(minY, r.y1());
+                        maxX = Math.max(maxX, r.x2());
+                        maxY = Math.max(maxY, r.y2());
+                    }
+                }
+                if (minX < maxX && minY < maxY) {
+                    int p = grp.padding;
+                    HudCardStyle.drawCard(extractor, null, minX - p, minY - p,
+                            (maxX - minX) + p * 2, (maxY - minY) + p * 2, baseBg, accent, false);
+                }
+            }
+        }
+
+        // Custom Variable Text HUD cards (custom_text_1..6)
+        CustomTextHudRenderer.render(extractor, client, layout, screenWidth, screenHeight);
 
         // 1. FPS Display (Bottom Left, toggled by "FPS Display" module)
         Module fpsMod = mFps;
-        if (fpsMod != null && fpsMod.isEnabled()) {
+        if (fpsMod != null && fpsMod.isEnabled() && layout.shouldShowWidget(HudLayout.FPS, client)) {
             if (refreshHudStrings || cachedFps == Integer.MIN_VALUE) {
                 int fps = client.getFps();
                 if (fps != cachedFps) {
@@ -239,7 +272,7 @@ public class HudOverlay {
             int fY = layout.effectiveY(HudLayout.FPS, screenHeight);
             boolean sc = layout.beginScale(extractor, fX, fY, HudLayout.FPS);
             if (!fpsMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, fX, fY, HudLayout.FPS_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.FPS, fX, fY, HudLayout.FPS_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(fpsMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, fX + 6, fY + 5, fpsMod.getTextColor());
@@ -248,7 +281,7 @@ public class HudOverlay {
 
         // 2. Ping Display (Bottom Left, toggled by "Ping Display" module)
         Module pingMod = mPing;
-        if (pingMod != null && pingMod.isEnabled()) {
+        if (pingMod != null && pingMod.isEnabled() && layout.shouldShowWidget(HudLayout.PING, client)) {
             boolean showJitter = sPingJitter == null || Boolean.TRUE.equals(sPingJitter.getValue());
             boolean showSpark = sPingSpark != null && Boolean.TRUE.equals(sPingSpark.getValue());
             if (refreshHudStrings || cachedPing == Integer.MIN_VALUE || showJitter != cachedPingShowJitter) {
@@ -275,7 +308,7 @@ public class HudOverlay {
             int pY = layout.effectiveY(HudLayout.PING, screenHeight);
             boolean sc = layout.beginScale(extractor, pX, pY, HudLayout.PING);
             if (!pingMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, pX, pY, boxW, boxH,
+                HudCardStyle.drawCard(extractor, HudLayout.PING, pX, pY, boxW, boxH,
                         translucentBoxColor(pingMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, pX + 6, pY + 5, pingMod.getTextColor());
@@ -313,7 +346,7 @@ public class HudOverlay {
 
         // 3. Coordinates Display (Bottom Left, toggled by "Coordinates" module)
         Module coordsMod = mCoords;
-        if (coordsMod != null && coordsMod.isEnabled()) {
+        if (coordsMod != null && coordsMod.isEnabled() && layout.shouldShowWidget(HudLayout.COORDINATES, client)) {
             if (refreshHudStrings || cachedCoordX == Integer.MIN_VALUE) {
                 int x = (int) client.player.getX();
                 int y = (int) client.player.getY();
@@ -331,7 +364,7 @@ public class HudOverlay {
             int cY = layout.effectiveY(HudLayout.COORDINATES, screenHeight);
             boolean sc = layout.beginScale(extractor, cX, cY, HudLayout.COORDINATES);
             if (!coordsMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, cX, cY, HudLayout.COORDS_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.COORDINATES, cX, cY, HudLayout.COORDS_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(coordsMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, cX + 6, cY + 5, coordsMod.getTextColor());
@@ -340,7 +373,7 @@ public class HudOverlay {
 
         // 3b. CPS Display
         Module cpsMod = mCps;
-        if (cpsMod != null && cpsMod.isEnabled()) {
+        if (cpsMod != null && cpsMod.isEnabled() && layout.shouldShowWidget(HudLayout.CPS, client)) {
             boolean showRight = sCpsShowRight == null || (boolean) sCpsShowRight.getValue();
             int lCps = leftClickTimes.size();
             int rCps = rightClickTimes.size();
@@ -358,7 +391,7 @@ public class HudOverlay {
             int cpsY = layout.effectiveY(HudLayout.CPS, screenHeight);
             boolean sc = layout.beginScale(extractor, cpsX, cpsY, HudLayout.CPS);
             if (!cpsMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, cpsX, cpsY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.CPS, cpsX, cpsY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(cpsMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, cpsX + 6, cpsY + 5, cpsMod.getTextColor());
@@ -367,7 +400,7 @@ public class HudOverlay {
 
         // 3c. Reach Display
         Module reachMod = mReach;
-        if (reachMod != null && reachMod.isEnabled()) {
+        if (reachMod != null && reachMod.isEnabled() && layout.shouldShowWidget(HudLayout.REACH, client)) {
             double resetSec = sReachReset == null ? 5.0 : (double) sReachReset.getValue();
             double dist = CombatStatsTracker.getLastReachDistance(resetSec);
             int reachHundredths = (int) Math.round(dist * 100.0);
@@ -381,7 +414,7 @@ public class HudOverlay {
             int rY = layout.effectiveY(HudLayout.REACH, screenHeight);
             boolean sc = layout.beginScale(extractor, rX, rY, HudLayout.REACH);
             if (!reachMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, rX, rY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.REACH, rX, rY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(reachMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, rX + 6, rY + 5, reachMod.getTextColor());
@@ -390,7 +423,7 @@ public class HudOverlay {
 
         // 3d. Speedometer
         Module speedMod = mSpeed;
-        if (speedMod != null && speedMod.isEnabled()) {
+        if (speedMod != null && speedMod.isEnabled() && layout.shouldShowWidget(HudLayout.SPEED, client)) {
             String unit = sSpeedUnit == null ? "m/s" : (String) sSpeedUnit.getValue();
             if (refreshHudStrings || cachedSpeedHundredths == Integer.MIN_VALUE || !unit.equals(cachedSpeedUnit)) {
                 double dx = client.player.getX() - client.player.xo;
@@ -410,7 +443,7 @@ public class HudOverlay {
             int sY = layout.effectiveY(HudLayout.SPEED, screenHeight);
             boolean sc = layout.beginScale(extractor, sX, sY, HudLayout.SPEED);
             if (!speedMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, sX, sY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.SPEED, sX, sY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(speedMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, sX + 6, sY + 5, speedMod.getTextColor());
@@ -419,7 +452,7 @@ public class HudOverlay {
 
         // 3d2. Combo Counter
         Module comboMod = mCombo;
-        if (comboMod != null && comboMod.isEnabled()) {
+        if (comboMod != null && comboMod.isEnabled() && layout.shouldShowWidget(HudLayout.COMBO, client)) {
             double resetSec = sComboReset == null ? 4.0 : (double) sComboReset.getValue();
             int combo = CombatStatsTracker.getComboCount(resetSec);
             if (combo != cachedCombo) {
@@ -432,7 +465,7 @@ public class HudOverlay {
             int cbY = layout.effectiveY(HudLayout.COMBO, screenHeight);
             boolean sc = layout.beginScale(extractor, cbX, cbY, HudLayout.COMBO);
             if (!comboMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, cbX, cbY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.COMBO, cbX, cbY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(comboMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, cbX + 6, cbY + 5, comboMod.getTextColor());
@@ -441,7 +474,7 @@ public class HudOverlay {
 
         // 3d3. Real-Time Clock Display
         Module clockMod = mClock;
-        if (clockMod != null && clockMod.isEnabled()) {
+        if (clockMod != null && clockMod.isEnabled() && layout.shouldShowWidget(HudLayout.CLOCK, client)) {
             boolean is12h = sClockFormat != null && "12-Hour".equals(sClockFormat.getValue());
             boolean showSeconds = sClockSeconds == null || (boolean) sClockSeconds.getValue();
             boolean onlyTime = sClockOnlyTime != null && (boolean) sClockOnlyTime.getValue();
@@ -475,7 +508,7 @@ public class HudOverlay {
             int clY = layout.effectiveY(HudLayout.CLOCK, screenHeight);
             boolean sc = layout.beginScale(extractor, clX, clY, HudLayout.CLOCK);
             if (!clockMod.isTransparentBackground()) {
-                HudCardStyle.drawCard(extractor, clX, clY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
+                HudCardStyle.drawCard(extractor, HudLayout.CLOCK, clX, clY, HudLayout.STAT_WIDTH, HudLayout.ELEMENT_HEIGHT,
                         translucentBoxColor(clockMod), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
             }
             hudText(extractor, client, stats, clX + 6, clY + 5, clockMod.getTextColor());
@@ -484,7 +517,7 @@ public class HudOverlay {
 
         // 3d4. Compass Display
         Module compassMod = mCompass;
-        if (compassMod != null && compassMod.isEnabled()) {
+        if (compassMod != null && compassMod.isEnabled() && layout.shouldShowWidget(HudLayout.COMPASS, client)) {
             int compW = CompassRenderer.getWidth(compassMod);
             int compX = layout.effectiveX(HudLayout.COMPASS, screenWidth, compW);
             int compY = layout.effectiveY(HudLayout.COMPASS, screenHeight);
@@ -495,7 +528,7 @@ public class HudOverlay {
 
         // 3d5. Server Info
         Module serverInfoMod = mServerInfo;
-        if (serverInfoMod != null && serverInfoMod.isEnabled()) {
+        if (serverInfoMod != null && serverInfoMod.isEnabled() && layout.shouldShowWidget(HudLayout.SERVER_INFO, client)) {
             int srvW = ServerInfoRenderer.getWidth(client.font, client, serverInfoMod);
             int srvX = layout.effectiveX(HudLayout.SERVER_INFO, screenWidth, srvW);
             int srvY = layout.effectiveY(HudLayout.SERVER_INFO, screenHeight);
@@ -506,7 +539,7 @@ public class HudOverlay {
 
         // 3d6. Memory Display
         Module memoryMod = mMemory;
-        if (memoryMod != null && memoryMod.isEnabled()) {
+        if (memoryMod != null && memoryMod.isEnabled() && layout.shouldShowWidget(HudLayout.MEMORY, client)) {
             int memW = MemoryHudRenderer.getWidth(client.font, memoryMod);
             int memX = layout.effectiveX(HudLayout.MEMORY, screenWidth, memW);
             int memY = layout.effectiveY(HudLayout.MEMORY, screenHeight);
@@ -517,7 +550,7 @@ public class HudOverlay {
 
         // 3d7. Minimap
         Module minimapMod = mMinimap;
-        if (minimapMod != null && minimapMod.isEnabled()) {
+        if (minimapMod != null && minimapMod.isEnabled() && layout.shouldShowWidget(HudLayout.MINIMAP, client)) {
             int mapW = MinimapRenderer.getWidth(minimapMod);
             int mapX = layout.effectiveX(HudLayout.MINIMAP, screenWidth, mapW);
             int mapY = layout.effectiveY(HudLayout.MINIMAP, screenHeight);
@@ -528,7 +561,7 @@ public class HudOverlay {
 
         // 3d8. World Info
         Module worldInfoMod = mWorldInfo;
-        if (worldInfoMod != null && worldInfoMod.isEnabled()) {
+        if (worldInfoMod != null && worldInfoMod.isEnabled() && layout.shouldShowWidget(HudLayout.WORLD_INFO, client)) {
             int wiW = WorldInfoRenderer.getWidth(client.font, client, worldInfoMod);
             int wiX = layout.effectiveX(HudLayout.WORLD_INFO, screenWidth, wiW);
             int wiY = layout.effectiveY(HudLayout.WORLD_INFO, screenHeight);
@@ -539,7 +572,7 @@ public class HudOverlay {
 
         // 3d9. Item Counter
         Module itemCounterMod = mItemCounter;
-        if (itemCounterMod != null && itemCounterMod.isEnabled()) {
+        if (itemCounterMod != null && itemCounterMod.isEnabled() && layout.shouldShowWidget(HudLayout.ITEM_COUNTER, client)) {
             int icW = ItemCounterRenderer.getWidth(client.font, client, itemCounterMod);
             int icX = layout.effectiveX(HudLayout.ITEM_COUNTER, screenWidth, icW);
             int icY = layout.effectiveY(HudLayout.ITEM_COUNTER, screenHeight);
@@ -550,7 +583,7 @@ public class HudOverlay {
 
         // 3d10. Block Info (WAILA)
         Module blockInfoMod = mBlockInfo;
-        if (blockInfoMod != null && blockInfoMod.isEnabled()) {
+        if (blockInfoMod != null && blockInfoMod.isEnabled() && layout.shouldShowWidget(HudLayout.BLOCK_INFO, client)) {
             int biW = BlockInfoRenderer.getWidth(client.font, client, blockInfoMod);
             int biX = layout.effectiveX(HudLayout.BLOCK_INFO, screenWidth, biW);
             int biY = layout.effectiveY(HudLayout.BLOCK_INFO, screenHeight);
@@ -561,7 +594,7 @@ public class HudOverlay {
 
         // 3d11. Pinned Notes
         Module pinnedNotesMod = mPinnedNotes;
-        if (pinnedNotesMod != null && pinnedNotesMod.isEnabled()) {
+        if (pinnedNotesMod != null && pinnedNotesMod.isEnabled() && layout.shouldShowWidget(HudLayout.PINNED_NOTES, client)) {
             int pnW = PinnedNotesRenderer.getWidth(client.font, client, pinnedNotesMod);
             int pnX = layout.effectiveX(HudLayout.PINNED_NOTES, screenWidth, pnW);
             int pnY = layout.effectiveY(HudLayout.PINNED_NOTES, screenHeight);
@@ -572,7 +605,7 @@ public class HudOverlay {
 
         // 3d12. Stopwatch & Timer
         Module stopwatchMod = mStopwatch;
-        if (stopwatchMod != null && stopwatchMod.isEnabled()) {
+        if (stopwatchMod != null && stopwatchMod.isEnabled() && layout.shouldShowWidget(HudLayout.STOPWATCH, client)) {
             int swW = StopwatchRenderer.getWidth(client.font, stopwatchMod);
             int swX = layout.effectiveX(HudLayout.STOPWATCH, screenWidth, swW);
             int swY = layout.effectiveY(HudLayout.STOPWATCH, screenHeight);
@@ -583,7 +616,7 @@ public class HudOverlay {
 
         // 3d13. Sound Radar
         Module soundRadarMod = mSoundRadar;
-        if (soundRadarMod != null && soundRadarMod.isEnabled()) {
+        if (soundRadarMod != null && soundRadarMod.isEnabled() && layout.shouldShowWidget(HudLayout.SOUND_RADAR, client)) {
             int srW = SoundRadarRenderer.RADAR_SIZE;
             int srX = layout.effectiveX(HudLayout.SOUND_RADAR, screenWidth, srW);
             int srY = layout.effectiveY(HudLayout.SOUND_RADAR, screenHeight);
@@ -594,7 +627,7 @@ public class HudOverlay {
 
         // 3d14. Team Health
         Module teamHealthMod = mTeamHealth;
-        if (teamHealthMod != null && teamHealthMod.isEnabled()) {
+        if (teamHealthMod != null && teamHealthMod.isEnabled() && layout.shouldShowWidget(HudLayout.TEAM_HEALTH, client)) {
             int thW = HudLayout.TEAM_HEALTH_WIDTH;
             int thX = layout.effectiveX(HudLayout.TEAM_HEALTH, screenWidth, thW);
             int thY = layout.effectiveY(HudLayout.TEAM_HEALTH, screenHeight);
@@ -605,7 +638,7 @@ public class HudOverlay {
 
         // 3d15. Bedwars Generator Timers
         Module bwTimersMod = mBwTimers;
-        if (bwTimersMod != null && bwTimersMod.isEnabled()) {
+        if (bwTimersMod != null && bwTimersMod.isEnabled() && layout.shouldShowWidget(HudLayout.BEDWARS_TIMERS, client)) {
             int bwW = BedwarsTimersRenderer.getWidth(bwTimersMod);
             int bwX = layout.effectiveX(HudLayout.BEDWARS_TIMERS, screenWidth, bwW);
             int bwY = layout.effectiveY(HudLayout.BEDWARS_TIMERS, screenHeight);
@@ -616,7 +649,7 @@ public class HudOverlay {
 
         // 3d15b. Bedwars Upgrades & Trap Tracker
         Module bwUpgradesMod = mBwUpgrades;
-        if (bwUpgradesMod != null && bwUpgradesMod.isEnabled()) {
+        if (bwUpgradesMod != null && bwUpgradesMod.isEnabled() && layout.shouldShowWidget(HudLayout.BEDWARS_UPGRADES, client)) {
             int bwuW = BedwarsUpgradesRenderer.getWidth(client.font, bwUpgradesMod);
             int bwuX = layout.effectiveX(HudLayout.BEDWARS_UPGRADES, screenWidth, bwuW);
             int bwuY = layout.effectiveY(HudLayout.BEDWARS_UPGRADES, screenHeight);
@@ -627,7 +660,7 @@ public class HudOverlay {
 
         // 3d16. Loot & Pickup Feed
         Module lootFeedMod = mLootFeed;
-        if (lootFeedMod != null && lootFeedMod.isEnabled()) {
+        if (lootFeedMod != null && lootFeedMod.isEnabled() && layout.shouldShowWidget(HudLayout.LOOT_FEED, client)) {
             int lfW = LootFeedRenderer.getWidth(client.font, lootFeedMod);
             int lfX = layout.effectiveX(HudLayout.LOOT_FEED, screenWidth, lfW);
             int lfY = layout.effectiveY(HudLayout.LOOT_FEED, screenHeight);
@@ -638,7 +671,7 @@ public class HudOverlay {
 
         // 3d17. Now Playing Media HUD
         Module mediaHudMod = mMediaHud;
-        if (mediaHudMod != null && mediaHudMod.isEnabled()) {
+        if (mediaHudMod != null && mediaHudMod.isEnabled() && layout.shouldShowWidget(HudLayout.MEDIA_HUD, client)) {
             int mhW = MediaHudRenderer.getWidth(mediaHudMod);
             int mhX = layout.effectiveX(HudLayout.MEDIA_HUD, screenWidth, mhW);
             int mhY = layout.effectiveY(HudLayout.MEDIA_HUD, screenHeight);
@@ -649,7 +682,7 @@ public class HudOverlay {
 
         // 3d18. Live Bottleneck & 1% Low HUD
         Module bottleneckMod = mBottleneckHud;
-        if (bottleneckMod != null && bottleneckMod.isEnabled()) {
+        if (bottleneckMod != null && bottleneckMod.isEnabled() && layout.shouldShowWidget(HudLayout.BOTTLENECK_HUD, client)) {
             int bhW = BottleneckHudRenderer.getWidth(bottleneckMod);
             int bhX = layout.effectiveX(HudLayout.BOTTLENECK_HUD, screenWidth, bhW);
             int bhY = layout.effectiveY(HudLayout.BOTTLENECK_HUD, screenHeight);
@@ -660,7 +693,7 @@ public class HudOverlay {
 
         // 3e. Potion Effects HUD
         Module potionsMod = mPotions;
-        if (potionsMod != null && potionsMod.isEnabled()) {
+        if (potionsMod != null && potionsMod.isEnabled() && layout.shouldShowWidget(HudLayout.POTIONS, client)) {
             int potX = layout.effectiveX(HudLayout.POTIONS, screenWidth, 0);
             int potY = layout.effectiveY(HudLayout.POTIONS, screenHeight);
             boolean sc = layout.beginScale(extractor, potX, potY, HudLayout.POTIONS);
@@ -686,7 +719,7 @@ public class HudOverlay {
 
         // 3f. Target HUD
         Module targetHudMod = mTargetHud;
-        if (targetHudMod != null && targetHudMod.isEnabled()) {
+        if (targetHudMod != null && targetHudMod.isEnabled() && layout.shouldShowWidget(HudLayout.TARGET_HUD, client)) {
             int tX = layout.effectiveX(HudLayout.TARGET_HUD, screenWidth, 0);
             int tY = layout.effectiveY(HudLayout.TARGET_HUD, screenHeight);
             boolean sc = layout.beginScale(extractor, tX, tY, HudLayout.TARGET_HUD);
@@ -696,7 +729,7 @@ public class HudOverlay {
 
         // 4. Active Modules Arraylist (Top Right, toggled by "Active Modules" module)
         Module activeModsMod = mActiveMods;
-        if (activeModsMod != null && activeModsMod.isEnabled()) {
+        if (activeModsMod != null && activeModsMod.isEnabled() && layout.shouldShowWidget(HudLayout.ARRAYLIST, client)) {
             List<Module> activeModules = StarClient.getInstance().getModuleManager().getSortedActiveModules();
 
             boolean transparentList = activeModsMod.isTransparentBackground();
@@ -749,7 +782,7 @@ public class HudOverlay {
 
         // 5. Keystrokes Overlay (Bottom Right if enabled)
         Module keystrokesMod = mKeystrokes;
-        if (keystrokesMod != null && keystrokesMod.isEnabled()) {
+        if (keystrokesMod != null && keystrokesMod.isEnabled() && layout.shouldShowWidget(HudLayout.KEYSTROKES, client)) {
             int kX = layout.effectiveX(HudLayout.KEYSTROKES, screenWidth, 0);
             int kY = layout.effectiveY(HudLayout.KEYSTROKES, screenHeight);
             boolean sc = layout.beginScale(extractor, kX, kY, HudLayout.KEYSTROKES);
@@ -759,7 +792,7 @@ public class HudOverlay {
 
         // 6. Armor HUD (Bottom Center, toggled by "Armor HUD" module)
         Module armorMod = mArmor;
-        if (armorMod != null && armorMod.isEnabled()) {
+        if (armorMod != null && armorMod.isEnabled() && layout.shouldShowWidget(HudLayout.ARMOR, client)) {
             int aX = layout.effectiveX(HudLayout.ARMOR, screenWidth, 0);
             int aY = layout.effectiveY(HudLayout.ARMOR, screenHeight);
             boolean sc = layout.beginScale(extractor, aX, aY, HudLayout.ARMOR);
@@ -769,7 +802,7 @@ public class HudOverlay {
 
         // 6b. Inventory HUD (toggled by "Inventory HUD" module)
         Module invMod = mInv;
-        if (invMod != null && invMod.isEnabled()) {
+        if (invMod != null && invMod.isEnabled() && layout.shouldShowWidget(HudLayout.INVENTORY, client)) {
             InventoryHudRenderer.render(extractor, client, invMod);
         }
 
@@ -1074,6 +1107,14 @@ public class HudOverlay {
     private static boolean prevLeftDown;
     private static boolean prevRightDown;
 
+    public static int getLeftCps() {
+        return leftClickTimes.size();
+    }
+
+    public static int getRightCps() {
+        return rightClickTimes.size();
+    }
+
     private static void updateClickCps() {
         Minecraft client = Minecraft.getInstance();
         long now = System.currentTimeMillis();
@@ -1162,7 +1203,7 @@ public class HudOverlay {
 
         int accent = StarClient.getInstance().getClientSettings().getMenuAccentColor();
         if (!module.isTransparentBackground()) {
-            HudCardStyle.drawCard(extractor, tX, tY, w, h,
+            HudCardStyle.drawCard(extractor, HudLayout.TARGET_HUD, tX, tY, w, h,
                     translucentBoxColor(module), StarClient.getInstance().getClientSettings().getMenuAccentColor(), false);
         }
 

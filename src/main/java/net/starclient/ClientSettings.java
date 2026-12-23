@@ -55,6 +55,9 @@ public final class ClientSettings {
     private final NumberSetting hudBgOpacity;
     private final NumberSetting hudBorderOpacity;
     private final BooleanSetting hudDropShadow;
+    private final BooleanSetting hideHudsInF3;
+    private final BooleanSetting hideHudsInTab;
+    private final BooleanSetting hideHudsInChat;
     private final BooleanSetting chromaAccent;
     private final NumberSetting chromaSpeed;
     private final TextSetting clientFontId;
@@ -110,6 +113,12 @@ public final class ClientSettings {
                 "Outline border opacity percentage for HUD widgets", 50.0, 0.0, 100.0, 5.0);
         this.hudDropShadow = new BooleanSetting("HUD Drop Shadow",
                 "Render soft drop shadows beneath HUD cards", true);
+        this.hideHudsInF3 = new BooleanSetting("Hide HUDs in F3 Debug",
+                "Automatically hide Star Client HUD widgets while the F3 debug screen is open", true);
+        this.hideHudsInTab = new BooleanSetting("Hide HUDs in Tab List",
+                "Automatically hide Star Client HUD widgets while holding Tab", false);
+        this.hideHudsInChat = new BooleanSetting("Hide HUDs in Chat",
+                "Automatically hide Star Client HUD widgets while chat is open", false);
         this.chromaAccent = new BooleanSetting("Chroma Accent & Borders",
                 "Animate menu accents and HUD borders through a smooth rainbow spectrum", false);
         this.chromaSpeed = new NumberSetting("Chroma Speed",
@@ -215,6 +224,9 @@ public final class ClientSettings {
         settings.add(hudBgOpacity);
         settings.add(hudBorderOpacity);
         settings.add(hudDropShadow);
+        settings.add(hideHudsInF3);
+        settings.add(hideHudsInTab);
+        settings.add(hideHudsInChat);
         settings.add(hudTextShadow);
         settings.add(tabIcon);
         settings.add(keybindNotifications);
@@ -521,6 +533,18 @@ public final class ClientSettings {
         if (hudDropShadow != null) {
             hudDropShadow.setValue(enabled);
         }
+    }
+
+    public boolean isHideHudsInF3() {
+        return hideHudsInF3 == null || hideHudsInF3.getValue();
+    }
+
+    public boolean isHideHudsInTab() {
+        return hideHudsInTab != null && hideHudsInTab.getValue();
+    }
+
+    public boolean isHideHudsInChat() {
+        return hideHudsInChat != null && hideHudsInChat.getValue();
     }
 
     public boolean isChromaAccent() {

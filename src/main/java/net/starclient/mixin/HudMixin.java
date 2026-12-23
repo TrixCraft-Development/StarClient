@@ -32,6 +32,7 @@ import net.starclient.gui.HudLayout;
 import net.starclient.gui.HungerOverlayRenderer;
 import net.starclient.gui.ScoreboardRenderer;
 import net.starclient.gui.TabListRenderer;
+import net.starclient.module.CrosshairPreset;
 import net.starclient.module.CustomCrosshairState;
 import net.starclient.module.Module;
 import net.starclient.module.SlotLockState;
@@ -602,7 +603,12 @@ public abstract class HudMixin {
     //?}
         if (!CustomCrosshairState.isActive()) return;
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !client.options.getCameraType().isFirstPerson()) {
+        Module mod = CustomCrosshairState.getModule();
+        if (client.player == null || mod == null) {
+            return;
+        }
+        boolean hideInF5 = getBool(mod, "Hide in Third-Person (F5)", true);
+        if (hideInF5 && !client.options.getCameraType().isFirstPerson()) {
             return;
         }
         if (client.gameMode != null && client.gameMode.getPlayerMode() == GameType.SPECTATOR) {
@@ -612,10 +618,7 @@ public abstract class HudMixin {
         }
         ci.cancel();
 
-        Module mod = CustomCrosshairState.getModule();
-        if (mod == null) return;
-
-        String shape = getString(mod);
+        String shape = CustomCrosshairState.resolveActiveShapeOrPreset(client, mod);
         boolean useClientColor = getBool(mod, "Use Client Color", true);
         boolean centerDot = getBool(mod, "Center Dot", true);
         boolean outline = getBool(mod, "Outline", true);
@@ -638,13 +641,22 @@ public abstract class HudMixin {
         }
 
         boolean friendTint = getBool(mod, "Friend Tint", true);
-        if (friendTint) {
+        boolean hostileTint = getBool(mod, "Hostile Tint", false);
+        if (friendTint || hostileTint) {
             net.minecraft.world.entity.Entity lookTarget = client.crosshairPickEntity;
             if (lookTarget == null && client.hitResult instanceof net.minecraft.world.phys.EntityHitResult ehr) {
                 lookTarget = ehr.getEntity();
             }
-            if (lookTarget != null && net.starclient.friend.FriendManager.isFriend(lookTarget)) {
-                color = 0xFF10B981; // Emerald green
+            if (lookTarget != null) {
+                if (friendTint && net.starclient.friend.FriendManager.isFriend(lookTarget)) {
+                    color = 0xFF10B981; // Emerald green
+                } else if (hostileTint && lookTarget instanceof net.minecraft.world.entity.monster.Enemy) {
+                    if (mod.getSetting("Enemy Tint Color") instanceof ColorModeSetting ecs) {
+                        color = ecs.getColor();
+                    } else {
+                        color = 0xFFEF4444;
+                    }
+                }
             }
         }
         color |= 0xFF000000;
@@ -655,31 +667,76 @@ public abstract class HudMixin {
         int halfT = thickness / 2;
         int bottomOffset = 7;
 
-        if ("Dot".equals(shape) || "Cross + Dot".equals(shape) || centerDot) {
-            bottomOffset = Math.max(bottomOffset, halfT + thickness);
+        boolean isGrid = "Pixel Grid".equals(shape) || CrosshairPreset.isBuiltIn(shape);
+        if (isGrid) {
+            int[] rows = CustomCrosshairState.getGridForPreset(shape);
+            int half = CrosshairPreset.CENTER;
+            bottomOffset = Math.max(bottomOffset, half + 1);
             if (outline) {
-                graphics.fill(cx - halfT - 1, cy - halfT - 1, cx - halfT + thickness + 1, cy - halfT + thickness + 1, outlineColor);
+                for (int y = 0; y < CrosshairPreset.GRID_SIZE; y++) {
+                    for (int x = 0; x < CrosshairPreset.GRID_SIZE; x++) {
+                        if (!CrosshairPreset.isPixelSet(rows, x, y)) continue;
+                        int px = cx + (x - half);
+                        int py = cy + (y - half);
+                        graphics.fill(px - 1, py - 1, px + 2, py + 2, outlineColor);
+                    }
+                }
             }
-            graphics.fill(cx - halfT, cy - halfT, cx - halfT + thickness, cy - halfT + thickness, color);
+            for (int y = 0; y < CrosshairPreset.GRID_SIZE; y++) {
+                for (int x = 0; x < CrosshairPreset.GRID_SIZE; x++) {
+                    if (!CrosshairPreset.isPixelSet(rows, x, y)) continue;
+                    int px = cx + (x - half);
+                    int py = cy + (y - half);
+                    graphics.fill(px, py, px + 1, py + 1, color);
+                }
+            }
+        } else {
+            if ("Dot".equals(shape) || "Cross + Dot".equals(shape) || centerDot) {
+                bottomOffset = Math.max(bottomOffset, halfT + thickness);
+                if (outline) {
+                    graphics.fill(cx - halfT - 1, cy - halfT - 1, cx - halfT + thickness + 1, cy - halfT + thickness + 1, outlineColor);
+                }
+                graphics.fill(cx - halfT, cy - halfT, cx - halfT + thickness, cy - halfT + thickness, color);
+            }
+
+            if ("Cross".equals(shape) || "Cross + Dot".equals(shape)) {
+                bottomOffset = Math.max(bottomOffset, gap + (thickness % 2) + size);
+                // Top
+                drawRectWithOutline(graphics, cx - halfT, cy - gap - size, cx - halfT + thickness, cy - gap, color, outline, outlineColor);
+                // Bottom
+                drawRectWithOutline(graphics, cx - halfT, cy + gap + (thickness % 2), cx - halfT + thickness, cy + gap + (thickness % 2) + size, color, outline, outlineColor);
+                // Left
+                drawRectWithOutline(graphics, cx - gap - size, cy - halfT, cx - gap, cy - halfT + thickness, color, outline, outlineColor);
+                // Right
+                drawRectWithOutline(graphics, cx + gap + (thickness % 2), cy - halfT, cx + gap + (thickness % 2) + size, cy - halfT + thickness, color, outline, outlineColor);
+            } else if ("Circle".equals(shape)) {
+                int r = Math.max(2, gap + size);
+                bottomOffset = Math.max(bottomOffset, r);
+                drawRectWithOutline(graphics, cx - r + 1, cy - r, cx + r, cy - r + thickness, color, outline, outlineColor);
+                drawRectWithOutline(graphics, cx - r + 1, cy + r - thickness + 1, cx + r, cy + r + 1, color, outline, outlineColor);
+                drawRectWithOutline(graphics, cx - r, cy - r + 1, cx - r + thickness, cy + r, color, outline, outlineColor);
+                drawRectWithOutline(graphics, cx + r - thickness + 1, cy - r + 1, cx + r + 1, cy + r, color, outline, outlineColor);
+            }
         }
 
-        if ("Cross".equals(shape) || "Cross + Dot".equals(shape)) {
-            bottomOffset = Math.max(bottomOffset, gap + (thickness % 2) + size);
-            // Top
-            drawRectWithOutline(graphics, cx - halfT, cy - gap - size, cx - halfT + thickness, cy - gap, color, outline, outlineColor);
-            // Bottom
-            drawRectWithOutline(graphics, cx - halfT, cy + gap + (thickness % 2), cx - halfT + thickness, cy + gap + (thickness % 2) + size, color, outline, outlineColor);
-            // Left
-            drawRectWithOutline(graphics, cx - gap - size, cy - halfT, cx - gap, cy - halfT + thickness, color, outline, outlineColor);
-            // Right
-            drawRectWithOutline(graphics, cx + gap + (thickness % 2), cy - halfT, cx + gap + (thickness % 2) + size, cy - halfT + thickness, color, outline, outlineColor);
-        } else if ("Circle".equals(shape)) {
-            int r = Math.max(2, gap + size);
-            bottomOffset = Math.max(bottomOffset, r);
-            drawRectWithOutline(graphics, cx - r + 1, cy - r, cx + r, cy - r + thickness, color, outline, outlineColor);
-            drawRectWithOutline(graphics, cx - r + 1, cy + r - thickness + 1, cx + r, cy + r + 1, color, outline, outlineColor);
-            drawRectWithOutline(graphics, cx - r, cy - r + 1, cx - r + thickness, cy + r, color, outline, outlineColor);
-            drawRectWithOutline(graphics, cx + r - thickness + 1, cy - r + 1, cx + r + 1, cy + r, color, outline, outlineColor);
+        // Fading diagonal X hitmarker flash
+        float hmAlpha = CustomCrosshairState.getHitmarkerAlpha();
+        if (hmAlpha > 0.01F) {
+            int alphaByte = Math.clamp(Math.round(hmAlpha * 255.0F), 0, 255);
+            boolean critHighlight = getBool(mod, "Hitmarker Crit Highlight", true);
+            int rgb = (critHighlight && CustomCrosshairState.isLastHitCrit()) ? 0xFACC15 : 0xFFFFFF;
+            int hmColor = (alphaByte << 24) | rgb;
+            int hmOut = (Math.round(alphaByte * 0.65F) << 24);
+            int hmLen = (int) Math.round(getNum(mod, "Hitmarker Size", 5.0));
+            int hmGap = 2;
+            for (int i = 0; i < hmLen; i++) {
+                int d = hmGap + i;
+                // 4 diagonal arms
+                drawHitPixel(graphics, cx - d, cy - d, hmColor, outline, hmOut);
+                drawHitPixel(graphics, cx + d, cy - d, hmColor, outline, hmOut);
+                drawHitPixel(graphics, cx - d, cy + d, hmColor, outline, hmOut);
+                drawHitPixel(graphics, cx + d, cy + d, hmColor, outline, hmOut);
+            }
         }
 
         renderAttackIndicator(graphics, client, mod, bottomOffset);
@@ -728,6 +785,14 @@ public abstract class HudMixin {
             graphics.blitSprite(RenderPipelines.CROSSHAIR, CROSSHAIR_ATTACK_INDICATOR_PROGRESS_SPRITE, 16, 4, 0, 0, x, y, progressWidth, 4);
         }
         //?}
+    }
+
+    @Unique
+    private static void drawHitPixel(GuiGraphicsExtractor extractor, int x, int y, int color, boolean outline, int outlineColor) {
+        if (outline) {
+            extractor.fill(x - 1, y - 1, x + 2, y + 2, outlineColor);
+        }
+        extractor.fill(x, y, x + 1, y + 1, color);
     }
 
     @Unique

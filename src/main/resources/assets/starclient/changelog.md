@@ -1,34 +1,31 @@
-# Star Client v0.25
+# Star Client v0.26
 
-> Welcome to Star Client **v0.25**! Featuring the **Unified In-Game Mod Config Hub (`Mods` Tab)**, the **Theme Engine & Custom Font Studio**, **Live Multiplayer Social, Remote Cosmetics, 3D Emotes (`B`) & 1-Click World Hosting**, and an **instant Quick Server Switcher** — across **MC 26.2, 26.3 & 26.4**.
+> Welcome to Star Client **v0.26**! Featuring the **Next-Gen HUD Editor & Custom Text HUD**, **Upgraded Chat Suite** (**Chat Tabs**, **Chat Heads**, **Chat Peek**, **Screenshot Previews**), and **Crosshair Studio** (`15×15` painter, presets, **Weapon Auto-Switch**, and **Melee & Ranged Hitmarkers**) — across **MC 26.2, 26.3 & 26.4**.
 
 ---
 
 ## What's New
 
-### Unified In-Game Mod Config Hub (`Mods` Tab)
-- [NEW] **ClickGUI `Mods` Tab**: Browse installed Fabric mods with icons, authors, version pills, search, **`★ Pinned`** favorites, **`⚙ Config`** filter, and a **`Libs`** toggle.
-- [NEW] **Reflective ModMenu Bridge (`ModConfigBridge`)**: Opens third-party mod config screens (Sodium, Iris, YACL, Cloth Config, etc.) without requiring ModMenu to be installed.
-- [NEW] **Built-In Config File Editor**: Edit `.json`, `.json5`, `.toml`, `.properties`, and `.cfg` files in `.minecraft/config/` with toggles, steppers, search, comment preservation, and automatic `.bak` backup & restore.
+### Next-Gen HUD Editor & Custom Text HUD
+- [NEW] **`Custom Text HUD` (6 Cards)**: Live variable cards (`{fps}`, `{ping}`, `{cps}`, `{biome}`, `{coords}`, `{tps}`, `{mem}`, `{day}`, `{server}`, etc.) with `&` color codes, multi-line templates, clickable token chips, and live preview.
+- [NEW] **Direct `✥ Move Card` Mode**: Reposition a single card right from the template editor with center snap lines, scroll-wheel scaling, and arrow-key nudging (`Shift` = 5 px).
+- [NEW] **HUD Grouping & Visibility Rules**: Multi-select **`Group Selected`**, **`Merge Group BG`**, **`Align Stack`**, per-widget **`F3 / Tab / Chat Hide`**, **`Combat Only`**, and optional **`Hide All HUDs`** keybind.
 
-### Theme Engine, Custom Fonts & `STAR-THEME:` Share Codes
-- [NEW] **Theme & Font Studio (`🎨 Themes`)**: 5 presets (*Glassmorphic*, *Minimalist*, *OLED Black*, *Vanilla+*, *Cyber*), `OLED Black` surface, **Corner Radius**, **HUD Opacity**, **Drop Shadow**, **Chroma Accent & Speed**, and per-widget right-click style overrides in the HUD Editor.
-- [NEW] **Custom Fonts**: Bundled open-source *Roboto* (Apache 2.0) and *Bai Jamjuree* / *Bold* (SIL OFL 1.1) plus user drop-in `.ttf` / `.otf` files in `config/starclient/fonts/` with automatic vanilla icon fallback.
-- [NEW] **Shareable Style Codes**: Export and import `STAR-THEME:...` clipboard codes with optional HUD layouts.
+### Upgraded Chat Suite (`UI → Chat`)
+- [NEW] **Dynamic Chat Tabs**: **`All`**, **`Party`** (`/p `), **`Guild`** (`/g `), **`DMs`**, and **`Alerts`** (+ custom tabs) glide upward as chat fills up, keep full history when switching tabs, show unread badges, and support **`Chat Tab Auto-Prefix`**.
+- [NEW] **Inline Chat Heads**: Configurable **`Chat Heads`**, **`Chat Head 3D Hat`**, and **`Chat Head Position`** (`After Timestamp` / `Before Message`).
+- [NEW] **Chat Peek & Screenshot Previews**: Hold the **`Chat Peek`** keybind to view/scroll chat without opening it, and hover screenshot links for async thumbnail previews.
 
-### Live Social Hub, Remote Cosmetics, 3D Emotes & World Hosting
-- [NEW] **Live Cosmetics & Badges Sync**: Other Star Client players automatically see your equipped Capes, Wings, Headwear, Pets, Auras, and Name/TAB Badges via the `/ws/social` WebSocket hub.
-- [NEW] **3D Emote Wheel (`B`)**: 8 animated poses (*Wave*, *Salute*, *GG Cheer*, *Sit Down*, *Dab*, *Royal Bow*, *Star Dance*, *Victory Spin*) synced live with Star Coins unlocks.
-- [NEW] **Social Hub & Co-op Hosting (`👥 Social`)**: Friends presence + 1-click Join Friend, Cross-Server DMs, Shared Tactical Pings (`Z`) & Waypoints, and 1-click Singleplayer World Hosting (`STAR-XXXX` codes / Friends-Only mode).
-
-### Quick Server Switcher Speedup & License Cleanup
-- [PERF] **Instant Quick Server Switcher**: Cached 30s server snapshots, off-thread `servers.dat` loading, 6-thread parallel DNS/SRV pinging with 10s timeout guard, and a persistent 48-icon LRU cache with async PNG decoding.
-- [FIX] **Font Licensing**: Removed the Windows-supplied `cascadia_mono.ttf` copy and bundled `OFL-1.1.txt`, `APACHE-2.0.txt`, and `NOTICE.txt` alongside the open-source fonts.
+### Crosshair Studio & Hitmarkers (`UI → Custom Crosshair`)
+- [NEW] **15×15 Crosshair Painter**: Symmetry modes (`None`/`X`/`Y`/`Quad`), 6 presets (*Plus*, *Chevron*, *Brackets*, *T-Dot*, *Diamond*, *Sniper*), Dark/Light/Sky live previews, and **`STAR-XHAIR:`** share codes.
+- [NEW] **Weapon Auto-Switch & Tint**: Auto-switch presets for **Melee / Ranged / Throwable**, toggle **`Hide in Third-Person (F5)`**, and highlight enemies with **`Hostile Tint`**.
+- [NEW] **Melee & Ranged Hitmarkers**: Fading diagonal `✕` hitmarker with gold crit highlight & optional sound — works for swords/axes **and** bows, crossbows, tridents, and throwables.
 
 ---
 
-### Previous Highlights (v0.23 & v0.21)
-- **v0.23**: Dual **Full & Lite (Fair-Play)** builds, 50-tier monthly **Star Pass + Quests**, **16 Name & TAB Badges**, in-game & launcher **Crash Doctor**, and MC `26.2–26.4` support.
+### Previous Highlights (v0.25, v0.23 & v0.21)
+- **v0.25**: **`Mods`** Hub + built-in config editor, **Theme & Font Studio** (`STAR-THEME:`), WebSocket **Social Hub** (remote cosmetics, **3D Emote Wheel `B`**, **World Hosting**), instant **Quick Server Switcher**, and font license compliance.
+- **v0.23**: Dual **Full & Lite (Fair-Play)** builds, 50-tier monthly **Star Pass + Quests**, **16 Name & TAB Badges**, **Crash Doctor**, and MC `26.2–26.4` support.
 - **v0.21**: Glassmorphic Singleplayer & Multiplayer browsers, **Server-Freeze Guard**, and **Performance Engine 4.0 / 4.5**.
 
 ---
@@ -37,5 +34,6 @@
 - Press `Right Shift` for **ClickGUI** (`🧩 Mods`, `🎨 Themes`, `👥 Social`).
 - Press `B` in-game for the **3D Emote Wheel**.
 - Click **`★ Pass`** on the Main Menu, Cosmetics Studio, or Settings for the **Star Pass**.
+- Configure optional **`Hide All HUDs`** and **`Chat Peek`** keybinds in Minecraft Controls.
 - Press `;` for **Lag Inspector & Client Profiler**, `'` for **Mob Cap & Spheres**, `M` for **World Map**, and `X` for **Storage Finder**.
 - Press `ESC` or click the close button to exit this changelog.

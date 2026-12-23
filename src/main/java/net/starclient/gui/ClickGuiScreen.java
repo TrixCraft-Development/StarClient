@@ -2189,6 +2189,18 @@ public class ClickGuiScreen extends Screen {
             return;
         }
         if (setting instanceof BooleanSetting booleanSetting) {
+            if ("Open Template Editor".equals(booleanSetting.getName())) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new CustomTextHudScreen(this));
+                booleanSetting.setValue(false);
+                return;
+            }
+            if ("Open Crosshair Painter".equals(booleanSetting.getName())) {
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().gui.setScreen(new CrosshairEditorScreen(this));
+                booleanSetting.setValue(false);
+                return;
+            }
             if ("Experimental Features".equals(booleanSetting.getName()) && !booleanSetting.getValue()) {
                 this.showExperimentalConfirmModal = true;
                 this.confirmModalIsCrashGuard = false;

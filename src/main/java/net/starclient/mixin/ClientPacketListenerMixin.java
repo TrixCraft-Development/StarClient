@@ -5,9 +5,13 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.level.storage.LevelResource;
 import net.starclient.StarClient;
 import net.starclient.config.ProfileManager;
@@ -16,6 +20,7 @@ import net.starclient.gui.BedwarsUpgradesRenderer;
 import net.starclient.gui.FireballAlertRenderer;
 import net.starclient.gui.TacticalPingRenderer;
 import net.starclient.module.ChatPlusState;
+import net.starclient.module.CustomCrosshairState;
 import net.starclient.module.ServerSessionTracker;
 import net.starclient.stats.ClientStatsManager;
 import org.spongepowered.asm.mixin.Mixin;
@@ -79,6 +84,32 @@ public abstract class ClientPacketListenerMixin {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null && packet.playerId() == client.player.getId()) {
             ClientStatsManager.getInstance().onPlayerDeath();
+        }
+    }
+
+    @Inject(method = "handleDamageEvent", at = @At("TAIL"))
+    private void onDamageEvent(ClientboundDamageEventPacket packet, CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return;
+        int myId = client.player.getId();
+        // Indirect/ranged hit caused by us (bow, crossbow, thrown trident, snowball, egg, wind charge, etc.)
+        if (packet.entityId() != myId && packet.sourceCauseId() == myId && packet.sourceDirectId() != myId) {
+            boolean isCrit = false;
+            int directId = packet.sourceDirectId();
+            if (directId >= 0) {
+                Entity direct = client.level.getEntity(directId);
+                if (direct instanceof AbstractArrow arrow && arrow.isCritArrow()) {
+                    isCrit = true;
+                }
+            }
+            CustomCrosshairState.onRangedHit(isCrit);
+        }
+    }
+
+    @Inject(method = "handleGameEvent", at = @At("HEAD"))
+    private void onGameEvent(ClientboundGameEventPacket packet, CallbackInfo ci) {
+        if (packet.getEvent() == ClientboundGameEventPacket.PLAY_ARROW_HIT_SOUND) {
+            CustomCrosshairState.onRangedHit(false);
         }
     }
 }

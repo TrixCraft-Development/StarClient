@@ -113,6 +113,8 @@ public class ConfigManager {
         root.add("hudLayout", StarClient.getInstance().getHudLayout().toJson());
         root.add("clientSettings", getClientSettingsJson());
         root.add("lockedSlots", net.starclient.module.SlotLockState.toJsonArray());
+        root.add("customTextHuds", net.starclient.module.CustomTextHudManager.toJson());
+        root.add("customCrosshair", net.starclient.module.CustomCrosshairState.toJson());
 
         // Per-account cosmetics
         JsonObject perAccountObj = new JsonObject();
@@ -312,6 +314,13 @@ public class ConfigManager {
             net.starclient.module.SlotLockState.fromJsonArray(root.getAsJsonArray("lockedSlots"));
         } else {
             net.starclient.module.SlotLockState.fromJsonArray(null);
+        }
+
+        if (root.has("customTextHuds") && root.get("customTextHuds").isJsonObject()) {
+            net.starclient.module.CustomTextHudManager.fromJson(root.getAsJsonObject("customTextHuds"));
+        }
+        if (root.has("customCrosshair") && root.get("customCrosshair").isJsonObject()) {
+            net.starclient.module.CustomCrosshairState.fromJson(root.getAsJsonObject("customCrosshair"));
         }
 
         StarClient.getInstance().getCosmeticManager().clearAllAccountCosmetics();
